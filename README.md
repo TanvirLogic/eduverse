@@ -1,0 +1,2 @@
+# Eduverse
+Edtech Flutter Application
