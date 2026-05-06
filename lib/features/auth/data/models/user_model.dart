@@ -1,0 +1,62 @@
+import '../../domain/entities/user_entity.dart';
+
+/// User Model extending User Entity to handle JSON serialization based on API response.
+class UserModel extends UserEntity {
+  const UserModel({
+    required String id,
+    required String email,
+    required String firstName,
+    required String lastName,
+    String? token,
+    String? phone,
+    String? avatarUrl,
+    String? city,
+    int? role,
+    bool? emailVerified,
+    bool? phoneVerified,
+  }) : super(
+         id: id,
+         email: email,
+         firstName: firstName,
+         lastName: lastName,
+         token: token,
+         phone: phone,
+         avatarUrl: avatarUrl,
+         city: city,
+         role: role,
+         emailVerified: emailVerified,
+         phoneVerified: phoneVerified,
+       );
+
+  factory UserModel.fromJson(Map<String, dynamic> json, {String? token}) {
+    return UserModel(
+      id: json['_id'] ?? '',
+      email: json['email'] ?? '',
+      firstName: json['first_name'] ?? '',
+      lastName: json['last_name'] ?? '',
+      token: token ?? json['token'],
+      phone: json['phone'],
+      avatarUrl: json['avatar_url'],
+      city: json['city'],
+      role: json['role'],
+      emailVerified: json['email_verified'],
+      phoneVerified: json['phone_verified'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'email': email,
+      'first_name': firstName,
+      'last_name': lastName,
+      'token': token,
+      'phone': phone,
+      'avatar_url': avatarUrl,
+      'city': city,
+      'role': role,
+      'email_verified': emailVerified,
+      'phone_verified': phoneVerified,
+    };
+  }
+}

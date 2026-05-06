@@ -1,0 +1,50 @@
+import 'package:edtech/features/auth/presentation/pages/password_success_page.dart';
+import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
+import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
+import 'package:edtech/features/splash/presentation/screens/splash_page.dart';
+import 'package:flutter/material.dart';
+import '../../../features/auth/presentation/pages/forgot_password_page.dart';
+import '../../../features/auth/presentation/pages/login_page.dart';
+import '../../../features/auth/presentation/pages/register_page.dart';
+import '../../../features/home/presentation/pages/home_page.dart';
+
+class AppRoutes {
+  static const String splash = '/';
+  static const String login = '/login';
+  static const String register = '/register';
+  static const String home = '/home';
+  static const String forgotPassword = '/forgot-password';
+  static const String verification = '/verification';
+  static const String passwordSuccess = '/password-success';
+  static const String resetPassword = '/reset-password';
+
+
+  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    switch (settings.name) {
+      case splash:
+        return MaterialPageRoute(builder: (_) => const SplashPage());
+      case login:
+        return MaterialPageRoute(builder: (_) => const LoginPage());
+      case register:
+        return MaterialPageRoute(builder: (_) => const RegisterPage());
+      case home:
+        return MaterialPageRoute(builder: (_) => const HomePage());
+      case forgotPassword:
+        return MaterialPageRoute(builder: (_) => const ForgotPasswordPage());
+      case verification:
+        return MaterialPageRoute(builder: (_) => const VerificationPage());
+      case passwordSuccess:
+        return MaterialPageRoute(builder: (_) => const PasswordSuccessPage());
+      case resetPassword:
+        return MaterialPageRoute(builder: (_) => const SetNewPasswordPage());
+        
+
+      default:
+        return MaterialPageRoute(
+          builder: (_) => Scaffold(
+            body: Center(child: Text('No route defined for ${settings.name}')),
+          ),
+        );
+    }
+  }
+}

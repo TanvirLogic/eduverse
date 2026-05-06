@@ -1,0 +1,316 @@
+import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../../global/core/routes/app_routes.dart';
+import '../providers/auth_provider.dart';
+import '../widgets/auth_button.dart';
+import '../widgets/custom_text_field.dart';
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _handleLogin() async {
+    if (_formKey.currentState!.validate()) {
+      final authProvider = context.read<AuthProvider>();
+      await authProvider.login(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+
+      if (mounted) {
+        if (authProvider.user != null) {
+          Navigator.pushReplacementNamed(context, AppRoutes.home);
+        } else if (authProvider.errorMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(authProvider.errorMessage!),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const _AppLogo(),
+                const SizedBox(height: 32),
+                const _WelcomeText(),
+                const SizedBox(height: 40),
+                _LoginForm(
+                  emailController: _emailController,
+                  passwordController: _passwordController,
+                  onLoginPressed: _handleLogin,
+                ),
+                const SizedBox(height: 24),
+                const _SocialDivider(),
+                const SizedBox(height: 24),
+                const _GoogleButton(),
+                const SizedBox(height: 40),
+                const _Footer(),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppLogo extends StatelessWidget {
+  const _AppLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        height: 80,
+        width: 80,
+        child: Image.asset(Images.appIcon),
+      ),
+    );
+  }
+}
+
+class _WelcomeText extends StatelessWidget {
+  const _WelcomeText();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              "Welcome back!",
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(width: 8),
+            Text("👋", style: TextStyle(fontSize: 24)),
+          ],
+        ),
+        SizedBox(height: 8),
+        Text(
+          "Sign in to continue to your account",
+          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+        ),
+      ],
+    );
+  }
+}
+
+class _LoginForm extends StatelessWidget {
+  final TextEditingController emailController;
+  final TextEditingController passwordController;
+  final VoidCallback onLoginPressed;
+
+  const _LoginForm({
+    required this.emailController,
+    required this.passwordController,
+    required this.onLoginPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CustomTextField(
+          label: "Email",
+          hint: "e.g. name@example.com",
+          isRequired: true,
+          controller: emailController,
+          keyboardType: TextInputType.emailAddress,
+          prefixIcon: const Icon(Icons.email_outlined, size: 20),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Email address cannot be empty';
+            }
+            final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+            if (!emailRegex.hasMatch(value)) {
+              return 'Please enter a valid email (e.g., name@example.com)';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 20),
+        CustomTextField(
+          label: "Password",
+          hint: "••••••••",
+          isRequired: true,
+          isObscure: authProvider.isPasswordObscure,
+          controller: passwordController,
+          prefixIcon: const Icon(Icons.lock_outline, size: 20),
+          suffixIcon: IconButton(
+            onPressed: () => authProvider.togglePasswordVisibility(),
+            icon: Icon(
+              authProvider.isPasswordObscure
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 20,
+              color: const Color(0xFF9CA3AF),
+            ),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Password is required to sign in';
+            }
+            if (value.length < 6) {
+              return 'Password must be at least 6 characters long';
+            }
+            // Adding a check for spaces which is a common source of error
+            if (value.contains(' ')) {
+              return 'Password cannot contain spaces';
+            }
+            return null;
+          },
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () {
+              // Navigate to forgot password page
+              Navigator.pushNamed(context, AppRoutes.forgotPassword);
+            },
+            child: const Text(
+              "Forgot Password?",
+              style: TextStyle(
+                color: Color(0xFF4B5563),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AuthButton(
+          text: "Login",
+          isLoading: authProvider.isLoading,
+          onPressed: onLoginPressed,
+        ),
+      ],
+    );
+  }
+}
+
+class _SocialDivider extends StatelessWidget {
+  const _SocialDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            "or continue with",
+            style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+          ),
+        ),
+        Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+      ],
+    );
+  }
+}
+
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: OutlinedButton(
+        onPressed: () {},
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Theme.of(context).brightness == Brightness.light
+              ? const Color(0xFFF9FAFB)
+              : const Color(0xFF1F2937),
+          side: BorderSide.none,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(30),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(Images.googleIcon, height: 20),
+            const SizedBox(width: 8),
+            const Text(
+              "Login with Google",
+              style: TextStyle(
+                color: Color(0xFF374151),
+                fontWeight: FontWeight.w500,
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Text(
+          "Didn't have an account? ",
+          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+        ),
+        GestureDetector(
+          onTap: () {
+            Navigator.pushNamed(context, AppRoutes.register);
+          },
+          child: const Text(
+            "Create Account",
+            style: TextStyle(
+              color: Color(0xFF2563EB),
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

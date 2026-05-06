@@ -1,0 +1,54 @@
+import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
+import '../../../features/auth/data/datasources/auth_remote_data_source.dart';
+import '../../../features/auth/data/repositories/auth_repository_impl.dart';
+import '../../../features/auth/domain/usecases/login_usecase.dart';
+import '../../../features/auth/domain/usecases/register_usecase.dart';
+import '../../../features/auth/presentation/providers/auth_provider.dart';
+
+/// Centralized provider setup for Dependency Injection and State Management.
+class ProviderSetup {
+  static List<SingleChildWidget> get providers => [
+        ..._externalDependencies,
+        ..._dataSources,
+        ..._repositories,
+        ..._useCases,
+        ..._uiProviders,
+      ];
+
+  static final List<SingleChildWidget> _externalDependencies = [
+    Provider<http.Client>(create: (_) => http.Client()),
+  ];
+
+  static final List<SingleChildWidget> _dataSources = [
+    ProxyProvider<http.Client, AuthRemoteDataSource>(
+      update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
+    ),
+  ];
+
+  static final List<SingleChildWidget> _repositories = [
+    ProxyProvider<AuthRemoteDataSource, AuthRepositoryImpl>(
+      update: (_, remoteDataSource, __) =>
+          AuthRepositoryImpl(remoteDataSource: remoteDataSource),
+    ),
+  ];
+
+  static final List<SingleChildWidget> _useCases = [
+    ProxyProvider<AuthRepositoryImpl, LoginUseCase>(
+      update: (_, repository, __) => LoginUseCase(repository),
+    ),
+    ProxyProvider<AuthRepositoryImpl, RegisterUseCase>(
+      update: (_, repository, __) => RegisterUseCase(repository),
+    ),
+  ];
+
+  static final List<SingleChildWidget> _uiProviders = [
+    ChangeNotifierProvider(
+      create: (context) => AuthProvider(
+        loginUseCase: Provider.of<LoginUseCase>(context, listen: false),
+        registerUseCase: Provider.of<RegisterUseCase>(context, listen: false),
+      ),
+    ),
+  ];
+}
