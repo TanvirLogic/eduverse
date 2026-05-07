@@ -304,9 +304,40 @@ class _RegistrationForm extends StatelessWidget {
         AuthButton(
           text: "Register",
           isLoading: authProvider.isLoading,
-          onPressed: () {
+          onPressed: () async {
             if (formKey.currentState!.validate()) {
-              // Logic for registration
+              final names = nameController.text.trim().split(' ');
+              final firstName = names.first;
+              final lastName = names.sublist(1).join(' ');
+
+              await authProvider.register(
+                firstName: firstName,
+                lastName: lastName,
+                email: emailController.text.trim(),
+                password: passwordController.text,
+                phone: phoneController.text.trim(),
+                gender: selectedGender!,
+                age: int.parse(ageController.text.trim()),
+              );
+
+              if (context.mounted) {
+                if (authProvider.errorMessage != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(authProvider.errorMessage!),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                } else if (authProvider.user != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Registration successful!'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                  Navigator.pop(context);
+                }
+              }
             }
           },
         ),

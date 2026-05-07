@@ -47,7 +47,27 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> register(Map<String, dynamic> userData) async {
-    // To be implemented with real endpoint
-    throw UnimplementedError();
+    try {
+      final response = await client.post(
+        Uri.parse('$_baseUrl/auth/signup'), // Adjusted from login to signup based on convention
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(userData),
+      );
+
+      final Map<String, dynamic> responseBody = json.decode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = responseBody['data'];
+        final userJson = data['user'] as Map<String, dynamic>;
+        final token = data['token'] as String;
+
+        return UserModel.fromJson(userJson, token: token);
+      } else {
+        throw ServerFailure(responseBody['msg'] ?? 'Registration failed');
+      }
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Connection Error: ${e.toString()}');
+    }
   }
 }

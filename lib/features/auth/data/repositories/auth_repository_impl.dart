@@ -24,18 +24,9 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, UserEntity>> register(
-    String name,
-    String email,
-    String password,
-  ) async {
+  Future<Either<Failure, UserEntity>> register(Map<String, dynamic> userData) async {
     try {
-      // The Data Source expects a single Map for registration data
-      final userModel = await remoteDataSource.register({
-        'name': name,
-        'email': email,
-        'password': password,
-      });
+      final userModel = await remoteDataSource.register(userData);
       return Right(userModel);
     } catch (e) {
       if (e is Failure) return Left(e);

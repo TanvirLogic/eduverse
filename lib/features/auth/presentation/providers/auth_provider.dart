@@ -40,13 +40,29 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> register(String name, String email, String password) async {
+  Future<void> register({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    required String phone,
+    required String gender,
+    required int age,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     final result = await registerUseCase(
-      RegisterParams(name: name, email: email, password: password),
+      RegisterParams(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        password: password,
+        phone: phone,
+        gender: gender,
+        age: age,
+      ),
     );
 
     result.fold(
