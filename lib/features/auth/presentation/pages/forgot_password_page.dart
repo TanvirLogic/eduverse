@@ -10,20 +10,22 @@ class ForgotPasswordPage extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              const _BackButton(),
-              const SizedBox(height: 40),
-              const _HeaderSection(),
-              const SizedBox(height: 32),
-              const _ForgotForm(),
-              const SizedBox(height: 32),
-              const _RecoveryDivider(),
-              const SizedBox(height: 24),
-              const _RecoveryOptions(),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const _BackButton(),
+                const SizedBox(height: 40),
+                const _HeaderSection(),
+                const SizedBox(height: 32),
+                const _ForgotForm(),
+                const SizedBox(height: 32),
+                const _RecoveryDivider(),
+                const SizedBox(height: 24),
+                const _RecoveryOptions(),
+              ],
+            ),
           ),
         ),
       ),

@@ -10,25 +10,27 @@ class VerificationPage extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              const _BackButton(),
-              const SizedBox(height: 40),
-              const _HeaderSection(),
-              const SizedBox(height: 40),
-              const _OtpSection(),
-              const SizedBox(height: 24),
-              const _ResendTimer(),
-              const SizedBox(height: 40),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pushNamed(context, AppRoutes.resetPassword);
-                },
-                child: const Text("Verify & Continue"),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const _BackButton(),
+                const SizedBox(height: 40),
+                const _HeaderSection(),
+                const SizedBox(height: 40),
+                const _OtpSection(),
+                const SizedBox(height: 24),
+                const _ResendTimer(),
+                const SizedBox(height: 40),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pushNamed(context, AppRoutes.resetPassword);
+                  },
+                  child: const Text("Verify & Continue"),
+                ),
+              ],
+            ),
           ),
         ),
       ),

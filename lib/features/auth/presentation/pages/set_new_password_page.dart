@@ -10,24 +10,26 @@ class SetNewPasswordPage extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              const _BackButton(),
-              const SizedBox(height: 40),
-              const _HeaderSection(),
-              const SizedBox(height: 32),
-              const _PasswordForm(),
-              const Spacer(), // Pushes the button to the bottom area as per design
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pushNamed(context, AppRoutes.passwordSuccess);
-                },
-                child: const Text("Submit"),
-              ),
-              const SizedBox(height: 20),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const _BackButton(),
+                const SizedBox(height: 40),
+                const _HeaderSection(),
+                const SizedBox(height: 32),
+                const _PasswordForm(),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pushNamed(context, AppRoutes.passwordSuccess);
+                  },
+                  child: const Text("Submit"),
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
         ),
       ),
