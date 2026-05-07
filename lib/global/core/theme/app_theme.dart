@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   static ThemeData get lightTheme {
@@ -7,10 +8,21 @@ class AppTheme {
       brightness: Brightness.light,
       primaryColor: const Color(0xFF2563EB),
       scaffoldBackgroundColor: Colors.white,
+      textTheme: GoogleFonts.urbanistTextTheme().apply(
+        bodyColor: const Color(0xFF1F2937),
+        displayColor: const Color(0xFF1F2937),
+      ).copyWith(
+        bodyLarge: GoogleFonts.urbanist(fontWeight: FontWeight.w500),
+        bodyMedium: GoogleFonts.urbanist(fontWeight: FontWeight.w500),
+        titleLarge: GoogleFonts.urbanist(fontWeight: FontWeight.w700),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFFF9FAFB), // Light grey
-        hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+        hintStyle: GoogleFonts.urbanist(
+          color: const Color(0xFF9CA3AF),
+          fontWeight: FontWeight.w500,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,
@@ -20,6 +32,10 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF2563EB),
           foregroundColor: Colors.white,
+          textStyle: GoogleFonts.urbanist(
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(30),
           ),
@@ -35,10 +51,21 @@ class AppTheme {
       brightness: Brightness.dark,
       primaryColor: const Color(0xFF3B82F6),
       scaffoldBackgroundColor: const Color(0xFF111827), // Dark navy/black
+      textTheme: GoogleFonts.urbanistTextTheme(ThemeData.dark().textTheme).apply(
+        bodyColor: Colors.white,
+        displayColor: Colors.white,
+      ).copyWith(
+        bodyLarge: GoogleFonts.urbanist(fontWeight: FontWeight.w500, color: Colors.white),
+        bodyMedium: GoogleFonts.urbanist(fontWeight: FontWeight.w500, color: Colors.white),
+        titleLarge: GoogleFonts.urbanist(fontWeight: FontWeight.w700, color: Colors.white),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFF1F2937), // Darker grey for inputs
-        hintStyle: const TextStyle(color: Color(0xFF6B7280)),
+        hintStyle: GoogleFonts.urbanist(
+          color: const Color(0xFF6B7280),
+          fontWeight: FontWeight.w500,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,
@@ -48,6 +75,10 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF2563EB),
           foregroundColor: Colors.white,
+          textStyle: GoogleFonts.urbanist(
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
           minimumSize: const Size(double.infinity, 56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(30),

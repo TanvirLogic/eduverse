@@ -9,31 +9,42 @@ class PasswordSuccessPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Spacer(flex: 2),
-                const _SuccessIllustration(),
-                const SizedBox(height: 60),
-                const _SuccessMessage(),
-                const Spacer(flex: 3),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      AppRoutes.login,
-                      (route) => false,
-                    );
-                  },
-                  child: const Text("Continue"),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight,
                 ),
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      const Expanded(flex: 2, child: SizedBox.shrink()),
+                      const _SuccessIllustration(),
+                      const SizedBox(height: 60),
+                      const _SuccessMessage(),
+                      const Expanded(flex: 3, child: SizedBox.shrink()),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              AppRoutes.login,
+                              (route) => false,
+                            );
+                          },
+                          child: const Text("Continue"),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

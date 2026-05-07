@@ -112,7 +112,7 @@ class _WelcomeText extends StatelessWidget {
           children: [
             Text(
               "Welcome back!",
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 32),
             ),
             SizedBox(width: 8),
             Text("👋", style: TextStyle(fontSize: 24)),

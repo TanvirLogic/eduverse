@@ -18,7 +18,6 @@ class AppRoutes {
   static const String passwordSuccess = '/password-success';
   static const String resetPassword = '/reset-password';
 
-
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case splash:
@@ -33,11 +32,10 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const ForgotPasswordPage());
       case verification:
         return MaterialPageRoute(builder: (_) => const VerificationPage());
-      case passwordSuccess:
-        return MaterialPageRoute(builder: (_) => const PasswordSuccessPage());
       case resetPassword:
         return MaterialPageRoute(builder: (_) => const SetNewPasswordPage());
-        
+      case passwordSuccess:
+        return MaterialPageRoute(builder: (_) => const PasswordSuccessPage());
 
       default:
         return MaterialPageRoute(

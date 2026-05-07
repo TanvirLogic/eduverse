@@ -1,5 +1,4 @@
 import 'package:edtech/global/core/constants/images/images.dart';
-import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 
 class SplashPage extends StatefulWidget {
