@@ -41,6 +41,28 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 - **Theme:** Defined in `@/lib/global/core/theme/app_theme.dart`
 - **Provider Setup:** Centralized in `@/lib/global/core/di/provider_setup.dart`
 
+## Project Map & Component Tracking
+
+### Authentication Module (`lib/features/auth/`)
+- **Presentation (Pages):**
+    - `@/lib/features/auth/presentation/pages/login_page.dart`: Login UI & Validation.
+    - `@/lib/features/auth/presentation/pages/register_page.dart`: Registration Form.
+    - `@/lib/features/auth/presentation/pages/forgot_password_page.dart`: Email recovery.
+    - `@/lib/features/auth/presentation/pages/verification_page.dart`: OTP entry.
+    - `@/lib/features/auth/presentation/pages/set_new_password_page.dart`: Password reset.
+- **Business Logic:**
+    - `@/lib/features/auth/presentation/providers/auth_provider.dart`: State management for all auth flows.
+    - `@/lib/features/auth/domain/usecases/login_usecase.dart`: Login business rule.
+    - `@/lib/features/auth/domain/usecases/register_usecase.dart`: Signup business rule.
+- **Data Handling:**
+    - `@/lib/features/auth/data/models/user_model.dart`: API data mapping.
+    - `@/lib/features/auth/data/repositories/auth_repository_impl.dart`: Repository implementation.
+
+### Global & Core (`lib/global/`)
+- **DI:** `@/lib/global/core/di/provider_setup.dart`: Central dependency injection.
+- **Routing:** `@/lib/global/core/routes/app_routes.dart`: App navigation map.
+- **Theme:** `@/lib/global/core/theme/app_theme.dart`: Colors and styles.
+
 ## Features Implemented
 - **Password Reset Flow:**
     - Forgot password page.
@@ -50,10 +72,9 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 - **Splash Screen:**
     - Centered logo with a 3-second delay.
     - Automatic redirection to the Login screen.
-- **Authentication:**
-    - Login flow (Initial route) with full form validation (email, password, space detection).
-    - Signup flow with comprehensive validation (name, username, phone, email, password security, gender, age).
-    - Clean Architecture pattern (Data-Domain-Presentation).
+- **Registration Flow:** Full integration from UI to API, including field mapping (first_name, phone, etc.) and validation feedback.
+- **UI UX:** Added `SingleChildScrollView` to all Auth pages to prevent overflow issues on smaller screens.
+- **Provider Setup:** Centralized DI using `ProxyProvider` for clean architecture plumbing.
 
 ## Coding Standards
 - **Validation:** Real-world, user-friendly error messages with specific hints.

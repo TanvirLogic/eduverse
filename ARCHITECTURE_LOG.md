@@ -24,15 +24,16 @@ This file tracks the technical evolution, architectural decisions, and current r
 - [x] Integrated Real Login API with full data mapping.
 - [x] Built Post-Login Success Page (`HomePage`) for verification.
 - [x] Fixed Repository implementation logic to handle Map-based registration data.
-- [x] **Implemented Form Validation in Login Page**: Added `GlobalKey<FormState>`, regex-based email validation, and length-based password validation.
-- [x] **Enhanced User UX**: Added functional password toggle (eye icon) and user-friendly hints/error messages.
+- [x] **Implemented Full Registration Logic**: Updated Data, Domain, and Presentation layers to support a comprehensive signup form (First Name, Last Name, Phone, Age, Gender).
+- [x] **UI/UX Optimization**: Added `SingleChildScrollView` to all Auth pages (`LoginPage`, `RegisterPage`, `ForgotPasswordPage`, `VerificationPage`, `SetNewPasswordPage`) to ensure scrollability and prevent layout overflows.
+- [x] **Refined Provider Logic**: Enhanced `AuthProvider` with clearer error handling and loading states for both Login and Registration.
 
 ## 🛠️ Current Status
-- **Current Feature**: Auth (Functional Login, Robust Validation, Basic UI).
-- **Architecture Health**: Excellent. Strict separation maintained.
+- **Current Feature**: Auth (Login, Registration, Password Reset, Verification).
+- **Architecture Health**: Excellent. High modularity maintained across all features.
 
 ## 📋 Pending Roadmap
-- [ ] **Auth**: Implement Registration API integration.
-- [ ] **Persistence**: Integrate `shared_preferences` for Token Storage.
-- [ ] **Networking**: Add an `AuthInterceptor` to automatically attach tokens to headers.
-- [ ] **Feature**: Dashboard / Course Listing (Next Feature).
+- [ ] **Persistence**: Integrate `shared_preferences` for Token Storage and Auto-Login logic.
+- [ ] **Networking**: Add an `AuthInterceptor` to automatically attach tokens to headers for protected routes.
+- [ ] **Feature**: Dashboard / Course Listing (Design and Implementation).
+- [ ] **Profile**: User profile management and avatar upload.
