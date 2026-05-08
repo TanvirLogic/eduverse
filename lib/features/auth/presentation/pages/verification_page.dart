@@ -1,11 +1,44 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 
-class VerificationPage extends StatelessWidget {
+class VerificationPage extends StatefulWidget {
   const VerificationPage({super.key});
 
   @override
+  State<VerificationPage> createState() => _VerificationPageState();
+}
+
+class _VerificationPageState extends State<VerificationPage> {
+  final List<TextEditingController> _controllers = List.generate(6, (index) => TextEditingController());
+  final List<FocusNode> _focusNodes = List.generate(6, (index) => FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AuthProvider>().startResendTimer();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (var controller in _controllers) {
+      controller.dispose();
+    }
+    for (var node in _focusNodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  String get _otpCode => _controllers.map((c) => c.text).join();
+
+  @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -17,17 +50,57 @@ class VerificationPage extends StatelessWidget {
                 const SizedBox(height: 20),
                 const _BackButton(),
                 const SizedBox(height: 40),
-                const _HeaderSection(),
+                _HeaderSection(email: authProvider.user?.email ?? ""),
                 const SizedBox(height: 40),
-                const _OtpSection(),
+                _OtpSection(controllers: _controllers, focusNodes: _focusNodes),
                 const SizedBox(height: 24),
                 const _ResendTimer(),
                 const SizedBox(height: 40),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, AppRoutes.resetPassword);
-                  },
-                  child: const Text("Verify & Continue"),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: authProvider.isLoading
+                        ? null
+                        : () async {
+                            if (_otpCode.length == 6) {
+                              await authProvider.verifyEmail(
+                                authProvider.user?.email ?? "",
+                                _otpCode,
+                              );
+
+                              if (context.mounted) {
+                                if (authProvider.errorMessage != null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(authProvider.errorMessage!),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                } else if (authProvider.user?.token != null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Email verified successfully!'),
+                                      backgroundColor: Colors.green,
+                                    ),
+                                  );
+                                  // Navigate to success page or home
+                                  Navigator.pushNamedAndRemoveUntil(
+                                    context,
+                                    AppRoutes.passwordSuccess,
+                                    (route) => false,
+                                  );
+                                }
+                              }
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("Please enter the 6-digit code")),
+                              );
+                            }
+                          },
+                    child: authProvider.isLoading
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text("Verify & Continue"),
+                  ),
                 ),
               ],
             ),
@@ -41,7 +114,8 @@ class VerificationPage extends StatelessWidget {
 /// --- Private Components ---
 
 class _HeaderSection extends StatelessWidget {
-  const _HeaderSection();
+  final String email;
+  const _HeaderSection({required this.email});
 
   @override
   Widget build(BuildContext context) {
@@ -59,9 +133,9 @@ class _HeaderSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          "Enter the six digit security code we sent to\n(+088) 01712121212123",
-          style: TextStyle(
+        Text(
+          "Enter the six digit security code we sent to\n$email",
+          style: const TextStyle(
             color: Color(0xFF6B7280),
             fontSize: 14,
             height: 1.5,
@@ -73,7 +147,10 @@ class _HeaderSection extends StatelessWidget {
 }
 
 class _OtpSection extends StatelessWidget {
-  const _OtpSection();
+  final List<TextEditingController> controllers;
+  final List<FocusNode> focusNodes;
+
+  const _OtpSection({required this.controllers, required this.focusNodes});
 
   @override
   Widget build(BuildContext context) {
@@ -91,14 +168,28 @@ class _OtpSection extends StatelessWidget {
         const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            // First 3 digits
-            ...List.generate(3, (index) => const _OtpBox(hint: "1")),
-            // Middle Dash
-            const Text("-", style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24)),
-            // Last 3 digits
-            ...List.generate(3, (index) => const _OtpBox(hint: "4")),
-          ],
+          children: List.generate(6, (index) {
+            return Row(
+              children: [
+                _OtpBox(
+                  controller: controllers[index],
+                  focusNode: focusNodes[index],
+                  onChanged: (value) {
+                    if (value.isNotEmpty && index < 5) {
+                      focusNodes[index + 1].requestFocus();
+                    } else if (value.isEmpty && index > 0) {
+                      focusNodes[index - 1].requestFocus();
+                    }
+                  },
+                ),
+                if (index == 2)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Text("-", style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24)),
+                  ),
+              ],
+            );
+          }),
         ),
       ],
     );
@@ -106,23 +197,31 @@ class _OtpSection extends StatelessWidget {
 }
 
 class _OtpBox extends StatelessWidget {
-  final String hint;
-  const _OtpBox({required this.hint});
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+
+  const _OtpBox({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 48,
+      width: 44,
       height: 56,
       child: TextField(
+        controller: controller,
+        focusNode: focusNode,
         textAlign: TextAlign.center,
         keyboardType: TextInputType.number,
         maxLength: 1,
-        decoration: InputDecoration(
-          counterText: "", // Removes character counter
-          hintText: hint,
-          // Individual box styling inherits from theme but adds centering
-          contentPadding: EdgeInsets.zero, 
+        onChanged: onChanged,
+        decoration: const InputDecoration(
+          counterText: "",
+          contentPadding: EdgeInsets.zero,
         ),
       ),
     );
@@ -134,18 +233,32 @@ class _ResendTimer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: GestureDetector(
-        onTap: () {},
-        child: const Text(
-          "Resend in 30s",
-          style: TextStyle(
-            color: Color(0xFF2563EB),
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
+    return Consumer<AuthProvider>(
+      builder: (context, authProvider, _) {
+        return Center(
+          child: GestureDetector(
+            onTap: authProvider.canResendCode
+                ? () {
+                    authProvider.startResendTimer();
+                    // Call resend API here in future
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Verification code resent!")),
+                    );
+                  }
+                : null,
+            child: Text(
+              authProvider.canResendCode
+                  ? "Resend Code"
+                  : "Resend in ${authProvider.resendTimerSeconds}s",
+              style: TextStyle(
+                color: authProvider.canResendCode ? const Color(0xFF2563EB) : Colors.grey,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

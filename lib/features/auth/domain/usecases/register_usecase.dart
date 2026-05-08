@@ -5,32 +5,35 @@ import '../entities/user_entity.dart';
 import '../repositories/auth_repository.dart';
 
 class RegisterParams {
-  final String firstName;
-  final String lastName;
+  final String name;
+  final String username;
   final String email;
+  final String dob;
   final String password;
   final String phone;
-  final String gender;
-  final int age;
+  final int gender;
+  final String role;
 
   RegisterParams({
-    required this.firstName,
-    required this.lastName,
+    required this.name,
+    required this.username,
     required this.email,
+    required this.dob,
     required this.password,
     required this.phone,
     required this.gender,
-    required this.age,
+    required this.role,
   });
 
   Map<String, dynamic> toJson() => {
-        'first_name': firstName,
-        'last_name': lastName,
+        'name': name,
+        'username': username,
         'email': email,
+        'dob': dob,
         'password': password,
         'phone': phone,
         'gender': gender,
-        'age': age,
+        'role': role,
       };
 }
 

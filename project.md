@@ -72,9 +72,27 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 - **Splash Screen:**
     - Centered logo with a 3-second delay.
     - Automatic redirection to the Login screen.
-- **Registration Flow:** Full integration from UI to API, including field mapping (first_name, phone, etc.) and validation feedback.
-- **UI UX:** Added `SingleChildScrollView` to all Auth pages to prevent overflow issues on smaller screens.
-- **Provider Setup:** Centralized DI using `ProxyProvider` for clean architecture plumbing.
+- **Logout Flow:** 
+    - **Endpoint:** `http://192.168.1.102:3000/api/v1/auth/logout`
+    - **Schema:** Requires `refreshToken`.
+    - **Action:** Invalidates session on server and clears tokens from local Secure Storage.
+- **Token Management:**
+    - **Persistence:** All tokens (`accessToken`, `refreshToken`) are saved in **Secure Storage**.
+    - **Auto-Login:** Implemented `tryRefreshToken` logic in `@/lib/features/splash/presentation/screens/splash_page.dart`. The app now automatically refreshes the token on startup; if successful, it skips login and goes straight to Home.
+- **Login Flow:** 
+    - **Endpoint:** `http://192.168.1.102:3000/api/v1/auth/login`
+    - **Schema:** Requires `email` and `password`.
+    - **Unverified (401):** Returns `EMAIL_NOT_VERIFIED` failure; triggers navigation to Verification page.
+    - **Success (200):** Returns `user` object and `accessToken`/`refreshToken`. Tokens are saved in Secure Storage.
+- **Registration Flow:** 
+    - **Endpoint:** `http://localhost:3000/api/v1/auth/register`
+    - **Schema:** Requires `name`, `username`, `email`, `dob`, `password`, `phone`, `gender` (int: 0=Male, 1=Female), and `role` (enum: STUDENT, MENTOR).
+    - **Success (201):** Returns `userId` and message; triggers navigation to `@/lib/features/auth/presentation/pages/verification_page.dart`.
+    - **Error (409):** Specifically handles email conflicts.
+- **UI UX:**
+    - All Auth pages wrapped in `SingleChildScrollView` for responsiveness.
+    - Typography globally updated to **Urbanist (Weight 500)**.
+- **Provider Setup:** Centralized DI using `ProxyProvider` in `@/lib/global/core/di/provider_setup.dart`.
 
 ## Coding Standards
 - **Validation:** Real-world, user-friendly error messages with specific hints.

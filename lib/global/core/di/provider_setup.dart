@@ -4,7 +4,9 @@ import 'package:provider/single_child_widget.dart';
 import '../../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../../features/auth/domain/usecases/login_usecase.dart';
+import '../../../features/auth/domain/usecases/logout_usecase.dart';
 import '../../../features/auth/domain/usecases/register_usecase.dart';
+import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 
 /// Centralized provider setup for Dependency Injection and State Management.
@@ -41,6 +43,12 @@ class ProviderSetup {
     ProxyProvider<AuthRepositoryImpl, RegisterUseCase>(
       update: (_, repository, __) => RegisterUseCase(repository),
     ),
+    ProxyProvider<AuthRepositoryImpl, VerifyEmailUseCase>(
+      update: (_, repository, __) => VerifyEmailUseCase(repository),
+    ),
+    ProxyProvider<AuthRepositoryImpl, LogoutUseCase>(
+      update: (_, repository, __) => LogoutUseCase(repository),
+    ),
   ];
 
   static final List<SingleChildWidget> _uiProviders = [
@@ -48,6 +56,8 @@ class ProviderSetup {
       create: (context) => AuthProvider(
         loginUseCase: Provider.of<LoginUseCase>(context, listen: false),
         registerUseCase: Provider.of<RegisterUseCase>(context, listen: false),
+        verifyEmailUseCase: Provider.of<VerifyEmailUseCase>(context, listen: false),
+        logoutUseCase: Provider.of<LogoutUseCase>(context, listen: false),
       ),
     ),
   ];

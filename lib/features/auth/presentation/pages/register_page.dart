@@ -253,7 +253,7 @@ class _RegistrationForm extends StatelessWidget {
           value: selectedGender,
           validator: (value) => value == null ? 'Please select your gender' : null,
           decoration: const InputDecoration(hintText: "Select your gender"),
-          items: ['Male', 'Female', 'Other']
+          items: ['Male', 'Female']
               .map((e) => DropdownMenuItem(value: e, child: Text(e)))
               .toList(),
           onChanged: onGenderChanged,
@@ -306,18 +306,21 @@ class _RegistrationForm extends StatelessWidget {
           isLoading: authProvider.isLoading,
           onPressed: () async {
             if (formKey.currentState!.validate()) {
-              final names = nameController.text.trim().split(' ');
-              final firstName = names.first;
-              final lastName = names.sublist(1).join(' ');
+              // Explicit mapping for clarity
+              final genderInt = (selectedGender == 'Female') ? 1 : 0;
+              
+              // Role is already in the correct format (STUDENT, MENTOR)
+              final roleEnum = selectedRole.toUpperCase();
 
               await authProvider.register(
-                firstName: firstName,
-                lastName: lastName,
+                name: nameController.text.trim(),
+                username: usernameController.text.trim(),
                 email: emailController.text.trim(),
+                dob: "2000-01-01", // API expects YYYY-MM-DD
                 password: passwordController.text,
                 phone: phoneController.text.trim(),
-                gender: selectedGender!,
-                age: int.parse(ageController.text.trim()),
+                gender: genderInt,
+                role: roleEnum,
               );
 
               if (context.mounted) {
@@ -331,11 +334,12 @@ class _RegistrationForm extends StatelessWidget {
                 } else if (authProvider.user != null) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Registration successful!'),
+                      content: Text('Registration successful! Please verify your email.'),
                       backgroundColor: Colors.green,
                     ),
                   );
-                  Navigator.pop(context);
+                  // Navigate to verification page
+                  Navigator.pushNamed(context, '/verification');
                 }
               }
             }

@@ -1,5 +1,8 @@
 import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -12,13 +15,24 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
-    _navigateToLogin();
+    _handleStartUp();
   }
 
-  void _navigateToLogin() async {
+  void _handleStartUp() async {
+    final authProvider = context.read<AuthProvider>();
+    
+    // Wait for the splash duration
     await Future.delayed(const Duration(seconds: 3));
+    
+    // Try to refresh token
+    final bool isLoggedIn = await authProvider.tryRefreshToken();
+    
     if (mounted) {
-      Navigator.pushReplacementNamed(context, '/login');
+      if (isLoggedIn) {
+        Navigator.pushReplacementNamed(context, AppRoutes.home);
+      } else {
+        Navigator.pushReplacementNamed(context, AppRoutes.login);
+      }
     }
   }
 

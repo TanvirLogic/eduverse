@@ -24,9 +24,13 @@ This file tracks the technical evolution, architectural decisions, and current r
 - [x] Integrated Real Login API with full data mapping.
 - [x] Built Post-Login Success Page (`HomePage`) for verification.
 - [x] Fixed Repository implementation logic to handle Map-based registration data.
-- [x] **Implemented Full Registration Logic**: Updated Data, Domain, and Presentation layers to support a comprehensive signup form (First Name, Last Name, Phone, Age, Gender).
-- [x] **UI/UX Optimization**: Added `SingleChildScrollView` to all Auth pages (`LoginPage`, `RegisterPage`, `ForgotPasswordPage`, `VerificationPage`, `SetNewPasswordPage`) to ensure scrollability and prevent layout overflows.
-- [x] **Refined Provider Logic**: Enhanced `AuthProvider` with clearer error handling and loading states for both Login and Registration.
+- [x] **Integrated Real Registration API**: 
+    - Endpoint: `http://localhost:3000/api/v1/auth/register`
+    - Logic: Handled 201 (OTP sent) and 409 (Conflict).
+    - Data Mapping: Gender (0/1) and Role (STUDENT/MENTOR).
+- [x] **Global Typography Update**: Implemented `Urbanist` (Weight 500) globally via `GoogleFonts` in `@/lib/global/core/theme/app_theme.dart`.
+- [x] **UI/UX Optimization**: All auth-related pages now support scrolling and maintain layout integrity using `SingleChildScrollView` and `IntrinsicHeight`.
+- [x] **Verification Routing**: Successful signup now correctly pushes to the OTP `verification` route.
 
 ## 🛠️ Current Status
 - **Current Feature**: Auth (Login, Registration, Password Reset, Verification).

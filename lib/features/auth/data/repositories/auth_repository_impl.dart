@@ -35,9 +35,28 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, void>> logout() async {
-    // Implement logout logic (e.g., clear tokens)
-    return const Right(null);
+  Future<Either<Failure, UserEntity>> verifyEmail(
+    String email,
+    String code,
+  ) async {
+    try {
+      final userModel = await remoteDataSource.verifyEmail(email, code);
+      return Right(userModel);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> logout(String refreshToken) async {
+    try {
+      await remoteDataSource.logout(refreshToken);
+      return const Right(null);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(ServerFailure(e.toString()));
+    }
   }
 
   @override

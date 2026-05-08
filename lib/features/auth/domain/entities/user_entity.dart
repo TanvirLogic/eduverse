@@ -7,6 +7,7 @@ class UserEntity extends Equatable {
   final String firstName;
   final String lastName;
   final String? token;
+  final String? refreshToken;
   final String? phone;
   final String? avatarUrl;
   final String? city;
@@ -20,6 +21,7 @@ class UserEntity extends Equatable {
     required this.firstName,
     required this.lastName,
     this.token,
+    this.refreshToken,
     this.phone,
     this.avatarUrl,
     this.city,
@@ -33,16 +35,17 @@ class UserEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-    id,
-    email,
-    firstName,
-    lastName,
-    token,
-    phone,
-    avatarUrl,
-    city,
-    role,
-    emailVerified,
-    phoneVerified,
-  ];
+        id,
+        email,
+        firstName,
+        lastName,
+        token,
+        refreshToken,
+        phone,
+        avatarUrl,
+        city,
+        role,
+        emailVerified,
+        phoneVerified,
+      ];
 }

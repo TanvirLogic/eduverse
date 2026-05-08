@@ -34,9 +34,21 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       if (mounted) {
-        if (authProvider.user != null) {
+        if (authProvider.user?.token != null) {
+          // Success case: verified and has token
           Navigator.pushReplacementNamed(context, AppRoutes.home);
+        } else if (authProvider.errorMessage == 'EMAIL_NOT_VERIFIED') {
+          // Special case: email exists but not verified
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Email not verified. Redirecting to verification...'),
+              backgroundColor: Colors.orange,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          Navigator.pushNamed(context, AppRoutes.verification);
         } else if (authProvider.errorMessage != null) {
+          // General error case
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(authProvider.errorMessage!),

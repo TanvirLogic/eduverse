@@ -1,15 +1,25 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../../../../global/core/services/secure_storage.dart';
+import '../../data/datasources/auth_remote_data_source.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/usecases/login_usecase.dart';
+import '../../domain/usecases/logout_usecase.dart';
 import '../../domain/usecases/register_usecase.dart';
+import '../../domain/usecases/verify_email_usecase.dart';
 
 class AuthProvider extends ChangeNotifier {
   final LoginUseCase loginUseCase;
   final RegisterUseCase registerUseCase;
+  final VerifyEmailUseCase verifyEmailUseCase;
+  final LogoutUseCase logoutUseCase;
 
   AuthProvider({
     required this.loginUseCase,
     required this.registerUseCase,
+    required this.verifyEmailUseCase,
+    required this.logoutUseCase,
   });
 
   UserEntity? _user;
@@ -19,10 +29,16 @@ class AuthProvider extends ChangeNotifier {
   /// State for password visibility
   bool _isPasswordObscure = true;
 
+  /// Timer for Resend Code
+  int _resendTimerSeconds = 0;
+  Timer? _resendTimer;
+
   UserEntity? get user => _user;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get isPasswordObscure => _isPasswordObscure;
+  int get resendTimerSeconds => _resendTimerSeconds;
+  bool get canResendCode => _resendTimerSeconds == 0;
 
   Future<void> login(String email, String password) async {
     _isLoading = true;
@@ -32,22 +48,85 @@ class AuthProvider extends ChangeNotifier {
     final result = await loginUseCase(LoginParams(email: email, password: password));
 
     result.fold(
-      (failure) => _errorMessage = failure.message,
-      (user) => _user = user,
+      (failure) {
+        _errorMessage = failure.message;
+        // If the error is EMAIL_NOT_VERIFIED, we still want to keep the email context for verification
+        if (failure.message == 'EMAIL_NOT_VERIFIED') {
+          _user = UserEntity(
+            id: '',
+            email: email,
+            firstName: '',
+            lastName: '',
+          );
+        }
+      },
+      (user) {
+        _user = user;
+        if (user.token != null && user.refreshToken != null) {
+          SecureStorage.saveTokens(
+            accessToken: user.token!,
+            refreshToken: user.refreshToken!,
+          );
+        }
+      },
     );
 
     _isLoading = false;
     notifyListeners();
   }
 
+  Future<bool> tryRefreshToken() async {
+    try {
+      final oldRefreshToken = await SecureStorage.getRefreshToken();
+      if (oldRefreshToken == null) return false;
+
+      // We need to access the remote data source directly or through a new UseCase
+      // For simplicity in this step, I'll assume we want to call the remote data source
+      // In a strict Clean Architecture, you'd create a RefreshTokenUseCase
+      final authRemoteDataSource = AuthRemoteDataSourceImpl(client: http.Client()); 
+      final tokens = await authRemoteDataSource.refreshToken(oldRefreshToken);
+      
+      await SecureStorage.saveTokens(
+        accessToken: tokens['accessToken']!,
+        refreshToken: tokens['refreshToken']!,
+      );
+      
+      // Update the user entity with new token if it exists
+      if (_user != null) {
+        _user = UserEntity(
+          id: _user!.id,
+          email: _user!.email,
+          firstName: _user!.firstName,
+          lastName: _user!.lastName,
+          token: tokens['accessToken'],
+          refreshToken: tokens['refreshToken'],
+          phone: _user!.phone,
+          avatarUrl: _user!.avatarUrl,
+          city: _user!.city,
+          role: _user!.role,
+          emailVerified: _user!.emailVerified,
+          phoneVerified: _user!.phoneVerified,
+        );
+        notifyListeners();
+      }
+      
+      return true;
+    } catch (e) {
+      debugPrint('Refresh token error: $e');
+      await SecureStorage.clearTokens();
+      return false;
+    }
+  }
+
   Future<void> register({
-    required String firstName,
-    required String lastName,
+    required String name,
+    required String username,
     required String email,
+    required String dob,
     required String password,
     required String phone,
-    required String gender,
-    required int age,
+    required int gender,
+    required String role,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -55,13 +134,14 @@ class AuthProvider extends ChangeNotifier {
 
     final result = await registerUseCase(
       RegisterParams(
-        firstName: firstName,
-        lastName: lastName,
+        name: name,
+        username: username,
         email: email,
+        dob: dob,
         password: password,
         phone: phone,
         gender: gender,
-        age: age,
+        role: role,
       ),
     );
 
@@ -74,8 +154,74 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void logout() {
-    _user = null;
+  Future<void> verifyEmail(String email, String code) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await verifyEmailUseCase(
+      VerifyEmailParams(email: email, code: code),
+    );
+
+    result.fold(
+      (failure) => _errorMessage = failure.message,
+      (user) {
+        _user = user;
+        if (user.token != null && user.refreshToken != null) {
+          SecureStorage.saveTokens(
+            accessToken: user.token!,
+            refreshToken: user.refreshToken!,
+          );
+        }
+      },
+    );
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  void startResendTimer() {
+    _resendTimerSeconds = 30;
+    _resendTimer?.cancel();
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_resendTimerSeconds > 0) {
+        _resendTimerSeconds--;
+        notifyListeners();
+      } else {
+        _resendTimer?.cancel();
+      }
+    });
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _resendTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> logout() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final refreshToken = await SecureStorage.getRefreshToken();
+    
+    if (refreshToken != null) {
+      final result = await logoutUseCase(refreshToken);
+      result.fold(
+        (failure) => _errorMessage = failure.message,
+        (_) async {
+          await SecureStorage.clearTokens();
+          _user = null;
+        },
+      );
+    } else {
+      await SecureStorage.clearTokens();
+      _user = null;
+    }
+
+    _isLoading = false;
     notifyListeners();
   }
 
