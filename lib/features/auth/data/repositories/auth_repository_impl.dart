@@ -60,6 +60,43 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, void>> forgotPassword(String email) async {
+    try {
+      await remoteDataSource.forgotPassword(email);
+      return const Right(null);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> verifyResetOtp(String email, String code) async {
+    try {
+      await remoteDataSource.verifyResetOtp(email, code);
+      return const Right(null);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    try {
+      await remoteDataSource.resetPassword(email, code, newPassword);
+      return const Right(null);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, UserEntity>> getCurrentUser() async {
     // Implement logic to get cached user or check session
     throw UnimplementedError();

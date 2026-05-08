@@ -6,6 +6,9 @@ import '../../data/datasources/auth_remote_data_source.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/usecases/login_usecase.dart';
 import '../../domain/usecases/logout_usecase.dart';
+import '../../domain/usecases/forgot_password_usecase.dart';
+import '../../domain/usecases/verify_reset_otp_usecase.dart';
+import '../../domain/usecases/reset_password_usecase.dart';
 import '../../domain/usecases/register_usecase.dart';
 import '../../domain/usecases/verify_email_usecase.dart';
 
@@ -14,12 +17,18 @@ class AuthProvider extends ChangeNotifier {
   final RegisterUseCase registerUseCase;
   final VerifyEmailUseCase verifyEmailUseCase;
   final LogoutUseCase logoutUseCase;
+  final ForgotPasswordUseCase forgotPasswordUseCase;
+  final VerifyResetOtpUseCase verifyResetOtpUseCase;
+  final ResetPasswordUseCase resetPasswordUseCase;
 
   AuthProvider({
     required this.loginUseCase,
     required this.registerUseCase,
     required this.verifyEmailUseCase,
     required this.logoutUseCase,
+    required this.forgotPasswordUseCase,
+    required this.verifyResetOtpUseCase,
+    required this.resetPasswordUseCase,
   });
 
   UserEntity? _user;
@@ -223,6 +232,82 @@ class AuthProvider extends ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  Future<void> forgotPassword(String email) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await forgotPasswordUseCase(email);
+
+    result.fold(
+      (failure) => _errorMessage = failure.message,
+      (_) {
+        // Store email for reset flow
+        _user = UserEntity(
+          id: '',
+          email: email,
+          firstName: '',
+          lastName: '',
+        );
+      },
+    );
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<bool> verifyResetOtp(String email, String code) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await verifyResetOtpUseCase(
+      VerifyResetOtpParams(email: email, code: code),
+    );
+
+    bool isSuccess = false;
+    result.fold(
+      (failure) => _errorMessage = failure.message,
+      (_) {
+        isSuccess = true;
+        // Keep the code in the user object temporarily for reset password
+        _user = UserEntity(
+          id: code, // Reusing id field to store code temporarily
+          email: email,
+          firstName: '',
+          lastName: '',
+        );
+      },
+    );
+
+    _isLoading = false;
+    notifyListeners();
+    return isSuccess;
+  }
+
+  Future<bool> resetPassword(String email, String code, String newPassword) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await resetPasswordUseCase(
+      ResetPasswordParams(email: email, code: code, newPassword: newPassword),
+    );
+
+    bool isSuccess = false;
+    result.fold(
+      (failure) => _errorMessage = failure.message,
+      (_) {
+        isSuccess = true;
+        _user = null;
+      },
+    );
+
+    _isLoading = false;
+    notifyListeners();
+    return isSuccess;
   }
 
   /// Toggles the visibility of the password

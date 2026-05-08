@@ -6,9 +6,35 @@ This file tracks the technical evolution, architectural decisions, and current r
 - **Decision**: Adopt Feature-First structure to ensure high modularity. Each feature (e.g., `auth`) contains its own Data, Domain, and Presentation layers.
 - **Global Layer**: Houses shared logic like `core` (error handling, base usecases), `di` (dependency injection), `routes`, and `theme`.
 
+## Standardized API Responses
+All authentication endpoints follow this structure:
+- **Success:**
+  ```json
+  {
+    "success": true,
+    "statusCode": 200 | 201,
+    "message": "...",
+    "data": { ... },
+    "errors": null
+  }
+  ```
+- **Error:**
+  ```json
+  {
+    "success": false,
+    "statusCode": 400 | 401 | 409 | 500,
+    "message": "Detailed error message",
+    "data": null,
+    "errors": [ ... ]
+  }
+  ```
+
 ## ⚙️ State Management & DI
 - **Provider**: Chosen for its simplicity and efficiency in the Flutter ecosystem.
 - **Dependency Injection**: Centralized in `lib/global/core/di/provider_setup.dart`. Uses `ProxyProvider` to inject dependencies down the layers.
+- **AuthProvider:** Single source of truth for authentication state.
+- **Persistence:** `flutter_secure_storage` stores `accessToken` and `refreshToken`.
+- **Auto-Login:** SplashPage uses `tryRefreshToken` to restore sessions.
 
 ## 🔌 API Integration Status
 ### Authentication (Login)

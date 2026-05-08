@@ -10,6 +10,9 @@ abstract class AuthRemoteDataSource {
   Future<UserModel> verifyEmail(String email, String code);
   Future<Map<String, String>> refreshToken(String refreshToken);
   Future<void> logout(String refreshToken);
+  Future<void> forgotPassword(String email);
+  Future<void> verifyResetOtp(String email, String code);
+  Future<void> resetPassword(String email, String code, String newPassword);
 }
 
 /// Implementation of Remote Authentication Data Source using HTTP
@@ -18,7 +21,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl({required this.client});
 
-  static const String _v1BaseUrl = 'http://192.168.1.102:3000/api/v1/';
+  static const String _v1BaseUrl = 'http://192.168.1.105:3000/api/v1/';
 
   @override
   Future<UserModel> login(String email, String password) async {
@@ -31,24 +34,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
-      if (response.statusCode == 200) {
-        // Success response with user data and tokens
-        final userJson = responseBody['user'] as Map<String, dynamic>;
+      if (response.statusCode == 200 && responseBody['success'] == true) {
+        // Response: { "success": true, "data": { "user": {...}, "accessToken": "...", "refreshToken": "..." }, ... }
+        final data = responseBody['data'];
+        final userJson = data['user'] as Map<String, dynamic>;
         return UserModel(
           id: userJson['id'].toString(),
           email: userJson['email'],
           firstName: '', // Backend only provides email/role/id
           lastName: '',
-          token: responseBody['accessToken'],
-          refreshToken: responseBody['refreshToken'],
+          token: data['accessToken'],
+          refreshToken: data['refreshToken'],
           role: userJson['role'] == 'STUDENT' ? 0 : 1, // Mapping role string to int if needed
         );
-      } else if (response.statusCode == 401) {
-        // Handle unverified email
-        if (responseBody['message'] != null && responseBody['message'].toString().contains('Email not verified')) {
+      } else if (response.statusCode == 401 || responseBody['statusCode'] == 401) {
+        // Handle unverified email or invalid credentials
+        final message = responseBody['message']?.toString() ?? '';
+        if (message.contains('Email not verified')) {
           throw ServerFailure('EMAIL_NOT_VERIFIED');
         }
-        throw ServerFailure(responseBody['message'] ?? 'Unauthorized');
+        throw ServerFailure(message.isNotEmpty ? message : 'Invalid credentials');
       } else {
         throw ServerFailure(responseBody['message'] ?? 'Login failed');
       }
@@ -69,21 +74,22 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
-      if (response.statusCode == 201) {
-        // Response: { "message": "Registration successful. Please verify your email.", "userId": 3 }
-        // We create a partial UserModel since the login data is not yet available
+      if (response.statusCode == 201 && responseBody['success'] == true) {
+        // Response: { "success": true, "statusCode": 201, "message": "...", "data": { "userId": 8 }, "errors": null }
+        final data = responseBody['data'];
         return UserModel(
-          id: responseBody['userId'].toString(),
+          id: data['userId'].toString(),
           email: userData['email'],
           firstName: userData['name'].toString().split(' ').first,
           lastName: userData['name'].toString().split(' ').length > 1 
               ? userData['name'].toString().split(' ').sublist(1).join(' ') 
               : '',
         );
-      } else if (response.statusCode == 409) {
-        throw ServerFailure('Email already exists');
+      } else if (response.statusCode == 409 || responseBody['statusCode'] == 409) {
+        // Handle 409: { "success": false, "statusCode": 409, "message": "Email already registered", ... }
+        throw ServerFailure(responseBody['message'] ?? 'Email already registered');
       } else {
-        throw ServerFailure(responseBody['message'] ?? responseBody['msg'] ?? 'Registration failed');
+        throw ServerFailure(responseBody['message'] ?? 'Registration failed');
       }
     } catch (e) {
       if (e is ServerFailure) rethrow;
@@ -102,18 +108,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        // Response: { "message": "...", "accessToken": "...", "refreshToken": "..." }
+      if ((response.statusCode == 200 || response.statusCode == 201) && responseBody['success'] == true) {
+        // Response: { "success": true, "data": { "accessToken": "...", "refreshToken": "..." }, ... }
+        final data = responseBody['data'];
         return UserModel(
-          id: '', // Backend doesn't return ID here, can be empty or parsed from JWT if needed
+          id: '', 
           email: email,
           firstName: '',
           lastName: '',
-          token: responseBody['accessToken'],
-          refreshToken: responseBody['refreshToken'],
+          token: data['accessToken'],
+          refreshToken: data['refreshToken'],
         );
       } else {
-        throw ServerFailure(responseBody['message'] ?? 'Verification failed');
+        // Handle 400 or other errors
+        throw ServerFailure(responseBody['message'] ?? 'Invalid or expired OTP');
       }
     } catch (e) {
       if (e is ServerFailure) rethrow;
@@ -132,11 +140,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.statusCode == 200 && responseBody['success'] == true) {
+        // Response: { "success": true, "data": { "accessToken": "...", "refreshToken": "..." }, ... }
+        final data = responseBody['data'];
         return {
-          'accessToken': responseBody['accessToken'],
-          'refreshToken': responseBody['refreshToken'],
+          'accessToken': data['accessToken'],
+          'refreshToken': data['refreshToken'],
         };
+      } else if (response.statusCode == 401 || responseBody['statusCode'] == 401) {
+        throw ServerFailure(responseBody['message'] ?? 'Invalid or expired refresh token');
       } else {
         throw ServerFailure(responseBody['message'] ?? 'Token refresh failed');
       }
@@ -157,8 +169,72 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
-      if (response.statusCode != 200 && response.statusCode != 201) {
+      if ((response.statusCode != 200 && response.statusCode != 201) || responseBody['success'] != true) {
         throw ServerFailure(responseBody['message'] ?? 'Logout failed');
+      }
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Connection Error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> forgotPassword(String email) async {
+    try {
+      final response = await client.post(
+        Uri.parse('${_v1BaseUrl}auth/forgot-password'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email}),
+      ).timeout(const Duration(seconds: 10));
+
+      final Map<String, dynamic> responseBody = json.decode(response.body);
+
+      if (response.statusCode != 200 || responseBody['success'] != true) {
+        throw ServerFailure(responseBody['message'] ?? 'Forgot password request failed');
+      }
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Connection Error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> verifyResetOtp(String email, String code) async {
+    try {
+      final response = await client.post(
+        Uri.parse('${_v1BaseUrl}auth/verify-reset-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email, 'code': code}),
+      ).timeout(const Duration(seconds: 10));
+
+      final Map<String, dynamic> responseBody = json.decode(response.body);
+
+      if (response.statusCode != 200 || responseBody['success'] != true) {
+        throw ServerFailure(responseBody['message'] ?? 'OTP verification failed');
+      }
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Connection Error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> resetPassword(String email, String code, String newPassword) async {
+    try {
+      final response = await client.post(
+        Uri.parse('${_v1BaseUrl}auth/reset-password'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'email': email,
+          'code': code,
+          'newPassword': newPassword,
+        }),
+      ).timeout(const Duration(seconds: 10));
+
+      final Map<String, dynamic> responseBody = json.decode(response.body);
+
+      if (response.statusCode != 200 || responseBody['success'] != true) {
+        throw ServerFailure(responseBody['message'] ?? 'Password reset failed');
       }
     } catch (e) {
       if (e is ServerFailure) rethrow;

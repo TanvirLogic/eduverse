@@ -1,8 +1,50 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 
-class ForgotPasswordPage extends StatelessWidget {
+class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
+
+  @override
+  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
+}
+
+class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
+  final _emailController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  void _handleForgotPassword() async {
+    if (_formKey.currentState!.validate()) {
+      final authProvider = context.read<AuthProvider>();
+      await authProvider.forgotPassword(_emailController.text.trim());
+
+      if (mounted) {
+        if (authProvider.errorMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(authProvider.errorMessage!),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Verification code sent successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pushNamed(context, AppRoutes.verification);
+        }
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -11,20 +53,26 @@ class ForgotPasswordPage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 20),
-                const _BackButton(),
-                const SizedBox(height: 40),
-                const _HeaderSection(),
-                const SizedBox(height: 32),
-                const _ForgotForm(),
-                const SizedBox(height: 32),
-                const _RecoveryDivider(),
-                const SizedBox(height: 24),
-                const _RecoveryOptions(),
-              ],
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  const _BackButton(),
+                  const SizedBox(height: 40),
+                  const _HeaderSection(),
+                  const SizedBox(height: 32),
+                  _ForgotForm(
+                    emailController: _emailController,
+                    onSendPressed: _handleForgotPassword,
+                  ),
+                  const SizedBox(height: 32),
+                  const _RecoveryDivider(),
+                  const SizedBox(height: 24),
+                  const _RecoveryOptions(),
+                ],
+              ),
             ),
           ),
         ),
@@ -64,15 +112,23 @@ class _HeaderSection extends StatelessWidget {
 }
 
 class _ForgotForm extends StatelessWidget {
-  const _ForgotForm();
+  final TextEditingController emailController;
+  final VoidCallback onSendPressed;
+
+  const _ForgotForm({
+    required this.emailController,
+    required this.onSendPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          "Email or Number",
+          "Email Address",
           style: TextStyle(
             color: Color(0xFF374151),
             fontWeight: FontWeight.w600,
@@ -80,8 +136,20 @@ class _ForgotForm extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const TextField(
-          decoration: InputDecoration(hintText: "joy411935@gmail.com"),
+        TextFormField(
+          controller: emailController,
+          decoration: const InputDecoration(hintText: "joy411935@gmail.com"),
+          keyboardType: TextInputType.emailAddress,
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Email address is required';
+            }
+            final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+            if (!emailRegex.hasMatch(value)) {
+              return 'Please enter a valid email address';
+            }
+            return null;
+          },
         ),
         const SizedBox(height: 20),
         const Text(
@@ -93,13 +161,11 @@ class _ForgotForm extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        // This button automatically takes full width due to our ThemeData
         ElevatedButton(
-          onPressed: () {
-            // Navigate to verification page
-            Navigator.pushNamed(context, AppRoutes.verification);
-          },
-          child: const Text("Send Verification Code"),
+          onPressed: authProvider.isLoading ? null : onSendPressed,
+          child: authProvider.isLoading
+              ? const CircularProgressIndicator(color: Colors.white)
+              : const Text("Send Verification Code"),
         ),
       ],
     );

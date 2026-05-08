@@ -1,34 +1,109 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 
-class SetNewPasswordPage extends StatelessWidget {
+class SetNewPasswordPage extends StatefulWidget {
   const SetNewPasswordPage({super.key});
 
   @override
+  State<SetNewPasswordPage> createState() => _SetNewPasswordPageState();
+}
+
+class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  void _handleSubmit() async {
+    if (_formKey.currentState!.validate()) {
+      final authProvider = context.read<AuthProvider>();
+      
+      // We retrieve email and code from the temporarily stored user object in AuthProvider
+      final email = authProvider.user?.email ?? "";
+      final code = authProvider.user?.id ?? ""; // We stored code in id field temporarily
+
+      if (email.isEmpty || code.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Session expired. Please restart the forgot password process.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (route) => false);
+        return;
+      }
+
+      final success = await authProvider.resetPassword(
+        email,
+        code,
+        _passwordController.text,
+      );
+
+      if (mounted) {
+        if (success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Password reset successful! Please login.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pushNamedAndRemoveUntil(context, AppRoutes.passwordSuccess, (route) => false);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(authProvider.errorMessage ?? 'Password reset failed'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 20),
-                const _BackButton(),
-                const SizedBox(height: 40),
-                const _HeaderSection(),
-                const SizedBox(height: 32),
-                const _PasswordForm(),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, AppRoutes.passwordSuccess);
-                  },
-                  child: const Text("Submit"),
-                ),
-                const SizedBox(height: 20),
-              ],
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  const _BackButton(),
+                  const SizedBox(height: 40),
+                  const _HeaderSection(),
+                  const SizedBox(height: 32),
+                  _PasswordForm(
+                    passwordController: _passwordController,
+                    confirmPasswordController: _confirmPasswordController,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: authProvider.isLoading ? null : _handleSubmit,
+                      child: authProvider.isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text("Submit"),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
             ),
           ),
         ),
@@ -72,25 +147,51 @@ class _HeaderSection extends StatelessWidget {
 }
 
 class _PasswordForm extends StatelessWidget {
-  const _PasswordForm();
+  final TextEditingController passwordController;
+  final TextEditingController confirmPasswordController;
+
+  const _PasswordForm({
+    required this.passwordController,
+    required this.confirmPasswordController,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
+      children: [
         _LabeledInput(
           label: "New Password",
-          hint: "Rakib8765",
+          hint: "••••••••",
           isRequired: true,
           isObscure: true,
+          controller: passwordController,
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'New password is required';
+            }
+            if (value.length < 8) {
+              return 'Password must be at least 8 characters';
+            }
+            return null;
+          },
         ),
-        SizedBox(height: 24),
+        const SizedBox(height: 24),
         _LabeledInput(
           label: "Confirm Password",
-          hint: "Rakib8765",
+          hint: "••••••••",
           isRequired: true,
           isObscure: true,
+          controller: confirmPasswordController,
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Confirm password is required';
+            }
+            if (value != passwordController.text) {
+              return 'Passwords do not match';
+            }
+            return null;
+          },
         ),
       ],
     );
@@ -102,12 +203,16 @@ class _LabeledInput extends StatelessWidget {
   final String hint;
   final bool isRequired;
   final bool isObscure;
+  final TextEditingController controller;
+  final String? Function(String?)? validator;
 
   const _LabeledInput({
     required this.label,
     required this.hint,
+    required this.controller,
     this.isRequired = false,
     this.isObscure = false,
+    this.validator,
   });
 
   @override
@@ -117,8 +222,10 @@ class _LabeledInput extends StatelessWidget {
       children: [
         _InputLabel(label: label, isRequired: isRequired),
         const SizedBox(height: 8),
-        TextField(
+        TextFormField(
+          controller: controller,
           obscureText: isObscure,
+          validator: validator,
           decoration: InputDecoration(
             hintText: hint,
           ),
