@@ -328,7 +328,7 @@ class _RegistrationForm extends StatelessWidget {
                 if (authProvider.errorMessage != null) {
                   ToastService.showError(authProvider.errorMessage!);
                 } else {
-                  ToastService.showSuccess('Registration successful! Please verify your email.');
+                  ToastService.showSuccess('Registration successful!');
                   Navigator.pushNamed(
                     context,
                     AppRoutes.verification,

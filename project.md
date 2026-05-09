@@ -69,7 +69,10 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
     - `@/lib/features/auth/presentation/pages/login_page.dart`: Login UI & Validation.
     - `@/lib/features/auth/presentation/pages/register_page.dart`: Registration Form.
     - `@/lib/features/auth/presentation/pages/forgot_password_page.dart`: Email recovery.
+    - `@/lib/features/auth/presentation/pages/verification_page.dart`: Registration email verification.
+    - `@/lib/features/auth/presentation/pages/reset_verification_page.dart`: Password reset OTP verification.
     - `@/lib/features/auth/presentation/pages/set_new_password_page.dart`: Password reset.
+    - `@/lib/features/auth/presentation/pages/password_success_page.dart`: Reusable dynamic success page.
 - **Business Logic:**
     - `@/lib/features/auth/presentation/providers/auth_provider.dart`: State management for all auth flows.
     - `@/lib/features/auth/domain/usecases/login_usecase.dart`: Login business rule.

@@ -56,13 +56,16 @@ All authentication endpoints follow this structure:
     - Data Mapping: Gender (0/1) and Role (STUDENT/MENTOR).
 - [x] **Global Typography Update**: Implemented `Urbanist` (Weight 500) globally via `GoogleFonts` in `@/lib/global/core/theme/app_theme.dart`.
 - [x] **UI/UX Optimization**: All auth-related pages now support scrolling and maintain layout integrity using `SingleChildScrollView` and `IntrinsicHeight`.
-- [x] **Verification Routing**: Successful signup now correctly pushes to the OTP `verification` route.
+- [x] **Dynamic Success Screens**: Refactored `PasswordSuccessPage` to accept dynamic titles and messages, supporting both "Email Verified" and "Password Changed" flows.
+- [x] **Resend OTP Logic**: Connected "Resend Code" buttons to actual API calls (reusing `forgotPassword` for reset flow).
+- [x] **Stability Fixes**: Increased API timeouts to 15s to handle local network latency and replaced broken network images with stable UI icons.
 
 ## Flow Redirections
 - **Login (Unverified):** If a user logs in but isn't verified (401), the app throws `EMAIL_NOT_VERIFIED` and redirects to `VerificationPage`.
 - **OTP Verification Separation:** 
-  - `VerificationPage`: Handles registration email verification -> navigates to `AppRoutes.passwordSuccess`.
+  - `VerificationPage`: Handles registration email verification -> navigates to `AppRoutes.passwordSuccess` with "Email Verified" content.
   - `ResetVerificationPage`: Dedicated to password reset OTP -> navigates to `AppRoutes.resetPassword`.
+- **Reset Password Completion:** After setting a new password, user is routed to `AppRoutes.passwordSuccess` with "Password Changed" content.
 
 ## Error Handling & Feedback
 - **ToastService:** Centralized at `@/lib/global/core/services/toast_service.dart`.

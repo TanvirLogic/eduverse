@@ -7,6 +7,11 @@ class PasswordSuccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final title = args?['title'] as String? ?? "Congrats!";
+    final subtitle = args?['subtitle'] as String? ?? "Your operation was completed successfully.";
+    final buttonText = args?['buttonText'] as String? ?? "Continue";
+
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -23,7 +28,7 @@ class PasswordSuccessPage extends StatelessWidget {
                       const Expanded(flex: 2, child: SizedBox.shrink()),
                       const _SuccessIllustration(),
                       const SizedBox(height: 60),
-                      const _SuccessMessage(),
+                      _SuccessMessage(title: title, subtitle: subtitle),
                       const Expanded(flex: 3, child: SizedBox.shrink()),
                       SizedBox(
                         width: double.infinity,
@@ -35,7 +40,7 @@ class PasswordSuccessPage extends StatelessWidget {
                               (route) => false,
                             );
                           },
-                          child: const Text("Continue"),
+                          child: Text(buttonText),
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -69,7 +74,10 @@ class _SuccessIllustration extends StatelessWidget {
 }
 
 class _SuccessMessage extends StatelessWidget {
-  const _SuccessMessage();
+  final String title;
+  final String subtitle;
+
+  const _SuccessMessage({required this.title, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +86,7 @@ class _SuccessMessage extends StatelessWidget {
     return Column(
       children: [
         Text(
-          "Congrats! Your\nPassword Change",
+          title,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 32,
@@ -88,10 +96,10 @@ class _SuccessMessage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          "Use at least 8 characters with a mix of\nletters, numbers, and symbols.",
+        Text(
+          subtitle,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: Color(0xFF6B7280),
             fontSize: 14,
             height: 1.5,

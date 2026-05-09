@@ -70,12 +70,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         Uri.parse('${_v1BaseUrl}auth/register'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(userData),
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 15)); // Increased timeout to 15s
 
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode == 201 && responseBody['success'] == true) {
-        // Response: { "success": true, "statusCode": 201, "message": "...", "data": { "userId": 8 }, "errors": null }
+        // ... success logic
         final data = responseBody['data'];
         return UserModel(
           id: data['userId'].toString(),

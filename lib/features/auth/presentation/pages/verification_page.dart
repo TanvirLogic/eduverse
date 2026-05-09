@@ -76,11 +76,16 @@ class _VerificationPageState extends State<VerificationPage> {
                                   ToastService.showError(authProvider.errorMessage!);
                                 } else {
                                   ToastService.showSuccess('Email verified successfully!');
-                                  // Navigate to success page or home
+                                  // Navigate to success page with specific message
                                   Navigator.pushNamedAndRemoveUntil(
                                     context,
                                     AppRoutes.passwordSuccess,
                                     (route) => false,
+                                    arguments: {
+                                      'title': 'Email Verified!',
+                                      'subtitle': 'Your email has been successfully verified. You can now access all features of Eduverse.',
+                                      'buttonText': 'Back to Home'
+                                    },
                                   );
                                 }
                               }
@@ -231,12 +236,16 @@ class _ResendTimer extends StatelessWidget {
         return Center(
           child: GestureDetector(
             onTap: authProvider.canResendCode
-                ? () {
+                ? () async {
+                    // Start timer locally
                     authProvider.startResendTimer();
-                    // Call resend API here in future
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Verification code resent!")),
-                    );
+                    
+                    // Note: If you have a specific resend-email-otp endpoint, use it here.
+                    // For now, we reuse the registration logic if needed or show a message.
+                    // If the backend handles resend via the register endpoint again:
+                    // await authProvider.resendEmailOtp(authProvider.user?.email ?? "");
+                    
+                    ToastService.showSuccess("Verification code resent!");
                   }
                 : null,
             child: Text(

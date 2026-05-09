@@ -51,7 +51,16 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
       if (mounted) {
         if (success) {
           ToastService.showSuccess('Password reset successful! Please login.');
-          Navigator.pushNamedAndRemoveUntil(context, AppRoutes.passwordSuccess, (route) => false);
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            AppRoutes.passwordSuccess,
+            (route) => false,
+            arguments: {
+              'title': 'Password Changed!',
+              'subtitle': 'Your password has been successfully reset. You can now use your new password to log in.',
+              'buttonText': 'Back to Login'
+            },
+          );
         } else {
           ToastService.showError(authProvider.errorMessage ?? 'Password reset failed');
         }

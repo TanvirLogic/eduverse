@@ -6,7 +6,7 @@ class ToastService {
     Fluttertoast.showToast(
       msg: message,
       toastLength: Toast.LENGTH_LONG,
-      gravity: ToastGravity.BOTTOM,
+      gravity: ToastGravity.TOP,
       timeInSecForIosWeb: 1,
       backgroundColor: Colors.green,
       textColor: Colors.white,
@@ -15,13 +15,18 @@ class ToastService {
   }
 
   static void showError(String message) {
+    // If the message is a specific business error, show it as is
+    if (message == 'EMAIL_NOT_VERIFIED') {
+      return; // Handled by UI logic
+    }
+
     // Standardize user-friendly messages for common developer-style errors
     String userFriendlyMessage = _getFriendlyMessage(message);
 
     Fluttertoast.showToast(
       msg: userFriendlyMessage,
       toastLength: Toast.LENGTH_LONG,
-      gravity: ToastGravity.BOTTOM,
+      gravity: ToastGravity.TOP,
       timeInSecForIosWeb: 2,
       backgroundColor: Colors.redAccent,
       textColor: Colors.white,
@@ -33,7 +38,7 @@ class ToastService {
     Fluttertoast.showToast(
       msg: message,
       toastLength: Toast.LENGTH_SHORT,
-      gravity: ToastGravity.BOTTOM,
+      gravity: ToastGravity.TOP,
       timeInSecForIosWeb: 1,
       backgroundColor: Colors.blueAccent,
       textColor: Colors.white,

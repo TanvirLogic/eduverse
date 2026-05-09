@@ -222,11 +222,20 @@ class _ResendTimer extends StatelessWidget {
         return Center(
           child: GestureDetector(
             onTap: authProvider.canResendCode
-                ? () {
+                ? () async {
+                    // Start timer locally
                     authProvider.startResendTimer();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Reset code resent!")),
-                    );
+                    
+                    // Trigger the resend API call (forgotPassword acts as resend)
+                    await authProvider.forgotPassword(authProvider.user?.email ?? "");
+                    
+                    if (context.mounted) {
+                      if (authProvider.errorMessage != null) {
+                        ToastService.showError(authProvider.errorMessage!);
+                      } else {
+                        ToastService.showSuccess("Reset code resent!");
+                      }
+                    }
                   }
                 : null,
             child: Text(
