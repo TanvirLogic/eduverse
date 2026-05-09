@@ -21,7 +21,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl({required this.client});
 
-  static const String _v1BaseUrl = 'http://192.168.1.105:3000/api/v1/';
+  static const String _v1BaseUrl = 'http://108.181.195.154:3000/api/v1/';
 
   @override
   Future<UserModel> login(String email, String password) async {

@@ -59,39 +59,11 @@ class _VerificationPageState extends State<VerificationPage> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: authProvider.isLoading
+                        onPressed: authProvider.isLoading
                         ? null
                         : () async {
                             if (_otpCode.length == 6) {
-                            final authProvider = context.read<AuthProvider>();
-                            // If we come from forgot password, use reset otp flow
-                            if (ModalRoute.of(context)?.settings.name == AppRoutes.forgotPassword || 
-                                authProvider.user?.token == null) {
-                              // Likely forgot password flow if token is null or navigated from forgot password
-                              final bool success = await authProvider.verifyResetOtp(
-                                authProvider.user?.email ?? "",
-                                _otpCode,
-                              );
-                              
-                              if (context.mounted) {
-                                if (success) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('OTP verified successfully!'),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
-                                  Navigator.pushNamed(context, AppRoutes.resetPassword);
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(authProvider.errorMessage ?? 'Verification failed'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                }
-                              }
-                            } else {
+                              final authProvider = context.read<AuthProvider>();
                               // Registration verification flow
                               await authProvider.verifyEmail(
                                 authProvider.user?.email ?? "",
@@ -106,7 +78,7 @@ class _VerificationPageState extends State<VerificationPage> {
                                       backgroundColor: Colors.red,
                                     ),
                                   );
-                                } else if (authProvider.user?.token != null) {
+                                } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text('Email verified successfully!'),
@@ -121,8 +93,7 @@ class _VerificationPageState extends State<VerificationPage> {
                                   );
                                 }
                               }
-                            }
-                          } else {
+                            } else {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(content: Text("Please enter the 6-digit code")),
                               );

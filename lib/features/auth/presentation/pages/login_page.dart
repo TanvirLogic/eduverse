@@ -46,7 +46,11 @@ class _LoginPageState extends State<LoginPage> {
               behavior: SnackBarBehavior.floating,
             ),
           );
-          Navigator.pushNamed(context, AppRoutes.verification);
+          Navigator.pushNamed(
+            context,
+            AppRoutes.verification,
+            arguments: {'type': 'registration'},
+          );
         } else if (authProvider.errorMessage != null) {
           // General error case
           ScaffoldMessenger.of(context).showSnackBar(

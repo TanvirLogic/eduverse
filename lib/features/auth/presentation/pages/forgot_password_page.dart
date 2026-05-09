@@ -40,7 +40,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               backgroundColor: Colors.green,
             ),
           );
-          Navigator.pushNamed(context, AppRoutes.verification);
+          // NAVIGATE TO RESET VERIFICATION PAGE
+          Navigator.pushNamed(
+            context,
+            AppRoutes.resetVerification,
+          );
         }
       }
     }

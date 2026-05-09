@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -328,18 +329,21 @@ class _RegistrationForm extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(authProvider.errorMessage!),
-                      backgroundColor: Colors.red,
+                      backgroundColor: Colors.redAccent,
                     ),
                   );
-                } else if (authProvider.user != null) {
+                } else {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Registration successful! Please verify your email.'),
                       backgroundColor: Colors.green,
                     ),
                   );
-                  // Navigate to verification page
-                  Navigator.pushNamed(context, '/verification');
+                  Navigator.pushNamed(
+                    context,
+                    AppRoutes.verification,
+                    arguments: {'type': 'registration'},
+                  );
                 }
               }
             }

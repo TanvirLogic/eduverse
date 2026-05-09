@@ -1,4 +1,5 @@
 import 'package:edtech/features/auth/presentation/pages/password_success_page.dart';
+import 'package:edtech/features/auth/presentation/pages/reset_verification_page.dart';
 import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
 import 'package:edtech/features/splash/presentation/screens/splash_page.dart';
@@ -15,6 +16,7 @@ class AppRoutes {
   static const String home = '/home';
   static const String forgotPassword = '/forgot-password';
   static const String verification = '/verification';
+  static const String resetVerification = '/reset-verification';
   static const String passwordSuccess = '/password-success';
   static const String resetPassword = '/reset-password';
 
@@ -32,6 +34,8 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const ForgotPasswordPage());
       case verification:
         return MaterialPageRoute(builder: (_) => const VerificationPage());
+      case resetVerification:
+        return MaterialPageRoute(builder: (_) => const ResetVerificationPage());
       case resetPassword:
         return MaterialPageRoute(builder: (_) => const SetNewPasswordPage());
       case passwordSuccess:
