@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -49,20 +50,10 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
 
       if (mounted) {
         if (success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Password reset successful! Please login.'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          ToastService.showSuccess('Password reset successful! Please login.');
           Navigator.pushNamedAndRemoveUntil(context, AppRoutes.passwordSuccess, (route) => false);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(authProvider.errorMessage ?? 'Password reset failed'),
-              backgroundColor: Colors.redAccent,
-            ),
-          );
+          ToastService.showError(authProvider.errorMessage ?? 'Password reset failed');
         }
       }
     }

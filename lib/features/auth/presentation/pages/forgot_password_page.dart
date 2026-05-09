@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -27,19 +28,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
       if (mounted) {
         if (authProvider.errorMessage != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(authProvider.errorMessage!),
-              backgroundColor: Colors.redAccent,
-            ),
-          );
+          ToastService.showError(authProvider.errorMessage!);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Verification code sent successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          ToastService.showSuccess('Verification code sent successfully!');
           // NAVIGATE TO RESET VERIFICATION PAGE
           Navigator.pushNamed(
             context,

@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -70,20 +71,10 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
 
                               if (context.mounted) {
                                 if (success) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('OTP verified successfully!'),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
+                                  ToastService.showSuccess('OTP verified successfully!');
                                   Navigator.pushNamed(context, AppRoutes.resetPassword);
                                 } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(authProvider.errorMessage ?? 'Verification failed'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
+                                  ToastService.showError(authProvider.errorMessage ?? 'Verification failed');
                                 }
                               }
                             } else {

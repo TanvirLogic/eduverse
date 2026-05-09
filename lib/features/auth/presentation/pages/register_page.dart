@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../global/core/routes/app_routes.dart';
@@ -192,8 +193,7 @@ class _RegistrationForm extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("+088", style: TextStyle(fontSize: 14)),
-                  Icon(Icons.keyboard_arrow_down, size: 18),
+                  Text("+880", style: TextStyle(fontSize: 14)),
                   SizedBox(width: 8),
                   SizedBox(
                     height: 24,
@@ -326,19 +326,9 @@ class _RegistrationForm extends StatelessWidget {
 
               if (context.mounted) {
                 if (authProvider.errorMessage != null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(authProvider.errorMessage!),
-                      backgroundColor: Colors.redAccent,
-                    ),
-                  );
+                  ToastService.showError(authProvider.errorMessage!);
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Registration successful! Please verify your email.'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
+                  ToastService.showSuccess('Registration successful! Please verify your email.');
                   Navigator.pushNamed(
                     context,
                     AppRoutes.verification,

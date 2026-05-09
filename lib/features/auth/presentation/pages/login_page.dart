@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../global/core/routes/app_routes.dart';
@@ -35,31 +36,17 @@ class _LoginPageState extends State<LoginPage> {
 
       if (mounted) {
         if (authProvider.user?.token != null) {
-          // Success case: verified and has token
+          ToastService.showSuccess("Welcome back!");
           Navigator.pushReplacementNamed(context, AppRoutes.home);
         } else if (authProvider.errorMessage == 'EMAIL_NOT_VERIFIED') {
-          // Special case: email exists but not verified
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Email not verified. Redirecting to verification...'),
-              backgroundColor: Colors.orange,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          ToastService.showInfo("Please verify your email to continue.");
           Navigator.pushNamed(
             context,
             AppRoutes.verification,
             arguments: {'type': 'registration'},
           );
         } else if (authProvider.errorMessage != null) {
-          // General error case
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(authProvider.errorMessage!),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          ToastService.showError(authProvider.errorMessage!);
         }
       }
     }

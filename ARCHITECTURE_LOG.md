@@ -58,6 +58,16 @@ All authentication endpoints follow this structure:
 - [x] **UI/UX Optimization**: All auth-related pages now support scrolling and maintain layout integrity using `SingleChildScrollView` and `IntrinsicHeight`.
 - [x] **Verification Routing**: Successful signup now correctly pushes to the OTP `verification` route.
 
+## Flow Redirections
+- **Login (Unverified):** If a user logs in but isn't verified (401), the app throws `EMAIL_NOT_VERIFIED` and redirects to `VerificationPage`.
+- **OTP Verification Separation:** 
+  - `VerificationPage`: Handles registration email verification -> navigates to `AppRoutes.passwordSuccess`.
+  - `ResetVerificationPage`: Dedicated to password reset OTP -> navigates to `AppRoutes.resetPassword`.
+
+## Error Handling & Feedback
+- **ToastService:** Centralized at `@/lib/global/core/services/toast_service.dart`.
+- **Developer vs User Messages:** Uses a friendly mapper to convert technical errors (SocketException, 500, etc.) into user-friendly text while preserving business-logic messages (e.g., "Email already registered").
+
 ## 🛠️ Current Status
 - **Current Feature**: Auth (Login, Registration, Password Reset, Verification).
 - **Architecture Health**: Excellent. High modularity maintained across all features.

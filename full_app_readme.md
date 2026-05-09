@@ -22,7 +22,10 @@ Eduverse implements a state-of-the-art authentication lifecycle:
 
 ### 1. Registration & Verification
 - **Sign Up:** Collects user details with dynamic mapping (Gender: 0/1, Role: STUDENT/MENTOR).
-- **OTP Verification:** A dynamic `VerificationPage` handles both Registration and Password Reset OTPs.
+- **OTP Verification:** 
+  - `VerificationPage`: Dedicated to Registration Email Verification (`auth/verify-email`).
+  - `ResetVerificationPage`: Dedicated to Password Reset OTP Verification (`auth/verify-reset-otp`).
+- **User Feedback:** Uses a centralized `ToastService` with `fluttertoast` to provide professional feedback while masking technical/developer errors.
 
 ### 2. Login & Session Security
 - **Smart Login:** Detects unverified accounts and redirects them to the OTP screen automatically.

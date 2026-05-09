@@ -41,6 +41,27 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 - **Theme:** Defined in `@/lib/global/core/theme/app_theme.dart`
 - **Provider Setup:** Centralized in `@/lib/global/core/di/provider_setup.dart`
 
+## Authentication Lifecycle
+1. **Registration:** `auth/register` (POST) -> `userId` in `data`.
+2. **Email Verification:** `auth/verify-email` (POST) -> Tokens in `data`. Handled by `VerificationPage`.
+3. **Login:** `auth/login` (POST) -> User & Tokens in `data`. Handles 401 unverified redirect.
+4. **Token Refresh:** `auth/refresh` (POST) -> New tokens in `data`. Used in Splash auto-login.
+5. **Forgot Password:** `auth/forgot-password` (POST) -> Triggers reset code.
+6. **Verify Reset OTP:** `auth/verify-reset-otp` (POST) -> Validates code for reset. Handled by `ResetVerificationPage`.
+7. **Reset Password:** `auth/reset-password` (POST) -> Sets new password.
+8. **Logout:** `auth/logout` (POST) -> Invalidate session & clears SecureStorage.
+
+## Key Logic implementations
+- **Auto-Login:** SplashPage calls `tryRefreshToken()` on startup.
+- **Verification Flow:** 
+  - `VerificationPage`: Registration only.
+  - `ResetVerificationPage`: Password Reset only.
+- **Security:** Tokens are always cleared locally during logout or failed refresh.
+- **UI/UX:** 
+  - **Toast Notifications:** Uses `ToastService` with `fluttertoast` for user-friendly error mapping (hides technical dev errors).
+  - **Country Code:** Phone number field uses `+880` prefix.
+  - **Responsiveness:** All forms use `SingleChildScrollView`.
+
 ## Project Map & Component Tracking
 
 ### Authentication Module (`lib/features/auth/`)
@@ -48,7 +69,6 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
     - `@/lib/features/auth/presentation/pages/login_page.dart`: Login UI & Validation.
     - `@/lib/features/auth/presentation/pages/register_page.dart`: Registration Form.
     - `@/lib/features/auth/presentation/pages/forgot_password_page.dart`: Email recovery.
-    - `@/lib/features/auth/presentation/pages/verification_page.dart`: OTP entry.
     - `@/lib/features/auth/presentation/pages/set_new_password_page.dart`: Password reset.
 - **Business Logic:**
     - `@/lib/features/auth/presentation/providers/auth_provider.dart`: State management for all auth flows.

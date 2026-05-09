@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -72,19 +73,9 @@ class _VerificationPageState extends State<VerificationPage> {
 
                               if (context.mounted) {
                                 if (authProvider.errorMessage != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(authProvider.errorMessage!),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
+                                  ToastService.showError(authProvider.errorMessage!);
                                 } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Email verified successfully!'),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
+                                  ToastService.showSuccess('Email verified successfully!');
                                   // Navigate to success page or home
                                   Navigator.pushNamedAndRemoveUntil(
                                     context,

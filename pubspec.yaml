@@ -17,6 +17,7 @@ dependencies:
   equatable: ^2.0.5
   google_fonts: ^8.1.0
   flutter_secure_storage: ^10.1.0
+  fluttertoast: ^9.0.0
 
 dev_dependencies:
   flutter_test:
