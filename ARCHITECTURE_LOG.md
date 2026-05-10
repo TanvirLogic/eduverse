@@ -58,7 +58,8 @@ All authentication endpoints follow this structure:
 - [x] **UI/UX Optimization**: All auth-related pages now support scrolling and maintain layout integrity using `SingleChildScrollView` and `IntrinsicHeight`.
 - [x] **Dynamic Success Screens**: Refactored `PasswordSuccessPage` to accept dynamic titles and messages, supporting both "Email Verified" and "Password Changed" flows.
 - [x] **Resend OTP Logic**: Connected "Resend Code" buttons to actual API calls (reusing `forgotPassword` for reset flow).
-- [x] **Stability Fixes**: Increased API timeouts to 15s to handle local network latency and replaced broken network images with stable UI icons.
+- [x] **API Stability Fixes**: Increased API timeouts to 15s to handle local network latency and replaced broken network images with stable UI icons.
+- [x] **Logging Infrastructure**: Integrated `AppLogger` using the `logger` package. All `AuthRemoteDataSource` calls are now automatically logged (Request/Response) to the debug console.
 
 ## Flow Redirections
 - **Login (Unverified):** If a user logs in but isn't verified (401), the app throws `EMAIL_NOT_VERIFIED` and redirects to `VerificationPage`.
@@ -67,9 +68,10 @@ All authentication endpoints follow this structure:
   - `ResetVerificationPage`: Dedicated to password reset OTP -> navigates to `AppRoutes.resetPassword`.
 - **Reset Password Completion:** After setting a new password, user is routed to `AppRoutes.passwordSuccess` with "Password Changed" content.
 
-## Error Handling & Feedback
-- **ToastService:** Centralized at `@/lib/global/core/services/toast_service.dart`.
-- **Developer vs User Messages:** Uses a friendly mapper to convert technical errors (SocketException, 500, etc.) into user-friendly text while preserving business-logic messages (e.g., "Email already registered").
+## Debugging & Observability
+- **AppLogger:** Implemented at `@/lib/global/core/services/logger_service.dart`.
+- **API Visibility:** Every request and response in the `AuthRemoteDataSource` is logged with emojis, status codes, and formatted JSON bodies.
+- **Error Mapping:** Combined with `ToastService`, technical errors are logged for developers while friendly messages are shown to users.
 
 ## 🛠️ Current Status
 - **Current Feature**: Auth (Login, Registration, Password Reset, Verification).

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:edtech/global/core/services/logger_service.dart';
 import 'package:http/http.dart' as http;
 import '../models/user_model.dart';
 import '../../../../global/core/error/failures.dart';
@@ -25,13 +26,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> login(String email, String password) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/login';
+    final Map<String, dynamic> body = {'email': email, 'password': password};
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/login'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'email': email, 'password': password}),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode == 200 && responseBody['success'] == true) {
@@ -65,13 +72,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> register(Map<String, dynamic> userData) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/register';
+
     try {
+      AppLogger.logRequest(method, url, body: userData);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/register'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(userData),
       ).timeout(const Duration(seconds: 15)); // Increased timeout to 15s
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode == 201 && responseBody['success'] == true) {
@@ -99,13 +111,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> verifyEmail(String email, String code) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/verify-email';
+    final Map<String, dynamic> body = {'email': email, 'code': code};
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/verify-email'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'email': email, 'code': code}),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if ((response.statusCode == 200 || response.statusCode == 201) && responseBody['success'] == true) {
@@ -131,13 +149,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<Map<String, String>> refreshToken(String refreshToken) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/refresh';
+    final Map<String, dynamic> body = {'refreshToken': refreshToken};
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/refresh'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'refreshToken': refreshToken}),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode == 200 && responseBody['success'] == true) {
@@ -160,13 +184,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> logout(String refreshToken) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/logout';
+    final Map<String, dynamic> body = {'refreshToken': refreshToken};
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/logout'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'refreshToken': refreshToken}),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if ((response.statusCode != 200 && response.statusCode != 201) || responseBody['success'] != true) {
@@ -180,13 +210,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> forgotPassword(String email) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/forgot-password';
+    final Map<String, dynamic> body = {'email': email};
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/forgot-password'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'email': email}),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode != 200 || responseBody['success'] != true) {
@@ -200,13 +236,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> verifyResetOtp(String email, String code) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/verify-reset-otp';
+    final Map<String, dynamic> body = {'email': email, 'code': code};
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/verify-reset-otp'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'email': email, 'code': code}),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode != 200 || responseBody['success'] != true) {
@@ -220,17 +262,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> resetPassword(String email, String code, String newPassword) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/reset-password';
+    final Map<String, dynamic> body = {
+      'email': email,
+      'code': code,
+      'newPassword': newPassword,
+    };
+
     try {
+      AppLogger.logRequest(method, url, body: body);
       final response = await client.post(
-        Uri.parse('${_v1BaseUrl}auth/reset-password'),
+        Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'email': email,
-          'code': code,
-          'newPassword': newPassword,
-        }),
+        body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (response.statusCode != 200 || responseBody['success'] != true) {

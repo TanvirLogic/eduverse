@@ -52,6 +52,10 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 8. **Logout:** `auth/logout` (POST) -> Invalidate session & clears SecureStorage.
 
 ## Key Logic implementations
+- **Logging System:** 
+  - Centralized in `@/lib/global/core/services/logger_service.dart`.
+  - Uses `logger` package for pretty-printing API Requests/Responses in the debug console.
+  - Automatically captures Request Methods, URLs, Payloads, Status Codes, and Response Bodies.
 - **Auto-Login:** SplashPage calls `tryRefreshToken()` on startup.
 - **Verification Flow:** 
   - `VerificationPage`: Registration only.
