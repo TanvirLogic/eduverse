@@ -62,9 +62,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     emailController: _emailController,
                     onSendPressed: _handleForgotPassword,
                   ),
-                  const SizedBox(height: 32),
-                  const _RecoveryDivider(),
-                  const SizedBox(height: 24),
                   
                 ],
               ),
@@ -167,26 +164,7 @@ class _ForgotForm extends StatelessWidget {
   }
 }
 
-class _RecoveryDivider extends StatelessWidget {
-  const _RecoveryDivider();
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: const [
-        Expanded(child: Divider(color: Color(0xFFE5E7EB))),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            "or recover using",
-            style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
-          ),
-        ),
-        Expanded(child: Divider(color: Color(0xFFE5E7EB))),
-      ],
-    );
-  }
-}
 
 
 
