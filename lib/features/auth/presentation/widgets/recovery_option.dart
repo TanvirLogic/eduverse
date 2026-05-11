@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 class RecoveryOptions extends StatelessWidget {
-
-  const RecoveryOptions();
+  const RecoveryOptions({super.key});
 
   @override
   Widget build(BuildContext context) {
