@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+// ignore: unused_element
 class _RecoveryDivider extends StatelessWidget {
   const _RecoveryDivider();
 

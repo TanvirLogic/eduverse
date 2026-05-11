@@ -172,16 +172,13 @@ class _RegistrationForm extends StatelessWidget {
           },
         ),
         const SizedBox(height: 20),
-        const _InputLabel(label: "Phone Number", isRequired: true),
+        const _InputLabel(label: "Phone Number", isRequired: false),
         const SizedBox(height: 8),
         TextFormField(
           controller: phoneController,
           keyboardType: TextInputType.phone,
           validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Phone number is required';
-            }
-            if (value.length < 10) {
+            if (value != null && value.isNotEmpty && value.length < 10) {
               return 'Please enter a valid phone number';
             }
             return null;
@@ -228,9 +225,19 @@ class _RegistrationForm extends StatelessWidget {
           label: "Password",
           hint: "Enter your Password",
           isRequired: true,
-          isObscure: true,
+          isObscure: authProvider.isPasswordObscure,
           controller: passwordController,
           prefixIcon: const Icon(Icons.lock_outline, size: 20),
+          suffixIcon: IconButton(
+            onPressed: () => authProvider.togglePasswordVisibility(),
+            icon: Icon(
+              authProvider.isPasswordObscure
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 20,
+              color: const Color(0xFF9CA3AF),
+            ),
+          ),
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Password is required';
@@ -253,28 +260,143 @@ class _RegistrationForm extends StatelessWidget {
         DropdownButtonFormField<String>(
           value: selectedGender,
           validator: (value) => value == null ? 'Please select your gender' : null,
-          decoration: const InputDecoration(hintText: "Select your gender"),
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xFF1F2937)
+                : Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
+          decoration: InputDecoration(
+            hintText: "Select your gender",
+            
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide(color: Colors.grey.shade200),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+            ),
+            filled: true,
+            fillColor: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xFFF9FAFB)
+                : const Color(0xFF1F2937),
+          ),
+          dropdownColor: Theme.of(context).brightness == Brightness.light
+              ? Colors.white
+              : const Color(0xFF1F2937),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF9CA3AF)),
           items: ['Male', 'Female']
-              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+              .map((e) => DropdownMenuItem(
+                    value: e,
+                    child: Row(
+                      children: [
+                        Icon(
+                          e == 'Male' ? Icons.male : Icons.female,
+                          size: 18,
+                          color: const Color(0xFF9CA3AF),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(e),
+                      ],
+                    ),
+                  ))
               .toList(),
           onChanged: onGenderChanged,
-          icon: const Icon(Icons.keyboard_arrow_down),
         ),
         const SizedBox(height: 20),
         CustomTextField(
           label: "Age",
-          hint: "Enter your Age",
+          hint: "Select your Date of Birth",
           isRequired: true,
           controller: ageController,
-          keyboardType: TextInputType.number,
+          readOnly: true, // Prevent manual typing
           prefixIcon: const Icon(Icons.calendar_today_outlined, size: 20),
+          onTap: () async {
+            showModalBottomSheet(
+              context: context,
+              backgroundColor: Colors.white,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              builder: (BuildContext context) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                return Container(
+                  height: 450,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1F2937) : Colors.white,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.grey[700] : Colors.grey[300],
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        "Select Date of Birth",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : Theme.of(context).primaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: isDark
+                                ? ColorScheme.dark(
+                                    primary: Theme.of(context).primaryColor,
+                                    onPrimary: Colors.white,
+                                    surface: const Color(0xFF1F2937),
+                                    onSurface: Colors.white,
+                                  )
+                                : ColorScheme.light(
+                                    primary: Theme.of(context).primaryColor,
+                                    onPrimary: Colors.white,
+                                    onSurface: Colors.black,
+                                  ),
+                            textTheme: Theme.of(context).textTheme.apply(
+                                  bodyColor: isDark ? Colors.white : Colors.black,
+                                  displayColor: isDark ? Colors.white : Colors.black,
+                                ),
+                          ),
+                          child: CalendarDatePicker(
+                            initialDate: ageController.text.isNotEmpty 
+                                ? DateTime.parse(ageController.text) 
+                                : DateTime.now().subtract(const Duration(days: 365 * 18)),
+                            firstDate: DateTime(1900),
+                            lastDate: DateTime.now(),
+                            onDateChanged: (DateTime picked) {
+                              final formattedDate = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                              ageController.text = formattedDate;
+                              Navigator.pop(context);
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return 'Age is required';
-            }
-            final age = int.tryParse(value);
-            if (age == null || age < 5 || age > 100) {
-              return 'Please enter a valid age (5-100)';
+              return 'Date of Birth is required';
             }
             return null;
           },
@@ -307,6 +429,11 @@ class _RegistrationForm extends StatelessWidget {
           isLoading: authProvider.isLoading,
           onPressed: () async {
             if (formKey.currentState!.validate()) {
+              if (selectedGender == null) {
+                ToastService.showError('Please select your gender');
+                return;
+              }
+
               // Explicit mapping for clarity
               final genderInt = (selectedGender == 'Female') ? 1 : 0;
               
@@ -317,7 +444,7 @@ class _RegistrationForm extends StatelessWidget {
                 name: nameController.text.trim(),
                 username: usernameController.text.trim(),
                 email: emailController.text.trim(),
-                dob: "2000-01-01", // API expects YYYY-MM-DD
+                dob: ageController.text, // Use the selected date from controller
                 password: passwordController.text,
                 phone: phoneController.text.trim(),
                 gender: genderInt,

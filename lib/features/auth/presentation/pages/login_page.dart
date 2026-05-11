@@ -55,31 +55,34 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const _AppLogo(),
-                const SizedBox(height: 32),
-                const _WelcomeText(),
-                const SizedBox(height: 40),
-                _LoginForm(
-                  emailController: _emailController,
-                  passwordController: _passwordController,
-                  onLoginPressed: _handleLogin,
-                ),
-                const SizedBox(height: 24),
-                const _SocialDivider(),
-                const SizedBox(height: 24),
-                const _GoogleButton(),
-                const SizedBox(height: 40),
-                const _Footer(),
-                const SizedBox(height: 20),
-              ],
+      body: PopScope(
+        canPop: false,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const _AppLogo(),
+                  const SizedBox(height: 32),
+                  const _WelcomeText(),
+                  const SizedBox(height: 40),
+                  _LoginForm(
+                    emailController: _emailController,
+                    passwordController: _passwordController,
+                    onLoginPressed: _handleLogin,
+                  ),
+                  const SizedBox(height: 24),
+                  const _SocialDivider(),
+                  const SizedBox(height: 24),
+                  const _GoogleButton(),
+                  const SizedBox(height: 40),
+                  const _Footer(),
+                  const SizedBox(height: 20),
+                ],
+              ),
             ),
           ),
         ),
