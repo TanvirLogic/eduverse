@@ -446,20 +446,20 @@ class _RegistrationForm extends StatelessWidget {
                 email: emailController.text.trim(),
                 dob: ageController.text, // Use the selected date from controller
                 password: passwordController.text,
-                phone: phoneController.text.trim(),
+                phone: phoneController.text.trim().isEmpty ? "" : phoneController.text.trim(),
                 gender: genderInt,
                 role: roleEnum,
               );
 
               if (context.mounted) {
-                if (authProvider.errorMessage != null) {
-                  ToastService.showError(authProvider.errorMessage!);
-                } else {
-                  ToastService.showSuccess('Registration successful!');
+                if (authProvider.errorMessage == null) {
                   Navigator.pushNamed(
                     context,
                     AppRoutes.verification,
-                    arguments: {'type': 'registration'},
+                    arguments: {
+                      'type': 'registration',
+                      'email': emailController.text.trim(), // Pass email for the entire flow
+                    },
                   );
                 }
               }

@@ -1,5 +1,4 @@
 import 'package:edtech/global/core/constants/images/images.dart';
-import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../global/core/routes/app_routes.dart';
@@ -20,6 +19,32 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _checkAutoFillEmail();
+  }
+
+  void _checkAutoFillEmail() async {
+    final authProvider = context.read<AuthProvider>();
+    
+    // 1. Check for cached email (Registration flow)
+    final cachedEmail = await authProvider.getAndClearPersistedEmail();
+    if (cachedEmail != null && mounted) {
+      _emailController.text = cachedEmail;
+      return;
+    }
+
+    // 2. Fallback to route arguments (Unverified login/Password Reset flow)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      if (args != null && args.containsKey('email')) {
+        _emailController.text = args['email'];
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -36,17 +61,18 @@ class _LoginPageState extends State<LoginPage> {
 
       if (mounted) {
         if (authProvider.user?.token != null) {
-          ToastService.showSuccess("Welcome back!");
+          // Success toast handled by AuthProvider
           Navigator.pushReplacementNamed(context, AppRoutes.home);
         } else if (authProvider.errorMessage == 'EMAIL_NOT_VERIFIED') {
-          ToastService.showInfo("Please verify your email to continue.");
+          // Info toast handled by VerificationPage/AuthProvider
           Navigator.pushNamed(
             context,
             AppRoutes.verification,
-            arguments: {'type': 'registration'},
+            arguments: {
+              'type': 'registration',
+              'email': _emailController.text.trim(), // Ensure email is passed for verification
+            },
           );
-        } else if (authProvider.errorMessage != null) {
-          ToastService.showError(authProvider.errorMessage!);
         }
       }
     }

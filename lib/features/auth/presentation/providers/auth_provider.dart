@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/services/secure_storage.dart';
 import '../../data/datasources/auth_remote_data_source.dart';
 import '../../domain/entities/user_entity.dart';
@@ -10,12 +12,14 @@ import '../../domain/usecases/forgot_password_usecase.dart';
 import '../../domain/usecases/verify_reset_otp_usecase.dart';
 import '../../domain/usecases/reset_password_usecase.dart';
 import '../../domain/usecases/register_usecase.dart';
+import '../../domain/usecases/resend_email_verification_usecase.dart';
 import '../../domain/usecases/verify_email_usecase.dart';
 
 class AuthProvider extends ChangeNotifier {
   final LoginUseCase loginUseCase;
   final RegisterUseCase registerUseCase;
   final VerifyEmailUseCase verifyEmailUseCase;
+  final ResendEmailVerificationUseCase resendEmailVerificationUseCase;
   final LogoutUseCase logoutUseCase;
   final ForgotPasswordUseCase forgotPasswordUseCase;
   final VerifyResetOtpUseCase verifyResetOtpUseCase;
@@ -25,6 +29,7 @@ class AuthProvider extends ChangeNotifier {
     required this.loginUseCase,
     required this.registerUseCase,
     required this.verifyEmailUseCase,
+    required this.resendEmailVerificationUseCase,
     required this.logoutUseCase,
     required this.forgotPasswordUseCase,
     required this.verifyResetOtpUseCase,
@@ -41,6 +46,8 @@ class AuthProvider extends ChangeNotifier {
   /// Timer for Resend Code
   int _resendTimerSeconds = 0;
   Timer? _resendTimer;
+
+  static const String _kRegisteredEmailKey = 'registered_email';
 
   UserEntity? get user => _user;
   bool get isLoading => _isLoading;
@@ -59,7 +66,9 @@ class AuthProvider extends ChangeNotifier {
     result.fold(
       (failure) {
         _errorMessage = failure.message;
-        // If the error is EMAIL_NOT_VERIFIED, we still want to keep the email context for verification
+        // Centralized Toast handling - Only show if not redundant
+        ToastService.showError(failure.message);
+        
         if (failure.message == 'EMAIL_NOT_VERIFIED') {
           _user = UserEntity(
             id: '',
@@ -71,6 +80,7 @@ class AuthProvider extends ChangeNotifier {
       },
       (user) {
         _user = user;
+        ToastService.showSuccess("Welcome back!");
         if (user.token != null && user.refreshToken != null) {
           SecureStorage.saveTokens(
             accessToken: user.token!,
@@ -133,13 +143,16 @@ class AuthProvider extends ChangeNotifier {
     required String email,
     required String dob,
     required String password,
-    required String phone,
+    String? phone,
     required int gender,
     required String role,
   }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
+
+    // Map phone to empty string if null, as per user request
+    final phoneValue = phone ?? "";
 
     final result = await registerUseCase(
       RegisterParams(
@@ -148,15 +161,65 @@ class AuthProvider extends ChangeNotifier {
         email: email,
         dob: dob,
         password: password,
-        phone: phone,
+        phone: phoneValue,
         gender: gender,
         role: role,
       ),
     );
 
     result.fold(
-      (failure) => _errorMessage = failure.message,
-      (user) => _user = user,
+      (failure) {
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+      },
+      (user) async {
+        _user = user;
+        // PERSISTENCE: Save email for auto-fill on login page
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_kRegisteredEmailKey, email);
+        
+        ToastService.showSuccess("Registration successful. Please verify your email.");
+      },
+    );
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> resendEmailVerification(String email) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    // Optimistic UI: Start timer immediately
+    startResendTimer();
+    ToastService.showSuccess("Verification code request sent!");
+
+    final result = await resendEmailVerificationUseCase(email);
+
+    result.fold(
+      (failure) {
+        _errorMessage = failure.message;
+        
+        // Map common technical errors to user-friendly messages
+        String userFriendlyMessage = failure.message;
+        if (failure.message.contains("Connection Error") || 
+            failure.message.contains("Timeout") ||
+            failure.message.contains("check your internet")) {
+          userFriendlyMessage = "Network is slow, but we're still trying to send your code.";
+        } else if (failure.message.contains("User not found")) {
+          userFriendlyMessage = "No account found with this email.";
+          // Revert Optimistic UI if critical failure
+          _resendTimerSeconds = 0;
+          _resendTimer?.cancel();
+        }
+        
+        ToastService.showError(userFriendlyMessage);
+      },
+      (_) {
+        // Code already sent successfully (Optimistic UI handled it)
+        debugPrint("Resend verification code confirmed by server.");
+      },
     );
 
     _isLoading = false;
@@ -173,9 +236,13 @@ class AuthProvider extends ChangeNotifier {
     );
 
     result.fold(
-      (failure) => _errorMessage = failure.message,
+      (failure) {
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+      },
       (user) {
         _user = user;
+        ToastService.showSuccess("Email verified successfully!");
         if (user.token != null && user.refreshToken != null) {
           SecureStorage.saveTokens(
             accessToken: user.token!,
@@ -203,10 +270,14 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  @override
-  void dispose() {
-    _resendTimer?.cancel();
-    super.dispose();
+  /// Retrieves the persisted email for auto-fill and then clears it
+  Future<String?> getAndClearPersistedEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    final email = prefs.getString(_kRegisteredEmailKey);
+    if (email != null) {
+      await prefs.remove(_kRegisteredEmailKey);
+    }
+    return email;
   }
 
   Future<void> logout() async {
@@ -219,10 +290,14 @@ class AuthProvider extends ChangeNotifier {
     if (refreshToken != null) {
       final result = await logoutUseCase(refreshToken);
       result.fold(
-        (failure) => _errorMessage = failure.message,
+        (failure) {
+          _errorMessage = failure.message;
+          ToastService.showError(failure.message);
+        },
         (_) async {
           await SecureStorage.clearTokens();
           _user = null;
+          ToastService.showSuccess("Logged out successfully");
         },
       );
     } else {
@@ -242,8 +317,12 @@ class AuthProvider extends ChangeNotifier {
     final result = await forgotPasswordUseCase(email);
 
     result.fold(
-      (failure) => _errorMessage = failure.message,
+      (failure) {
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+      },
       (_) {
+        ToastService.showSuccess("OTP sent to your email!");
         // Store email for reset flow
         _user = UserEntity(
           id: '',
@@ -269,9 +348,13 @@ class AuthProvider extends ChangeNotifier {
 
     bool isSuccess = false;
     result.fold(
-      (failure) => _errorMessage = failure.message,
+      (failure) {
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+      },
       (_) {
         isSuccess = true;
+        ToastService.showSuccess("OTP verified successfully!");
         // Keep the code in the user object temporarily for reset password
         _user = UserEntity(
           id: code, // Reusing id field to store code temporarily
@@ -298,10 +381,14 @@ class AuthProvider extends ChangeNotifier {
 
     bool isSuccess = false;
     result.fold(
-      (failure) => _errorMessage = failure.message,
+      (failure) {
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+      },
       (_) {
         isSuccess = true;
         _user = null;
+        ToastService.showSuccess("Password reset successfully!");
       },
     );
 

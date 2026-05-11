@@ -38,7 +38,7 @@ class UserModel extends UserEntity {
       lastName: json['last_name'] ?? '',
       token: token ?? json['token'],
       refreshToken: refreshToken ?? json['refreshToken'],
-      phone: json['phone'],
+      phone: json['phone']??null,
       avatarUrl: json['avatar_url'],
       city: json['city'],
       role: json['role'],

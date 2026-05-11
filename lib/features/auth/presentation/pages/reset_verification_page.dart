@@ -64,28 +64,19 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
                         ? null
                         : () async {
                             if (_otpCode.length == 6) {
-                              final bool success = await authProvider.verifyResetOtp(
-                                authProvider.user?.email ?? "",
-                                _otpCode,
-                              );
+                              final email = authProvider.user?.email ?? "";
+                              final success = await authProvider.verifyResetOtp(email, _otpCode);
 
-                              if (context.mounted) {
-                                if (success) {
-                                  ToastService.showSuccess('OTP verified successfully!');
-                                  Navigator.pushNamed(context, AppRoutes.resetPassword);
-                                } else {
-                                  ToastService.showError(authProvider.errorMessage ?? 'Verification failed');
-                                }
+                              if (context.mounted && success) {
+                                Navigator.pushNamed(context, AppRoutes.resetPassword);
                               }
                             } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text("Please enter the 6-digit code")),
-                              );
+                              ToastService.showError("Please enter the 6-digit code");
                             }
                           },
                     child: authProvider.isLoading
                         ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text("Verify & Continue"),
+                        : const Text("Verify OTP"),
                   ),
                 ),
               ],

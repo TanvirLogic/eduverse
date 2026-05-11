@@ -60,22 +60,18 @@ class _VerificationPageState extends State<VerificationPage> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                        onPressed: authProvider.isLoading
-                        ? null
-                        : () async {
-                            if (_otpCode.length == 6) {
-                              final authProvider = context.read<AuthProvider>();
-                              // Registration verification flow
-                              await authProvider.verifyEmail(
-                                authProvider.user?.email ?? "",
-                                _otpCode,
-                              );
+                onPressed: authProvider.isLoading
+                    ? null
+                    : () async {
+                        if (_otpCode.length == 6) {
+                          // Registration verification flow
+                          await authProvider.verifyEmail(
+                            authProvider.user?.email ?? "",
+                            _otpCode,
+                          );
 
                               if (context.mounted) {
-                                if (authProvider.errorMessage != null) {
-                                  ToastService.showError(authProvider.errorMessage!);
-                                } else {
-                                  ToastService.showSuccess('Email verified successfully!');
+                                if (authProvider.errorMessage == null) {
                                   // Navigate to success page with specific message
                                   Navigator.pushNamedAndRemoveUntil(
                                     context,
@@ -83,18 +79,18 @@ class _VerificationPageState extends State<VerificationPage> {
                                     (route) => false,
                                     arguments: {
                                       'title': 'Email Verified!',
-                                      'subtitle': 'Your email has been successfully verified. You can now access all features of Eduverse.',
-                                      'buttonText': 'Back to Home'
+                                      'subtitle':
+                                          'Your email has been successfully verified. You can now access all features of Eduverse.',
+                                      'buttonText': 'Back to Home',
+                                      'email': authProvider.user?.email ?? (ModalRoute.of(context)?.settings.arguments as Map?)?['email'], // Maintain email for login
                                     },
                                   );
                                 }
                               }
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text("Please enter the 6-digit code")),
-                              );
-                            }
-                          },
+                        } else {
+                          ToastService.showError("Please enter the 6-digit code");
+                        }
+                      },
                     child: authProvider.isLoading
                         ? const CircularProgressIndicator(color: Colors.white)
                         : const Text("Verify & Continue"),
@@ -233,32 +229,34 @@ class _ResendTimer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AuthProvider>(
       builder: (context, authProvider, _) {
-        return Center(
-          child: GestureDetector(
-            onTap: authProvider.canResendCode
-                ? () async {
-                    // Start timer locally
-                    authProvider.startResendTimer();
-                    
-                    // Note: If you have a specific resend-email-otp endpoint, use it here.
-                    // For now, we reuse the registration logic if needed or show a message.
-                    // If the backend handles resend via the register endpoint again:
-                    // await authProvider.resendEmailOtp(authProvider.user?.email ?? "");
-                    
-                    ToastService.showSuccess("Verification code resent!");
-                  }
-                : null,
-            child: Text(
+        final email = authProvider.user?.email ?? "";
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
               authProvider.canResendCode
-                  ? "Resend Code"
-                  : "Resend in ${authProvider.resendTimerSeconds}s",
-              style: TextStyle(
-                color: authProvider.canResendCode ? const Color(0xFF2563EB) : Colors.grey,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
+                  ? "Didn't receive the code? "
+                  : "Resend code in ",
+              style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+            ),
+            GestureDetector(
+              onTap: authProvider.canResendCode
+                  ? () => authProvider.resendEmailVerification(email)
+                  : null,
+              child: Text(
+                authProvider.canResendCode
+                    ? "Resend"
+                    : "${authProvider.resendTimerSeconds}s",
+                style: TextStyle(
+                  color: authProvider.canResendCode
+                      ? const Color(0xFF2563EB)
+                      : const Color(0xFF9CA3AF),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ),
-          ),
+          ],
         );
       },
     );

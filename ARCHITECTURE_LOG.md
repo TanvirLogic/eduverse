@@ -32,7 +32,10 @@ All authentication endpoints follow this structure:
 ## ⚙️ State Management & DI
 - **Provider**: Chosen for its simplicity and efficiency in the Flutter ecosystem.
 - **Dependency Injection**: Centralized in `lib/global/core/di/provider_setup.dart`. Uses `ProxyProvider` to inject dependencies down the layers.
-- **AuthProvider:** Single source of truth for authentication state.
+  - **Expert Email Auto-Fill**: Implemented a robust, production-grade email auto-fill solution using `SharedPreferences`. The app now persists the registered email address during the registration success event. This allows the `LoginPage` to retrieve and pre-fill the email field automatically, even if the user restarts the app between registration and login. The cache is safely cleared after a successful auto-fill to maintain security.
+- **Centralized Toasts**: `AuthProvider` now handles all success/error toasts automatically for a consistent UX.
+- **Verification Flow**: Integrated resend logic with a 30-second cooldown timer.
+- **UI Cleanup**: Removed redundant toast calls from page-level logic (e.g., `RegisterPage`).
 - **Persistence:** `flutter_secure_storage` stores `accessToken` and `refreshToken`.
 - **Auto-Login:** SplashPage uses `tryRefreshToken` to restore sessions.
 
@@ -41,6 +44,22 @@ All authentication endpoints follow this structure:
 - **Endpoint**: `https://ecom-rs8e.onrender.com/api/auth/login`
 - **Mapping**: Robust `UserModel` handling nested profile data and verification statuses.
 - **Model**: `UserModel` maps API fields like `_id`, `first_name`, `last_name`, and `email_verified` to domain properties.
+### Registration
+  - **Loader/Timer Fix**: Added `await` to the registration call in `RegisterPage` to ensure the app waits for the API response before attempting to navigate. This fixes the issue where the loader would keep spinning indefinitely.
+  - **Navigation Logic**: Cleaned up the success check in `RegisterPage` to rely on the centralized `AuthProvider` error state.
+  - **Registration Timeouts**: Increased to **30 seconds** for all registration-related endpoints (register, resend verification) to handle slow server email processing.
+  - **Verification UX Fixes**: 
+    - Connected the resend button to the countdown timer state properly.
+    - Implemented a 30-second cooldown period for resending codes.
+    - Simplified UI logic by moving all success/error feedback into the `AuthProvider`.
+  - **Registration Error**: Robust parser for the new `errors` object (extracts specific validation messages like "Email is already registered").
+  - **Resend Verification**: 
+    - Implemented `POST /auth/resend-email-verification`.
+    - **Senior Engineer Approach (Optimistic UI)**: To fix the perception of slowness, the app now provides immediate feedback by showing a success toast and starting the countdown timer *before* the API response returns. This makes the app feel instantaneous while the email sending happens in the background.
+    - **Self-Healing State**: If the background request actually fails (e.g., user not found), the app reverts the timer and shows a descriptive error toast.
+  - **Timeouts**: Increased registration timeout to **30 seconds** to accommodate slow email servers.
+  - **Phone Field**: Updated registration to explicitly send an empty string `""` for the phone field if the user leaves it empty, ensuring compatibility with the backend schema.
+- **Base URL**: Reverted to local development IP `192.168.1.105`.
 
 ## ✅ Completed Tasks
 - [x] Initialized Project with Clean Architecture folders.

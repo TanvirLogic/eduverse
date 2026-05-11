@@ -49,6 +49,16 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, void>> resendEmailVerification(String email) async {
+    try {
+      await remoteDataSource.resendEmailVerification(email);
+      return const Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, void>> logout(String refreshToken) async {
     try {
       await remoteDataSource.logout(refreshToken);

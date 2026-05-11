@@ -11,6 +11,7 @@ class PasswordSuccessPage extends StatelessWidget {
     final title = args?['title'] as String? ?? "Congrats!";
     final subtitle = args?['subtitle'] as String? ?? "Your operation was completed successfully.";
     final buttonText = args?['buttonText'] as String? ?? "Continue";
+    final email = args?['email'] as String?;
 
     return Scaffold(
       body: SafeArea(
@@ -38,6 +39,7 @@ class PasswordSuccessPage extends StatelessWidget {
                               context,
                               AppRoutes.login,
                               (route) => false,
+                              arguments: email != null ? {'email': email} : null,
                             );
                           },
                           child: Text(buttonText),

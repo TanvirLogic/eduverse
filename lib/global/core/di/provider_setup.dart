@@ -8,6 +8,7 @@ import '../../../features/auth/domain/usecases/logout_usecase.dart';
 import '../../../features/auth/domain/usecases/forgot_password_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_reset_otp_usecase.dart';
 import '../../../features/auth/domain/usecases/reset_password_usecase.dart';
+import '../../../features/auth/domain/usecases/resend_email_verification_usecase.dart';
 import '../../../features/auth/domain/usecases/register_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
@@ -61,6 +62,9 @@ class ProviderSetup {
     ProxyProvider<AuthRepositoryImpl, ResetPasswordUseCase>(
       update: (_, repository, __) => ResetPasswordUseCase(repository),
     ),
+    ProxyProvider<AuthRepositoryImpl, ResendEmailVerificationUseCase>(
+      update: (_, repository, __) => ResendEmailVerificationUseCase(repository),
+    ),
   ];
 
   static final List<SingleChildWidget> _uiProviders = [
@@ -73,6 +77,7 @@ class ProviderSetup {
         forgotPasswordUseCase: Provider.of<ForgotPasswordUseCase>(context, listen: false),
         verifyResetOtpUseCase: Provider.of<VerifyResetOtpUseCase>(context, listen: false),
         resetPasswordUseCase: Provider.of<ResetPasswordUseCase>(context, listen: false),
+        resendEmailVerificationUseCase: Provider.of<ResendEmailVerificationUseCase>(context, listen: false),
       ),
     ),
   ];

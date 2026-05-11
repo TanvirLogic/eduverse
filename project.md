@@ -56,10 +56,21 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
   - Centralized in `@/lib/global/core/services/logger_service.dart`.
   - Uses `logger` package for pretty-printing API Requests/Responses in the debug console.
   - Automatically captures Request Methods, URLs, Payloads, Status Codes, and Response Bodies.
-- **Auto-Login:** SplashPage calls `tryRefreshToken()` on startup.
-- **Verification Flow:** 
-  - `VerificationPage`: Registration only.
-  - `ResetVerificationPage`: Password Reset only.
+
+### Registration Flow
+- **Fields**: First Name, Last Name, Username, Email, Phone (optional), DOB (Calendar), Gender (Dropdown), Role (Student/Mentor).
+- **Endpoint**: `POST /auth/register`
+- **Response Handling**:
+  - Success: Checks for `success: true` and proceeds to email verification.
+  - Failure: Parses specific validation errors (e.g., "Email already registered") from the `errors` object and shows them as toasts.
+- **Verification**: After registration, the user is navigated to the Email Verification page.
+
+### Email Verification Flow
+- **Fields**: 6-digit OTP code.
+- **Endpoint**: `POST /auth/verify-email`
+- **Resend Endpoint**: `POST /auth/resend-email-verification` (Sends `{ "email": "..." }`)
+- **Timer**: 30-second countdown for resending the code.
+- **Auto-Login**: After successful verification, the app receives tokens and logs the user in automatically.
 - **Security:** Tokens are always cleared locally during logout or failed refresh.
 - **UI/UX:** 
   - **Toast Notifications:** Uses `ToastService` with `fluttertoast` for user-friendly error mapping (hides technical dev errors).
