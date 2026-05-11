@@ -1,6 +1,8 @@
 import 'package:edtech/global/core/constants/images/images.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 
 class PasswordSuccessPage extends StatelessWidget {
   const PasswordSuccessPage({super.key});
@@ -34,12 +36,16 @@ class PasswordSuccessPage extends StatelessWidget {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
+                            final authProvider = context.read<AuthProvider>();
+                            // Try to get email from provider first, then arguments
+                            final userEmail = authProvider.user?.email ?? email;
+                            
                             Navigator.pushNamedAndRemoveUntil(
                               context,
                               AppRoutes.login,
                               (route) => false,
-                              arguments: email != null ? {'email': email} : null,
+                              arguments: userEmail != null ? {'email': userEmail} : null,
                             );
                           },
                           child: Text(buttonText),

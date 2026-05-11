@@ -32,7 +32,11 @@ All authentication endpoints follow this structure:
 ## ⚙️ State Management & DI
 - **Provider**: Chosen for its simplicity and efficiency in the Flutter ecosystem.
 - **Dependency Injection**: Centralized in `lib/global/core/di/provider_setup.dart`. Uses `ProxyProvider` to inject dependencies down the layers.
-  - **Expert Email Auto-Fill**: Implemented a robust, production-grade email auto-fill solution using `SharedPreferences`. The app now persists the registered email address during the registration success event. This allows the `LoginPage` to retrieve and pre-fill the email field automatically, even if the user restarts the app between registration and login. The cache is safely cleared after a successful auto-fill to maintain security.
+  - **Expert Email Auto-Fill (Updated)**: Implemented a multi-layered auto-fill strategy. 
+    1. **Persistence**: Email is cached in `SharedPreferences` during registration.
+    2. **State Sharing**: `PasswordSuccessPage` retrieves email from `AuthProvider` or route arguments and passes it to `LoginPage`.
+    3. **Auto-Fill Logic**: `LoginPage` checks both persistent cache and route arguments in `initState` to ensure the email field is populated, even after a full app restart.
+  - **End-to-End UX Flow (Enhanced)**: Registration -> Verification -> Success -> Login journey now preserves email context throughout, significantly reducing user friction.
 - **Centralized Toasts**: `AuthProvider` now handles all success/error toasts automatically for a consistent UX.
 - **Verification Flow**: Integrated resend logic with a 30-second cooldown timer.
 - **UI Cleanup**: Removed redundant toast calls from page-level logic (e.g., `RegisterPage`).
