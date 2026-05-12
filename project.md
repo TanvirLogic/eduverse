@@ -14,7 +14,9 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 - **State Management:** Provider
 - **Dependency Injection:** Manual DI (via `ProviderSetup`)
 - **Functional Programming:** Dartz (for `Either` types)
-- **Data Handling:** Equatable, Shared Preferences, HTTP
+- **Data Handling:** Equatable, Shared Preferences, HTTP, flutter_secure_storage
+- **Logging:** logger package for API request/response visibility
+- **UI Notifications:** fluttertoast for centralized toast messages
 
 ## Directory Structure
 - `lib/`: Main source code
@@ -42,14 +44,18 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
 - **Provider Setup:** Centralized in `@/lib/global/core/di/provider_setup.dart`
 
 ## Authentication Lifecycle
-1. **Registration:** `auth/register` (POST) -> `userId` in `data`.
-2. **Email Verification:** `auth/verify-email` (POST) -> Tokens in `data`. Handled by `VerificationPage`.
-3. **Login:** `auth/login` (POST) -> User & Tokens in `data`. Handles 401 unverified redirect.
-4. **Token Refresh:** `auth/refresh` (POST) -> New tokens in `data`. Used in Splash auto-login.
-5. **Forgot Password:** `auth/forgot-password` (POST) -> Triggers reset code.
-6. **Verify Reset OTP:** `auth/verify-reset-otp` (POST) -> Validates code for reset. Handled by `ResetVerificationPage`.
-7. **Reset Password:** `auth/reset-password` (POST) -> Sets new password.
-8. **Logout:** `auth/logout` (POST) -> Invalidate session & clears SecureStorage.
+1. **Registration:** `POST /auth/register` -> Collects user details (Name, Username, Email, DOB, Password, Phone (optional), Gender, Role). Phone field is truly optional (omitted from payload if empty).
+2. **Email Verification:** `POST /auth/verify-email` -> Validates 6-digit OTP and returns tokens. Handled by `VerificationPage`.
+3. **Resend Verification:** `POST /auth/resend-email-verification` -> Triggers new OTP with 30-second cooldown. Uses Optimistic UI pattern.
+4. **Login:** `POST /auth/login` -> Authenticates user and returns tokens. Handles 401 unverified redirect to verification.
+5. **Token Refresh:** `POST /auth/refresh` -> Swaps old refresh token for new pair. Used in Splash auto-login.
+6. **Forgot Password:** `POST /auth/forgot-password` -> Triggers reset code via email.
+7. **Verify Reset OTP:** `POST /auth/verify-reset-otp` -> Validates code for password reset. Handled by `ResetVerificationPage`.
+8. **Reset Password:** `POST /auth/reset-password` -> Sets new password.
+9. **Logout:** `POST /auth/logout` -> Invalidates session and clears SecureStorage.
+
+**Base URL:** `http://108.181.195.154:3000/api/v1/` (Do not change without explicit request)
+**Timeouts:** 30 seconds for all endpoints for reliability.
 
 ## Key Logic implementations
 - **Logging System:** 
@@ -57,46 +63,74 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
   - Uses `logger` package for pretty-printing API Requests/Responses in the debug console.
   - Automatically captures Request Methods, URLs, Payloads, Status Codes, and Response Bodies.
 
+- **Email Auto-Fill (Expert Implementation):**
+  - **Persistence**: Email is cached in `SharedPreferences` during registration using key `'registered_email'`.
+  - **State Sharing**: `PasswordSuccessPage` retrieves email from `AuthProvider` or route arguments and passes to `LoginPage`.
+  - **Auto-Fill Logic**: `LoginPage` checks both persistent cache and route arguments in `initState` to populate email field.
+  - **Coverage**: Works for both verified users (after registration) and unverified users (after login attempt).
+  - **Reliability**: Persists even after app restart due to SharedPreferences.
+
+- **Centralized Toast Handling:**
+  - All success/error toasts are managed by `AuthProvider` for consistent UX.
+  - UI pages do not make direct toast calls to prevent duplicate notifications.
+  - Technical errors are logged for developers while friendly messages are shown to users.
+
+- **Optimistic UI Pattern:**
+  - Used in resend email verification to provide immediate feedback.
+  - Shows success toast and starts timer before API response returns.
+  - Self-healing: If background request fails, reverts timer and shows error.
+
 ### Registration Flow
-- **Fields**: First Name, Last Name, Username, Email, Phone (optional), DOB (Calendar), Gender (Dropdown), Role (Student/Mentor).
+- **Fields**: First Name, Last Name, Username, Email, Phone (optional - omitted from payload if empty), DOB (Calendar), Gender (Dropdown: 0/1), Role (Student/Mentor).
 - **Endpoint**: `POST /auth/register`
 - **Response Handling**:
   - Success: Checks for `success: true` and proceeds to email verification.
   - Failure: Parses specific validation errors (e.g., "Email already registered") from the `errors` object and shows them as toasts.
 - **Verification**: After registration, the user is navigated to the Email Verification page.
+- **Email Auto-Fill**: Registered email is persisted in `SharedPreferences` for auto-fill on login page.
 
 ### Email Verification Flow
 - **Fields**: 6-digit OTP code.
 - **Endpoint**: `POST /auth/verify-email`
 - **Resend Endpoint**: `POST /auth/resend-email-verification` (Sends `{ "email": "..." }`)
 - **Timer**: 30-second countdown for resending the code.
+- **Optimistic UI**: Shows success toast and starts timer immediately before API response returns for perceived performance.
 - **Auto-Login**: After successful verification, the app receives tokens and logs the user in automatically.
-- **Security:** Tokens are always cleared locally during logout or failed refresh.
-- **UI/UX:** 
-  - **Toast Notifications:** Uses `ToastService` with `fluttertoast` for user-friendly error mapping (hides technical dev errors).
-  - **Country Code:** Phone number field uses `+880` prefix.
-  - **Responsiveness:** All forms use `SingleChildScrollView`.
+- **Security**: Tokens are always cleared locally during logout or failed refresh.
+- **UI/UX**: 
+  - **Toast Notifications**: Uses `ToastService` with `fluttertoast` for user-friendly error mapping (hides technical dev errors).
+  - **Country Code**: Phone number field uses `+880` prefix.
+  - **Responsiveness**: All forms use `SingleChildScrollView`.
+  - **Centralized Feedback**: All toasts are managed by `AuthProvider` to prevent duplicate notifications.
 
 ## Project Map & Component Tracking
 
 ### Authentication Module (`lib/features/auth/`)
 - **Presentation (Pages):**
-    - `@/lib/features/auth/presentation/pages/login_page.dart`: Login UI & Validation.
-    - `@/lib/features/auth/presentation/pages/register_page.dart`: Registration Form.
+    - `@/lib/features/auth/presentation/pages/login_page.dart`: Login UI & Validation. Includes email auto-fill logic.
+    - `@/lib/features/auth/presentation/pages/register_page.dart`: Registration Form. Phone field is optional (omitted from payload if empty).
     - `@/lib/features/auth/presentation/pages/forgot_password_page.dart`: Email recovery.
     - `@/lib/features/auth/presentation/pages/verification_page.dart`: Registration email verification.
     - `@/lib/features/auth/presentation/pages/reset_verification_page.dart`: Password reset OTP verification.
     - `@/lib/features/auth/presentation/pages/set_new_password_page.dart`: Password reset.
-    - `@/lib/features/auth/presentation/pages/password_success_page.dart`: Reusable dynamic success page.
+    - `@/lib/features/auth/presentation/pages/password_success_page.dart`: Reusable dynamic success page. Passes email to login page.
 - **Business Logic:**
-    - `@/lib/features/auth/presentation/providers/auth_provider.dart`: State management for all auth flows.
+    - `@/lib/features/auth/presentation/providers/auth_provider.dart`: State management for all auth flows. Handles all toast notifications centrally.
     - `@/lib/features/auth/domain/usecases/login_usecase.dart`: Login business rule.
-    - `@/lib/features/auth/domain/usecases/register_usecase.dart`: Signup business rule.
+    - `@/lib/features/auth/domain/usecases/register_usecase.dart`: Signup business rule. Phone parameter is optional (`String?`).
 - **Data Handling:**
+    - `@/lib/features/auth/data/datasources/auth_remote_data_source.dart`: API calls with logging and 30-second timeouts.
+    - `@/lib/features/auth/data/models/user_model.dart`: User data mapping. Phone field can be null.
+    - `@/lib/features/auth/data/repositories/auth_repository_impl.dart`: Repository implementation.**
 
 ## Coding Standards
 - **Validation:** Real-world, user-friendly error messages with specific hints.
 - **Architecture:** Strict adherence to Clean Architecture (lib/features/x/...).
+- **State Management:** All state changes go through Providers, not directly in UI.
+- **Error Handling:** Technical errors logged for developers, friendly messages shown to users via ToastService.
+- **API Timeouts:** 30 seconds for all endpoints for reliability.
+- **Logging:** All API calls logged via AppLogger for visibility.
+- **Toast Handling:** Centralized in AuthProvider to prevent duplicate notifications.
 
 ## Setup and Run
 1. Ensure Flutter SDK is installed.

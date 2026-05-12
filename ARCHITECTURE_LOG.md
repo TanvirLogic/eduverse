@@ -44,26 +44,58 @@ All authentication endpoints follow this structure:
 - **Auto-Login:** SplashPage uses `tryRefreshToken` to restore sessions.
 
 ## 🔌 API Integration Status
+### Base URL
+- **Current Base URL**: `http://108.181.195.154:3000/api/v1/`
+- **Note**: This is the production/staging server URL. Do not change without explicit user request.
+
 ### Authentication (Login)
-- **Endpoint**: `https://ecom-rs8e.onrender.com/api/auth/login`
+- **Endpoint**: `POST /auth/login`
 - **Mapping**: Robust `UserModel` handling nested profile data and verification statuses.
-- **Model**: `UserModel` maps API fields like `_id`, `first_name`, `last_name`, and `email_verified` to domain properties.
+- **Model**: `UserModel` maps API fields like `id`, `first_name`, `last_name`, and `email_verified` to domain properties.
+- **Error Handling**: Specifically handles `EMAIL_NOT_VERIFIED` (401) to redirect users to verification.
+- **Timeout**: 30 seconds for reliability.
+
 ### Registration
-  - **Loader/Timer Fix**: Added `await` to the registration call in `RegisterPage` to ensure the app waits for the API response before attempting to navigate. This fixes the issue where the loader would keep spinning indefinitely.
-  - **Navigation Logic**: Cleaned up the success check in `RegisterPage` to rely on the centralized `AuthProvider` error state.
-  - **Registration Timeouts**: Increased to **30 seconds** for all registration-related endpoints (register, resend verification) to handle slow server email processing.
-  - **Verification UX Fixes**: 
-    - Connected the resend button to the countdown timer state properly.
-    - Implemented a 30-second cooldown period for resending codes.
-    - Simplified UI logic by moving all success/error feedback into the `AuthProvider`.
-  - **Registration Error**: Robust parser for the new `errors` object (extracts specific validation messages like "Email is already registered").
-  - **Resend Verification**: 
-    - Implemented `POST /auth/resend-email-verification`.
-    - **Senior Engineer Approach (Optimistic UI)**: To fix the perception of slowness, the app now provides immediate feedback by showing a success toast and starting the countdown timer *before* the API response returns. This makes the app feel instantaneous while the email sending happens in the background.
-    - **Self-Healing State**: If the background request actually fails (e.g., user not found), the app reverts the timer and shows a descriptive error toast.
-  - **Timeouts**: Increased registration timeout to **30 seconds** to accommodate slow email servers.
-  - **Phone Field (Updated)**: The phone number field in registration is now truly optional. If the user leaves the phone field empty, it is completely omitted from the API payload (not sent as empty string or null). This is achieved by making the phone parameter optional in `RegisterParams` and conditionally including it in the `toJson()` method only when it has a value.
-- **Base URL**: Reverted to local development IP `192.168.1.105`.
+- **Endpoint**: `POST /auth/register`
+- **Fields**: Name, Username, Email, DOB, Password, Phone (optional), Gender (0/1), Role (STUDENT/MENTOR).
+- **Phone Field**: Truly optional. If empty, the `phone` field is completely omitted from the API payload (not sent as empty string or null).
+- **Implementation**: 
+  - `RegisterParams.phone` is `String?`
+  - `toJson()` conditionally includes phone only if not null and not empty
+  - `register_page.dart` passes `null` when phone field is empty
+- **Loader/Timer Fix**: Added `await` to the registration call to ensure the app waits for API response before navigation.
+- **Navigation Logic**: Relies on centralized `AuthProvider` error state for success/failure checks.
+- **Timeout**: 30 seconds to accommodate slow server email processing.
+- **Error Parsing**: Robust parser for the `errors` object (extracts specific validation messages like "Email is already registered").
+
+### Email Verification
+- **Endpoint**: `POST /auth/verify-email`
+- **Fields**: Email, 6-digit OTP code.
+- **Resend Endpoint**: `POST /auth/resend-email-verification`
+- **Timer**: 30-second countdown for resending codes.
+- **Optimistic UI**: Shows success toast and starts timer immediately before API response returns for perceived performance.
+- **Self-Healing**: If background request fails, reverts timer and shows descriptive error.
+- **Auto-Login**: After successful verification, receives tokens and logs user in automatically.
+- **Timeout**: 30 seconds.
+
+### Password Recovery
+- **Forgot Password**: `POST /auth/forgot-password` - Triggers reset code.
+- **Verify Reset OTP**: `POST /auth/verify-reset-otp` - Validates code for reset.
+- **Reset Password**: `POST /auth/reset-password` - Sets new password.
+- **Timeouts**: 30 seconds for all password-related endpoints.
+
+### Token Management
+- **Refresh Token**: `POST /auth/refresh` - Swaps old refresh token for new pair.
+- **Logout**: `POST /auth/logout` - Server-side session invalidation.
+- **Storage**: Uses `flutter_secure_storage` for `accessToken` and `refreshToken`.
+- **Auto-Login**: `SplashPage` attempts automatic token refresh on startup.
+
+### Email Auto-Fill (Expert Implementation)
+- **Persistence**: Email is cached in `SharedPreferences` during registration using key `'registered_email'`.
+- **State Sharing**: `PasswordSuccessPage` retrieves email from `AuthProvider` or route arguments and passes to `LoginPage`.
+- **Auto-Fill Logic**: `LoginPage` checks both persistent cache and route arguments in `initState` to populate email field.
+- **Coverage**: Works for both verified users (after registration) and unverified users (after login attempt).
+- **Reliability**: Persists even after app restart due to SharedPreferences.
 
 ## ✅ Completed Tasks
 - [x] Initialized Project with Clean Architecture folders.
@@ -74,15 +106,21 @@ All authentication endpoints follow this structure:
 - [x] Built Post-Login Success Page (`HomePage`) for verification.
 - [x] Fixed Repository implementation logic to handle Map-based registration data.
 - [x] **Integrated Real Registration API**: 
-    - Endpoint: `http://localhost:3000/api/v1/auth/register`
+    - Endpoint: `POST /auth/register`
     - Logic: Handled 201 (OTP sent) and 409 (Conflict).
     - Data Mapping: Gender (0/1) and Role (STUDENT/MENTOR).
-- [x] **Global Typography Update**: Implemented `Urbanist` (Weight 500) globally via `GoogleFonts` in `@/lib/global/core/theme/app_theme.dart`.
-- [x] **UI/UX Optimization**: All auth-related pages now support scrolling and maintain layout integrity using `SingleChildScrollView` and `IntrinsicHeight`.
-- [x] **Dynamic Success Screens**: Refactored `PasswordSuccessPage` to accept dynamic titles and messages, supporting both "Email Verified" and "Password Changed" flows.
-- [x] **Resend OTP Logic**: Connected "Resend Code" buttons to actual API calls (reusing `forgotPassword` for reset flow).
-- [x] **API Stability Fixes**: Increased API timeouts to 15s to handle local network latency and replaced broken network images with stable UI icons.
-- [x] **Logging Infrastructure**: Integrated `AppLogger` using the `logger` package. All `AuthRemoteDataSource` calls are now automatically logged (Request/Response) to the debug console.
+    - Phone Field: Truly optional (omitted from payload if empty).
+- [x] **Global Typography Update**: Implemented `Urbanist` (Weight 500) globally via `GoogleFonts`.
+- [x] **UI/UX Optimization**: All auth-related pages support scrolling using `SingleChildScrollView` and `IntrinsicHeight`.
+- [x] **Dynamic Success Screens**: Refactored `PasswordSuccessPage` to accept dynamic titles and messages.
+- [x] **Resend OTP Logic**: Connected "Resend Code" buttons to actual API calls.
+- [x] **API Stability**: Increased API timeouts to 30 seconds for reliability.
+- [x] **Logging Infrastructure**: Integrated `AppLogger` using `logger` package. All `AuthRemoteDataSource` calls are automatically logged.
+- [x] **Centralized Toast Handling**: `AuthProvider` manages all success/error toasts for consistent UX.
+- [x] **Double Toast Fix**: Removed redundant toast calls from UI pages.
+- [x] **Email Auto-Fill**: Implemented expert solution using SharedPreferences and route arguments.
+- [x] **Optimistic UI for Resend**: Implemented immediate feedback pattern for resend verification.
+- [x] **End-to-End Email Preservation**: Registration -> Verification -> Success -> Login journey preserves email context.
 
 ## Flow Redirections
 - **Login (Unverified):** If a user logs in but isn't verified (401), the app throws `EMAIL_NOT_VERIFIED` and redirects to `VerificationPage`.
@@ -101,7 +139,9 @@ All authentication endpoints follow this structure:
 - **Architecture Health**: Excellent. High modularity maintained across all features.
 
 ## 📋 Pending Roadmap
-- [ ] **Persistence**: Integrate `shared_preferences` for Token Storage and Auto-Login logic.
-- [ ] **Networking**: Add an `AuthInterceptor` to automatically attach tokens to headers for protected routes.
+- [ ] **AuthInterceptor**: Add an `AuthInterceptor` to automatically attach tokens to headers for protected routes.
 - [ ] **Feature**: Dashboard / Course Listing (Design and Implementation).
 - [ ] **Profile**: User profile management and avatar upload.
+- [ ] **Course Details**: Individual course viewing and enrollment.
+- [ ] **Video Player**: Integration for course content playback.
+- [ ] **Notifications**: Push notification system for course updates.
