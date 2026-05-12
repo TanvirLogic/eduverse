@@ -80,12 +80,33 @@ This is a Flutter-based EdTech application designed with a **Clean Architecture*
   - Shows success toast and starts timer before API response returns.
   - Self-healing: If background request fails, reverts timer and shows error.
 
+- **Smart Email Registration Error Handling:**
+  - **Field-Level Validation**: Email already registered errors appear under email field, not as toast messages.
+  - **Auto-Focus**: Email field gets focused when registration fails due to existing email.
+  - **Conditional Login Button**: "Already have an account? Log in" button only appears when email error is present.
+  - **Seamless Navigation**: Clicking the login button caches email and navigates to login page with pre-filled email.
+
+- **Intelligent Name Formatting:**
+  - **Auto-Capitalization**: Name field automatically capitalizes first letter of each word.
+  - **User Preference**: Preserves user's original casing for rest of letters (e.g., "jOhN" → "JOhN").
+  - **Real-Time Formatting**: Applies formatting as user types with cursor position preservation.
+  - **Smart Logic**: Handles edge cases like single-letter words and empty spaces.
+
+- **Enhanced Form UX:**
+  - **Focus Management**: Tapping outside text fields dismisses keyboard and removes focus.
+  - **Gender Field Optimization**: Removed validation to prevent red border on register button tap.
+  - **Phone Number Format**: Updated hint to "01XXXXXXXXX" with "+88" country code prefix.
+  - **Auto-Validation**: TextFields use `AutovalidateMode.onUserInteraction` for real-time feedback.
+
 ### Registration Flow
-- **Fields**: First Name, Last Name, Username, Email, Phone (optional - omitted from payload if empty), DOB (Calendar), Gender (Dropdown: 0/1), Role (Student/Mentor).
+- **Fields**: Full Name (auto-capitalized), Username, Email, Phone (optional - omitted from payload if empty), DOB (Calendar), Gender (Dropdown: Male/Female), Role (Student/Mentor).
 - **Endpoint**: `POST /auth/register`
 - **Response Handling**:
   - Success: Checks for `success: true` and proceeds to email verification.
-  - Failure: Parses specific validation errors (e.g., "Email already registered") from the `errors` object and shows them as toasts.
+  - Failure: Email already registered errors appear as field validation (not toast), other errors show as toast messages.
+- **Smart Error Handling**: 
+  - Email registration errors trigger field-level validation with auto-focus
+  - Conditional login button appears for seamless navigation to login page
 - **Verification**: After registration, the user is navigated to the Email Verification page.
 - **Email Auto-Fill**: Registered email is persisted in `SharedPreferences` for auto-fill on login page.
 

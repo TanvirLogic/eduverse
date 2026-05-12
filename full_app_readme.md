@@ -21,8 +21,14 @@ The project follows a feature-first Clean Architecture approach, ensuring separa
 Eduverse implements a state-of-the-art authentication lifecycle:
 
 ### 1. Registration & Verification
-- **Sign Up:** Collects user details with dynamic mapping (Gender: 0/1, Role: STUDENT/MENTOR).
+- **Sign Up:** Collects user details with intelligent form handling (Full Name auto-capitalized, Username, Email, Phone optional, DOB calendar, Gender dropdown, Role selection).
+- **Smart Name Formatting:** Name field automatically capitalizes first letter of each word while preserving user's original casing for remaining letters.
 - **Phone Field:** Truly optional. If the user leaves the phone field empty, it is completely omitted from the API payload (not sent as empty string or null).
+- **Advanced Email Error Handling:** 
+  - Email already registered errors appear as field validation (not toast messages)
+  - Auto-focus on email field when registration fails due to existing email
+  - Conditional "Already have an account? Log in" button appears only when email error is present
+  - Seamless navigation to login page with pre-filled email using SharedPreferences caching
 - **OTP Verification:** 
   - `VerificationPage`: Dedicated to Registration Email Verification (`POST /auth/verify-email`).
   - `ResetVerificationPage`: Dedicated to Password Reset OTP Verification (`POST /auth/verify-reset-otp`).
@@ -71,6 +77,16 @@ All APIs communicate with a local/hosted Node.js backend using a standardized JS
 - **Design System:** Uses the **Urbanist** font globally with a weight of 500 for a premium feel.
 - **Responsiveness:** All forms use `SingleChildScrollView` to prevent overflow on smaller devices.
 - **Feedback:** Real-time validation and localized SnackBar notifications for all API states.
+- **Enhanced Form UX:**
+  - **Focus Management:** Tapping outside text fields dismisses keyboard and removes focus
+  - **Auto-Validation:** TextFields use `AutovalidateMode.onUserInteraction` for real-time feedback
+  - **Gender Field Optimization:** Removed validation to prevent red border on register button tap
+  - **Phone Number Format:** Updated hint to "01XXXXXXXXX" with "+88" country code prefix
+  - **Smart Error Display:** Email registration errors appear as field-level validation with auto-focus
+- **Intelligent Interactions:**
+  - **Conditional UI Elements:** Login button only appears when email registration error occurs
+  - **Seamless Navigation:** Smart routing with email caching and auto-fill
+  - **Real-Time Formatting:** Name field auto-capitalization with cursor position preservation
 
 ## 🛠️ Development Setup
 

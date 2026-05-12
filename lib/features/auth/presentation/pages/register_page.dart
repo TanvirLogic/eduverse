@@ -1,6 +1,7 @@
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_button.dart';
@@ -39,35 +40,38 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 20),
-                const _BackButton(),
-                const SizedBox(height: 20),
-                const _HeaderSection(),
-                const SizedBox(height: 32),
-                _RegistrationForm(
-                  formKey: _formKey,
-                  nameController: _nameController,
-                  usernameController: _usernameController,
-                  emailController: _emailController,
-                  passwordController: _passwordController,
-                  phoneController: _phoneController,
-                  ageController: _ageController,
-                  selectedGender: _selectedGender,
-                  selectedRole: _selectedRole,
-                  onGenderChanged: (val) => setState(() => _selectedGender = val),
-                  onRoleChanged: (val) => setState(() => _selectedRole = val),
-                ),
-                const SizedBox(height: 40),
-                const _FooterSection(),
-                const SizedBox(height: 20),
-              ],
+        child: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  const _BackButton(),
+                  const SizedBox(height: 20),
+                  const _HeaderSection(),
+                  const SizedBox(height: 32),
+                  _RegistrationForm(
+                    formKey: _formKey,
+                    nameController: _nameController,
+                    usernameController: _usernameController,
+                    emailController: _emailController,
+                    passwordController: _passwordController,
+                    phoneController: _phoneController,
+                    ageController: _ageController,
+                    selectedGender: _selectedGender,
+                    selectedRole: _selectedRole,
+                    onGenderChanged: (val) => setState(() => _selectedGender = val),
+                    onRoleChanged: (val) => setState(() => _selectedRole = val),
+                  ),
+                  const SizedBox(height: 40),
+                  const _FooterSection(),
+                  const SizedBox(height: 20),
+                ],
+              ),
             ),
           ),
         ),
@@ -104,7 +108,7 @@ class _HeaderSection extends StatelessWidget {
   }
 }
 
-class _RegistrationForm extends StatelessWidget {
+class _RegistrationForm extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
   final TextEditingController usernameController;
@@ -132,6 +136,14 @@ class _RegistrationForm extends StatelessWidget {
   });
 
   @override
+  State<_RegistrationForm> createState() => _RegistrationFormState();
+}
+
+class _RegistrationFormState extends State<_RegistrationForm> {
+  String? _emailError;
+  final FocusNode _emailFocusNode = FocusNode();
+
+  @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
 
@@ -139,10 +151,11 @@ class _RegistrationForm extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         CustomTextField(
+
           label: "Full name",
           hint: "Enter your name",
           isRequired: true,
-          controller: nameController,
+          controller: widget.nameController,
           prefixIcon: const Icon(Icons.person_outline, size: 20),
           validator: (value) {
             if (value == null || value.isEmpty) {
@@ -153,13 +166,34 @@ class _RegistrationForm extends StatelessWidget {
             }
             return null;
           },
+          onChanged: (value) {
+            if (value.isNotEmpty) {
+              // Split the name into words, capitalize only first letter of each word
+              final words = value.trim().split(' ');
+              final capitalizedWords = words.map((word) {
+                if (word.isEmpty) return word;
+                if (word.length == 1) return word.toUpperCase();
+                return word[0].toUpperCase() + word.substring(1);
+              }).toList();
+              
+              final formattedName = capitalizedWords.join(' ');
+              
+              // Only update if the text has actually changed to avoid cursor issues
+              if (widget.nameController.text != formattedName) {
+                widget.nameController.value = TextEditingValue(
+                  text: formattedName,
+                  selection: widget.nameController.selection,
+                );
+              }
+            }
+          },
         ),
         const SizedBox(height: 20),
         CustomTextField(
           label: "Username",
           hint: "Enter your Username",
           isRequired: true,
-          controller: usernameController,
+          controller: widget.usernameController,
           prefixIcon: const Icon(Icons.alternate_email, size: 20),
           validator: (value) {
             if (value == null || value.isEmpty) {
@@ -175,7 +209,7 @@ class _RegistrationForm extends StatelessWidget {
         const _InputLabel(label: "Phone Number", isRequired: false),
         const SizedBox(height: 8),
         TextFormField(
-          controller: phoneController,
+          controller: widget.phoneController,
           keyboardType: TextInputType.phone,
           validator: (value) {
             if (value != null && value.isNotEmpty && value.length < 10) {
@@ -183,16 +217,16 @@ class _RegistrationForm extends StatelessWidget {
             }
             return null;
           },
-          decoration: const InputDecoration(
-            hintText: "Enter your Number",
+          decoration: InputDecoration(
+            hintText: "01XXXXXXXXX",
             prefixIcon: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("+880", style: TextStyle(fontSize: 14)),
-                  SizedBox(width: 8),
-                  SizedBox(
+                  Text("+88", style: const TextStyle(fontSize: 14)),
+                  const SizedBox(width: 8),
+                  const SizedBox(
                     height: 24,
                     child: VerticalDivider(thickness: 1),
                   ),
@@ -206,27 +240,57 @@ class _RegistrationForm extends StatelessWidget {
           label: "Email",
           hint: "Enter your Email",
           isRequired: true,
-          controller: emailController,
+          controller: widget.emailController,
           keyboardType: TextInputType.emailAddress,
           prefixIcon: const Icon(Icons.email_outlined, size: 20),
+          focusNode: _emailFocusNode,
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Email address is required';
             }
             final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
             if (!emailRegex.hasMatch(value)) {
-              return 'Enter a valid email (e.g., name@example.com)';
+              return 'Enter a valid email';
+            }
+            if (_emailError != null) {
+              return _emailError;
             }
             return null;
           },
         ),
+        const SizedBox(height: 8),
+        if (_emailError != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () async {
+                // Cache the email for login page using the correct key
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('registered_email', widget.emailController.text.trim());
+                
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.login,
+                  arguments: {'email': widget.emailController.text.trim()},
+                );
+              },
+              child: const Text(
+                "Already have an account? Log in",
+                style: TextStyle(
+                  color: Color(0xFF2563EB),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: 20),
         CustomTextField(
           label: "Password",
           hint: "Enter your Password",
           isRequired: true,
           isObscure: authProvider.isPasswordObscure,
-          controller: passwordController,
+          controller: widget.passwordController,
           prefixIcon: const Icon(Icons.lock_outline, size: 20),
           suffixIcon: IconButton(
             onPressed: () => authProvider.togglePasswordVisibility(),
@@ -243,7 +307,7 @@ class _RegistrationForm extends StatelessWidget {
               return 'Password is required';
             }
             if (value.length < 8) {
-              return 'Password must be at least 8 characters for security';
+              return 'Password should be at least 8 characters';
             }
             if (!value.contains(RegExp(r'[A-Z]'))) {
               return 'Add at least one uppercase letter';
@@ -258,8 +322,7 @@ class _RegistrationForm extends StatelessWidget {
         const _InputLabel(label: "Gender", isRequired: true),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: selectedGender,
-          validator: (value) => value == null ? 'Please select your gender' : null,
+          value: widget.selectedGender,
           style: TextStyle(
             color: Theme.of(context).brightness == Brightness.light
                 ? const Color(0xFF1F2937)
@@ -273,11 +336,11 @@ class _RegistrationForm extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: BorderSide(color: Colors.grey.shade300),
+              
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+              
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
@@ -308,14 +371,14 @@ class _RegistrationForm extends StatelessWidget {
                     ),
                   ))
               .toList(),
-          onChanged: onGenderChanged,
+          onChanged: widget.onGenderChanged,
         ),
         const SizedBox(height: 20),
         CustomTextField(
           label: "Age",
           hint: "Select your Date of Birth",
           isRequired: true,
-          controller: ageController,
+          controller: widget.ageController,
           readOnly: true, // Prevent manual typing
           prefixIcon: const Icon(Icons.calendar_today_outlined, size: 20),
           onTap: () async {
@@ -375,14 +438,14 @@ class _RegistrationForm extends StatelessWidget {
                                 ),
                           ),
                           child: CalendarDatePicker(
-                            initialDate: ageController.text.isNotEmpty 
-                                ? DateTime.parse(ageController.text) 
+                            initialDate: widget.ageController.text.isNotEmpty 
+                                ? DateTime.parse(widget.ageController.text) 
                                 : DateTime.now().subtract(const Duration(days: 365 * 18)),
                             firstDate: DateTime(1900),
                             lastDate: DateTime.now(),
                             onDateChanged: (DateTime picked) {
                               final formattedDate = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
-                              ageController.text = formattedDate;
+                              widget.ageController.text = formattedDate;
                               Navigator.pop(context);
                             },
                           ),
@@ -409,16 +472,16 @@ class _RegistrationForm extends StatelessWidget {
             Expanded(
               child: _RoleCard(
                 label: "Student",
-                isSelected: selectedRole == 'Student',
-                onTap: () => onRoleChanged('Student'),
+                isSelected: widget.selectedRole == 'Student',
+                onTap: () => widget.onRoleChanged('Student'),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
               child: _RoleCard(
                 label: "Mentor",
-                isSelected: selectedRole == 'Mentor',
-                onTap: () => onRoleChanged('Mentor'),
+                isSelected: widget.selectedRole == 'Mentor',
+                onTap: () => widget.onRoleChanged('Mentor'),
               ),
             ),
           ],
@@ -428,25 +491,26 @@ class _RegistrationForm extends StatelessWidget {
           text: "Register",
           isLoading: authProvider.isLoading,
           onPressed: () async {
-            if (formKey.currentState!.validate()) {
-              if (selectedGender == null) {
+            setState(() => _emailError = null);
+            if (widget.formKey.currentState!.validate()) {
+              if (widget.selectedGender == null) {
                 ToastService.showError('Please select your gender');
                 return;
               }
 
               // Explicit mapping for clarity
-              final genderInt = (selectedGender == 'Female') ? 1 : 0;
+              final genderInt = (widget.selectedGender == 'Female') ? 1 : 0;
               
               // Role is already in the correct format (STUDENT, MENTOR)
-              final roleEnum = selectedRole.toUpperCase();
+              final roleEnum = widget.selectedRole.toUpperCase();
 
               await authProvider.register(
-                name: nameController.text.trim(),
-                username: usernameController.text.trim(),
-                email: emailController.text.trim(),
-                dob: ageController.text, // Use the selected date from controller
-                password: passwordController.text,
-                phone: phoneController.text.trim().isEmpty ? null : phoneController.text.trim(), // Pass null if empty to omit from payload
+                name: widget.nameController.text.trim(),
+                username: widget.usernameController.text.trim(),
+                email: widget.emailController.text.trim(),
+                dob: widget.ageController.text, // Use the selected date from controller
+                password: widget.passwordController.text,
+                phone: widget.phoneController.text.trim().isEmpty ? null : widget.phoneController.text.trim(), // Pass null if empty to omit from payload
                 gender: genderInt,
                 role: roleEnum,
               );
@@ -458,9 +522,21 @@ class _RegistrationForm extends StatelessWidget {
                     AppRoutes.verification,
                     arguments: {
                       'type': 'registration',
-                      'email': emailController.text.trim(), // Pass email for the entire flow
+                      'email': widget.emailController.text.trim(), // Pass email for the entire flow
                     },
                   );
+                } else {
+                  // Check if error is about email already registered
+                  final errorMsg = authProvider.errorMessage!.toLowerCase();
+                  if (errorMsg.contains('email') && (errorMsg.contains('exists') || errorMsg.contains('registered') || errorMsg.contains('already'))) {
+                    setState(() => _emailError = 'This email is already registered');
+                    // Focus on the email field
+                    FocusScope.of(context).requestFocus(_emailFocusNode);
+                    // Trigger form revalidation to show the error under the email field
+                    widget.formKey.currentState!.validate();
+                  } else {
+                    ToastService.showError(authProvider.errorMessage!);
+                  }
                 }
               }
             }

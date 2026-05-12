@@ -107,8 +107,8 @@ class _SuccessMessage extends StatelessWidget {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF6B7280),
+          style: TextStyle(
+            color: const Color(0xFF6B7280),
             fontSize: 14,
             height: 1.5,
           ),

@@ -121,6 +121,10 @@ All authentication endpoints follow this structure:
 - [x] **Email Auto-Fill**: Implemented expert solution using SharedPreferences and route arguments.
 - [x] **Optimistic UI for Resend**: Implemented immediate feedback pattern for resend verification.
 - [x] **End-to-End Email Preservation**: Registration -> Verification -> Success -> Login journey preserves email context.
+- [x] **Smart Email Registration Error Handling**: Implemented field-level validation for email already registered errors with auto-focus and conditional login button.
+- [x] **Intelligent Name Formatting**: Added real-time name capitalization that preserves user's original casing for remaining letters.
+- [x] **Enhanced Form UX**: Implemented focus management, auto-validation, and optimized gender field behavior.
+- [x] **Font Management Refactoring**: Centralized font usage in theme, removed redundant GoogleFonts.urbanist calls throughout the app.
 
 ## Flow Redirections
 - **Login (Unverified):** If a user logs in but isn't verified (401), the app throws `EMAIL_NOT_VERIFIED` and redirects to `VerificationPage`.
@@ -137,6 +141,43 @@ All authentication endpoints follow this structure:
 ## 🛠️ Current Status
 - **Current Feature**: Auth (Login, Registration, Password Reset, Verification).
 - **Architecture Health**: Excellent. High modularity maintained across all features.
+
+## 🏗️ Recent Architectural Decisions
+
+### Smart Email Registration Error Handling (Latest)
+- **Decision**: Move email already registered errors from toast messages to field-level validation
+- **Implementation**: 
+  - Added conditional error state management in `_RegistrationFormState`
+  - Implemented auto-focus on email field when registration fails
+  - Added conditional "Already have an account? Log in" button that only appears when email error is present
+  - Used SharedPreferences caching with correct key `'registered_email'` for seamless login page navigation
+- **Benefits**: Improved UX with contextual error display and seamless navigation flow
+
+### Intelligent Name Formatting System
+- **Decision**: Implement real-time name capitalization while preserving user preferences
+- **Implementation**:
+  - Added `onChanged` parameter to `CustomTextField` widget
+  - Created smart capitalization logic that only affects first letter of each word
+  - Preserved user's original casing for remaining letters (e.g., "jOhN" → "JOhN")
+  - Maintained cursor position during formatting to prevent UX disruption
+- **Benefits**: Professional name presentation without forcing full uppercase on users
+
+### Enhanced Form UX Architecture
+- **Decision**: Implement focus management and validation optimizations
+- **Implementation**:
+  - Added `GestureDetector` with `FocusScope.of(context).unfocus()` for keyboard dismissal
+  - Removed gender field validator to prevent red border on register button tap
+  - Updated phone number format to "01XXXXXXXXX" with "+88" prefix
+  - Added `AutovalidateMode.onUserInteraction` for real-time validation feedback
+- **Benefits**: Smoother form interaction and reduced validation friction
+
+### Font Management Refactoring
+- **Decision**: Centralize font management to eliminate redundancy
+- **Implementation**:
+  - Removed manual `GoogleFonts.urbanist` calls from all widget and page files
+  - Relied on global theme configuration in `app_theme.dart` for consistent font usage
+  - Maintained Urbanist font application across the entire app
+- **Benefits**: Cleaner codebase, easier maintenance, and consistent typography
 
 ## 📋 Pending Roadmap
 - [ ] **AuthInterceptor**: Add an `AuthInterceptor` to automatically attach tokens to headers for protected routes.

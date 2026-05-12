@@ -137,23 +137,23 @@ class _WelcomeText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               "Welcome back!",
-              style: TextStyle(fontSize: 32),
+              style: const TextStyle(fontSize: 32),
             ),
-            SizedBox(width: 8),
-            Text("👋", style: TextStyle(fontSize: 24)),
+            const SizedBox(width: 8),
+            Text("👋", style: const TextStyle(fontSize: 24)),
           ],
         ),
-        SizedBox(height: 8),
+        const SizedBox(height: 8),
         Text(
           "Sign in to continue to your account",
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+          style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
         ),
       ],
     );
@@ -261,17 +261,17 @@ class _SocialDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
-        Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             "or continue with",
-            style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+            style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
           ),
         ),
-        Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
       ],
     );
   }

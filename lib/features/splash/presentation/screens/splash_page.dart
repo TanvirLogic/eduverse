@@ -43,7 +43,8 @@ class _SplashPageState extends State<SplashPage> {
       body: Center(
         child: Image.asset(
           Images.splash,
-          width: 200, // Adjust size as needed
+          width: 200,
+          height: 200,
         ),
       ),
     );
