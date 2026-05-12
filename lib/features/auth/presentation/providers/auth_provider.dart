@@ -151,9 +151,6 @@ class AuthProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    // Map phone to empty string if null, as per user request
-    final phoneValue = phone ?? "";
-
     final result = await registerUseCase(
       RegisterParams(
         name: name,
@@ -161,7 +158,7 @@ class AuthProvider extends ChangeNotifier {
         email: email,
         dob: dob,
         password: password,
-        phone: phoneValue,
+        phone: phone, // Pass phone as-is (null or value)
         gender: gender,
         role: role,
       ),

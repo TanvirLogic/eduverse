@@ -10,7 +10,7 @@ class RegisterParams {
   final String email;
   final String dob;
   final String password;
-  final String phone;
+  final String? phone; // Made optional
   final int gender;
   final String role;
 
@@ -20,21 +20,27 @@ class RegisterParams {
     required this.email,
     required this.dob,
     required this.password,
-    required this.phone,
+    this.phone, // Optional
     required this.gender,
     required this.role,
   });
 
-  Map<String, dynamic> toJson() => {
-        'name': name,
-        'username': username,
-        'email': email,
-        'dob': dob,
-        'password': password,
-        'phone': phone,
-        'gender': gender,
-        'role': role,
-      };
+  Map<String, dynamic> toJson() {
+    final Map<String, dynamic> data = {
+      'name': name,
+      'username': username,
+      'email': email,
+      'dob': dob,
+      'password': password,
+      'gender': gender,
+      'role': role,
+    };
+    // Only include phone if it's not null and not empty
+    if (phone != null && phone!.isNotEmpty) {
+      data['phone'] = phone;
+    }
+    return data;
+  }
 }
 
 class RegisterUseCase implements UseCase<UserEntity, RegisterParams> {

@@ -62,7 +62,7 @@ All authentication endpoints follow this structure:
     - **Senior Engineer Approach (Optimistic UI)**: To fix the perception of slowness, the app now provides immediate feedback by showing a success toast and starting the countdown timer *before* the API response returns. This makes the app feel instantaneous while the email sending happens in the background.
     - **Self-Healing State**: If the background request actually fails (e.g., user not found), the app reverts the timer and shows a descriptive error toast.
   - **Timeouts**: Increased registration timeout to **30 seconds** to accommodate slow email servers.
-  - **Phone Field**: Updated registration to explicitly send an empty string `""` for the phone field if the user leaves it empty, ensuring compatibility with the backend schema.
+  - **Phone Field (Updated)**: The phone number field in registration is now truly optional. If the user leaves the phone field empty, it is completely omitted from the API payload (not sent as empty string or null). This is achieved by making the phone parameter optional in `RegisterParams` and conditionally including it in the `toJson()` method only when it has a value.
 - **Base URL**: Reverted to local development IP `192.168.1.105`.
 
 ## ✅ Completed Tasks

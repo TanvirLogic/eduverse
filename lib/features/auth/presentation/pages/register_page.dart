@@ -446,7 +446,7 @@ class _RegistrationForm extends StatelessWidget {
                 email: emailController.text.trim(),
                 dob: ageController.text, // Use the selected date from controller
                 password: passwordController.text,
-                phone: phoneController.text.trim().isEmpty ? "" : phoneController.text.trim(),
+                phone: phoneController.text.trim().isEmpty ? null : phoneController.text.trim(), // Pass null if empty to omit from payload
                 gender: genderInt,
                 role: roleEnum,
               );
