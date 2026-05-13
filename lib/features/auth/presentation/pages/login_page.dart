@@ -26,7 +26,7 @@ class _LoginPageState extends State<LoginPage> {
 
   void _checkAutoFillEmail() async {
     final authProvider = context.read<AuthProvider>();
-    
+
     // 1. Check for cached email (Registration flow)
     final cachedEmail = await authProvider.getAndClearPersistedEmail();
     if (cachedEmail != null && mounted) {
@@ -37,7 +37,8 @@ class _LoginPageState extends State<LoginPage> {
     // 2. Fallback to route arguments (Unverified login/Password Reset flow)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null && args.containsKey('email')) {
         _emailController.text = args['email'];
       }
@@ -70,7 +71,8 @@ class _LoginPageState extends State<LoginPage> {
             AppRoutes.verification,
             arguments: {
               'type': 'registration',
-              'email': _emailController.text.trim(), // Ensure email is passed for verification
+              'email': _emailController.text
+                  .trim(), // Ensure email is passed for verification
             },
           );
         }
@@ -84,30 +86,33 @@ class _LoginPageState extends State<LoginPage> {
       body: PopScope(
         canPop: false,
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const _AppLogo(),
-                  const SizedBox(height: 32),
-                  const _WelcomeText(),
-                  const SizedBox(height: 40),
-                  _LoginForm(
-                    emailController: _emailController,
-                    passwordController: _passwordController,
-                    onLoginPressed: _handleLogin,
-                  ),
-                  const SizedBox(height: 24),
-                  const _SocialDivider(),
-                  const SizedBox(height: 24),
-                  const _GoogleButton(),
-                  const SizedBox(height: 40),
-                  const _Footer(),
-                  const SizedBox(height: 20),
-                ],
+          child: GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const _AppLogo(),
+                    const SizedBox(height: 32),
+                    const _WelcomeText(),
+                    const SizedBox(height: 40),
+                    _LoginForm(
+                      emailController: _emailController,
+                      passwordController: _passwordController,
+                      onLoginPressed: _handleLogin,
+                    ),
+                    const SizedBox(height: 24),
+                    const _SocialDivider(),
+                    const SizedBox(height: 24),
+                    const _GoogleButton(),
+                    const SizedBox(height: 40),
+                    const _Footer(),
+                    const SizedBox(height: 20),
+                  ],
+                ),
               ),
             ),
           ),
@@ -142,10 +147,7 @@ class _WelcomeText extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              "Welcome back!",
-              style: const TextStyle(fontSize: 32),
-            ),
+            Text("Welcome back!", style: const TextStyle(fontSize: 32)),
             const SizedBox(width: 8),
             Text("👋", style: const TextStyle(fontSize: 24)),
           ],
@@ -248,7 +250,7 @@ class _LoginForm extends StatelessWidget {
         const SizedBox(height: 12),
         AuthButton(
           text: "Login",
-          isLoading: authProvider.isLoading,
+          isLoading: authProvider.isLoginLoading,
           onPressed: onLoginPressed,
         ),
       ],
@@ -282,11 +284,20 @@ class _GoogleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
     return SizedBox(
       width: double.infinity,
       height: 56,
       child: OutlinedButton(
-        onPressed: () {},
+        onPressed: authProvider.isGoogleLoading || authProvider.isLoginLoading
+            ? null
+            : () async {
+                await authProvider.signInWithGoogle();
+                if (context.mounted && authProvider.user?.token != null) {
+                  Navigator.pushReplacementNamed(context, AppRoutes.home);
+                }
+              },
         style: OutlinedButton.styleFrom(
           backgroundColor: Theme.of(context).brightness == Brightness.light
               ? const Color(0xFFF9FAFB)
@@ -299,16 +310,27 @@ class _GoogleButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(Images.googleIcon, height: 20),
-            const SizedBox(width: 8),
-            const Text(
-              "Login with Google",
-              style: TextStyle(
-                color: Color(0xFF374151),
-                fontWeight: FontWeight.w500,
-                fontSize: 15,
+            if (authProvider.isGoogleLoading)
+              const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF374151)),
+                ),
+              )
+            else ...[
+              Image.asset(Images.googleIcon, height: 20),
+              const SizedBox(width: 8),
+              const Text(
+                "Login with Google",
+                style: TextStyle(
+                  color: Color(0xFF374151),
+                  fontWeight: FontWeight.w500,
+                  fontSize: 15,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

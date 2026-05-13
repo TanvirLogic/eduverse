@@ -11,17 +11,18 @@ import '../../../features/auth/domain/usecases/reset_password_usecase.dart';
 import '../../../features/auth/domain/usecases/resend_email_verification_usecase.dart';
 import '../../../features/auth/domain/usecases/register_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
+import '../../../features/auth/domain/usecases/sign_in_with_google_usecase.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 
 /// Centralized provider setup for Dependency Injection and State Management.
 class ProviderSetup {
   static List<SingleChildWidget> get providers => [
-        ..._externalDependencies,
-        ..._dataSources,
-        ..._repositories,
-        ..._useCases,
-        ..._uiProviders,
-      ];
+    ..._externalDependencies,
+    ..._dataSources,
+    ..._repositories,
+    ..._useCases,
+    ..._uiProviders,
+  ];
 
   static final List<SingleChildWidget> _externalDependencies = [
     Provider<http.Client>(create: (_) => http.Client()),
@@ -65,6 +66,9 @@ class ProviderSetup {
     ProxyProvider<AuthRepositoryImpl, ResendEmailVerificationUseCase>(
       update: (_, repository, __) => ResendEmailVerificationUseCase(repository),
     ),
+    ProxyProvider<AuthRepositoryImpl, SignInWithGoogleUseCase>(
+      update: (_, repository, __) => SignInWithGoogleUseCase(repository),
+    ),
   ];
 
   static final List<SingleChildWidget> _uiProviders = [
@@ -72,12 +76,29 @@ class ProviderSetup {
       create: (context) => AuthProvider(
         loginUseCase: Provider.of<LoginUseCase>(context, listen: false),
         registerUseCase: Provider.of<RegisterUseCase>(context, listen: false),
-        verifyEmailUseCase: Provider.of<VerifyEmailUseCase>(context, listen: false),
+        verifyEmailUseCase: Provider.of<VerifyEmailUseCase>(
+          context,
+          listen: false,
+        ),
         logoutUseCase: Provider.of<LogoutUseCase>(context, listen: false),
-        forgotPasswordUseCase: Provider.of<ForgotPasswordUseCase>(context, listen: false),
-        verifyResetOtpUseCase: Provider.of<VerifyResetOtpUseCase>(context, listen: false),
-        resetPasswordUseCase: Provider.of<ResetPasswordUseCase>(context, listen: false),
-        resendEmailVerificationUseCase: Provider.of<ResendEmailVerificationUseCase>(context, listen: false),
+        forgotPasswordUseCase: Provider.of<ForgotPasswordUseCase>(
+          context,
+          listen: false,
+        ),
+        verifyResetOtpUseCase: Provider.of<VerifyResetOtpUseCase>(
+          context,
+          listen: false,
+        ),
+        resetPasswordUseCase: Provider.of<ResetPasswordUseCase>(
+          context,
+          listen: false,
+        ),
+        resendEmailVerificationUseCase:
+            Provider.of<ResendEmailVerificationUseCase>(context, listen: false),
+        signInWithGoogleUseCase: Provider.of<SignInWithGoogleUseCase>(
+          context,
+          listen: false,
+        ),
       ),
     ),
   ];

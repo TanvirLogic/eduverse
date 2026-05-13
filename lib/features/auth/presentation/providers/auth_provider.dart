@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:edtech/features/auth/domain/usecases/sign_in_with_google_usecase.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/services/secure_storage.dart';
@@ -24,6 +26,7 @@ class AuthProvider extends ChangeNotifier {
   final ForgotPasswordUseCase forgotPasswordUseCase;
   final VerifyResetOtpUseCase verifyResetOtpUseCase;
   final ResetPasswordUseCase resetPasswordUseCase;
+  final SignInWithGoogleUseCase signInWithGoogleUseCase;
 
   AuthProvider({
     required this.loginUseCase,
@@ -34,12 +37,15 @@ class AuthProvider extends ChangeNotifier {
     required this.forgotPasswordUseCase,
     required this.verifyResetOtpUseCase,
     required this.resetPasswordUseCase,
+    required this.signInWithGoogleUseCase,
   });
 
   UserEntity? _user;
   bool _isLoading = false;
+  bool _isLoginLoading = false;
+  bool _isGoogleLoading = false;
   String? _errorMessage;
-  
+
   /// State for password visibility
   bool _isPasswordObscure = true;
 
@@ -51,31 +57,31 @@ class AuthProvider extends ChangeNotifier {
 
   UserEntity? get user => _user;
   bool get isLoading => _isLoading;
+  bool get isLoginLoading => _isLoginLoading;
+  bool get isGoogleLoading => _isGoogleLoading;
   String? get errorMessage => _errorMessage;
   bool get isPasswordObscure => _isPasswordObscure;
   int get resendTimerSeconds => _resendTimerSeconds;
   bool get canResendCode => _resendTimerSeconds == 0;
 
   Future<void> login(String email, String password) async {
+    _isLoginLoading = true;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    final result = await loginUseCase(LoginParams(email: email, password: password));
+    final result = await loginUseCase(
+      LoginParams(email: email, password: password),
+    );
 
     result.fold(
       (failure) {
         _errorMessage = failure.message;
         // Centralized Toast handling - Only show if not redundant
         ToastService.showError(failure.message);
-        
+
         if (failure.message == 'EMAIL_NOT_VERIFIED') {
-          _user = UserEntity(
-            id: '',
-            email: email,
-            firstName: '',
-            lastName: '',
-          );
+          _user = UserEntity(id: '', email: email, firstName: '', lastName: '');
         }
       },
       (user) {
@@ -90,6 +96,7 @@ class AuthProvider extends ChangeNotifier {
       },
     );
 
+    _isLoginLoading = false;
     _isLoading = false;
     notifyListeners();
   }
@@ -102,14 +109,16 @@ class AuthProvider extends ChangeNotifier {
       // We need to access the remote data source directly or through a new UseCase
       // For simplicity in this step, I'll assume we want to call the remote data source
       // In a strict Clean Architecture, you'd create a RefreshTokenUseCase
-      final authRemoteDataSource = AuthRemoteDataSourceImpl(client: http.Client()); 
+      final authRemoteDataSource = AuthRemoteDataSourceImpl(
+        client: http.Client(),
+      );
       final tokens = await authRemoteDataSource.refreshToken(oldRefreshToken);
-      
+
       await SecureStorage.saveTokens(
         accessToken: tokens['accessToken']!,
         refreshToken: tokens['refreshToken']!,
       );
-      
+
       // Update the user entity with new token if it exists
       if (_user != null) {
         _user = UserEntity(
@@ -128,7 +137,7 @@ class AuthProvider extends ChangeNotifier {
         );
         notifyListeners();
       }
-      
+
       return true;
     } catch (e) {
       debugPrint('Refresh token error: $e');
@@ -174,8 +183,10 @@ class AuthProvider extends ChangeNotifier {
         // PERSISTENCE: Save email for auto-fill on login page
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_kRegisteredEmailKey, email);
-        
-        ToastService.showSuccess("Registration successful. Please verify your email.");
+
+        ToastService.showSuccess(
+          "Registration successful. Please verify your email.",
+        );
       },
     );
 
@@ -197,20 +208,21 @@ class AuthProvider extends ChangeNotifier {
     result.fold(
       (failure) {
         _errorMessage = failure.message;
-        
+
         // Map common technical errors to user-friendly messages
         String userFriendlyMessage = failure.message;
-        if (failure.message.contains("Connection Error") || 
+        if (failure.message.contains("Connection Error") ||
             failure.message.contains("Timeout") ||
             failure.message.contains("check your internet")) {
-          userFriendlyMessage = "Network is slow, but we're still trying to send your code.";
+          userFriendlyMessage =
+              "Network is slow, but we're still trying to send your code.";
         } else if (failure.message.contains("User not found")) {
           userFriendlyMessage = "No account found with this email.";
           // Revert Optimistic UI if critical failure
           _resendTimerSeconds = 0;
           _resendTimer?.cancel();
         }
-        
+
         ToastService.showError(userFriendlyMessage);
       },
       (_) {
@@ -253,6 +265,69 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> signInWithGoogle() async {
+    _isGoogleLoading = true;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final GoogleSignIn googleSignIn = GoogleSignIn(
+        clientId:
+            '914828544219-91pktjhp0knkjp8miffenc85i7kbu7o2.apps.googleusercontent.com',
+        scopes: ['email', 'profile'],
+      );
+
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+
+      if (googleUser == null) {
+        _isGoogleLoading = false;
+        _isLoading = false;
+        notifyListeners();
+        return; // User cancelled
+      }
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+      final String? idToken = googleAuth.idToken;
+
+      if (idToken == null) {
+        _errorMessage = "Could not retrieve Google ID Token";
+        ToastService.showError(_errorMessage!);
+        _isGoogleLoading = false;
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      final result = await signInWithGoogleUseCase(idToken);
+
+      result.fold(
+        (failure) {
+          _errorMessage = failure.message;
+          ToastService.showError(failure.message);
+        },
+        (user) {
+          _user = user;
+          ToastService.showSuccess("Welcome ${user.firstName}!");
+          if (user.token != null && user.refreshToken != null) {
+            SecureStorage.saveTokens(
+              accessToken: user.token!,
+              refreshToken: user.refreshToken!,
+            );
+          }
+        },
+      );
+    } catch (e) {
+      _errorMessage = "Google Sign-In Error: ${e.toString()}";
+      ToastService.showError("Failed to sign in with Google");
+    }
+
+    _isGoogleLoading = false;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   void startResendTimer() {
     _resendTimerSeconds = 30;
     _resendTimer?.cancel();
@@ -283,7 +358,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     final refreshToken = await SecureStorage.getRefreshToken();
-    
+
     if (refreshToken != null) {
       final result = await logoutUseCase(refreshToken);
       result.fold(
@@ -321,12 +396,7 @@ class AuthProvider extends ChangeNotifier {
       (_) {
         ToastService.showSuccess("OTP sent to your email!");
         // Store email for reset flow
-        _user = UserEntity(
-          id: '',
-          email: email,
-          firstName: '',
-          lastName: '',
-        );
+        _user = UserEntity(id: '', email: email, firstName: '', lastName: '');
       },
     );
 
@@ -367,7 +437,11 @@ class AuthProvider extends ChangeNotifier {
     return isSuccess;
   }
 
-  Future<bool> resetPassword(String email, String code, String newPassword) async {
+  Future<bool> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();

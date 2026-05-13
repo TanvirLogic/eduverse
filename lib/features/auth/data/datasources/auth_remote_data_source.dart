@@ -15,6 +15,7 @@ abstract class AuthRemoteDataSource {
   Future<void> forgotPassword(String email);
   Future<void> verifyResetOtp(String email, String code);
   Future<void> resetPassword(String email, String code, String newPassword);
+  Future<UserModel> signInWithGoogle(String idToken);
 }
 
 /// Implementation of Remote Authentication Data Source using HTTP
@@ -23,7 +24,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl({required this.client});
 
-  static const String _v1BaseUrl = 'http://108.181.195.154:3000/api/v1/';
+  static const String _v1BaseUrl = 'http://192.168.1.105/api/v1/';
 
   @override
   Future<UserModel> login(String email, String password) async {
@@ -33,11 +34,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds:30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
@@ -55,12 +58,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           refreshToken: data['refreshToken'],
           role: userJson['role'] == 'STUDENT' ? 0 : 1,
         );
-      } else if (response.statusCode == 401 || responseBody['statusCode'] == 401) {
+      } else if (response.statusCode == 401 ||
+          responseBody['statusCode'] == 401) {
         final message = responseBody['message']?.toString() ?? '';
         if (message.contains('Email not verified')) {
           throw ServerFailure('EMAIL_NOT_VERIFIED');
         }
-        throw ServerFailure(message.isNotEmpty ? message : 'Invalid credentials');
+        throw ServerFailure(
+          message.isNotEmpty ? message : 'Invalid credentials',
+        );
       } else {
         throw ServerFailure(responseBody['message'] ?? 'Login failed');
       }
@@ -78,16 +84,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: userData);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(userData),
-      ).timeout(const Duration(seconds:30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(userData),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       final Map<String, dynamic> responseData = json.decode(response.body);
       AppLogger.logResponse(method, url, response.statusCode, response.body);
 
-      if (responseData['success'] == true ) {
+      if (responseData['success'] == true) {
         // According to latest response, we only get userId on success
         return UserModel(
           id: responseData['data']['userId'].toString(),
@@ -101,7 +109,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         if (responseData['errors'] != null) {
           final errors = responseData['errors'] as Map<String, dynamic>;
           List<String> errorMessages = [];
-          
+
           errors.forEach((key, value) {
             if (value is List) {
               errorMessages.addAll(value.map((e) => e.toString()));
@@ -129,11 +137,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds:30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
@@ -142,7 +152,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         // Response: { "success": true, "data": { "accessToken": "...", "refreshToken": "..." }, ... }
         final data = responseBody['data'];
         return UserModel(
-          id: '', 
+          id: '',
           email: email,
           firstName: '',
           lastName: '',
@@ -151,7 +161,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         );
       } else {
         // Handle 400 or other errors
-        throw ServerFailure(responseBody['message'] ?? 'Invalid or expired OTP');
+        throw ServerFailure(
+          responseBody['message'] ?? 'Invalid or expired OTP',
+        );
       }
     } catch (e) {
       AppLogger.logError(method, url, e.toString());
@@ -174,7 +186,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
             headers: {'Content-Type': 'application/json'},
             body: json.encode(body),
           )
-          .timeout(const Duration(seconds:30)); // Reduced timeout
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
@@ -183,7 +195,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return;
       } else {
         // Handle specific error structure if needed
-        throw ServerFailure(responseBody['message'] ?? 'Failed to resend verification code');
+        throw ServerFailure(
+          responseBody['message'] ?? 'Failed to resend verification code',
+        );
       }
     } catch (e) {
       AppLogger.logError(method, url, e.toString());
@@ -200,11 +214,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds:30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
@@ -233,11 +249,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds:30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
@@ -260,17 +278,21 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds: 30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (responseBody['success'] != true) {
-        throw ServerFailure(responseBody['message'] ?? 'Forgot password request failed');
+        throw ServerFailure(
+          responseBody['message'] ?? 'Forgot password request failed',
+        );
       }
     } catch (e) {
       AppLogger.logError(method, url, e.toString());
@@ -287,17 +309,21 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds: 30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (responseBody['success'] != true) {
-        throw ServerFailure(responseBody['message'] ?? 'OTP verification failed');
+        throw ServerFailure(
+          responseBody['message'] ?? 'OTP verification failed',
+        );
       }
     } catch (e) {
       AppLogger.logError(method, url, e.toString());
@@ -307,7 +333,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> resetPassword(String email, String code, String newPassword) async {
+  Future<void> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
     const String method = 'POST';
     final String url = '${_v1BaseUrl}auth/reset-password';
     final Map<String, dynamic> body = {
@@ -318,17 +348,60 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       AppLogger.logRequest(method, url, body: body);
-      final response = await client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      ).timeout(const Duration(seconds:30)); // Reduced timeout
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30)); // Reduced timeout
 
       AppLogger.logResponse(method, url, response.statusCode, response.body);
       final Map<String, dynamic> responseBody = json.decode(response.body);
 
       if (responseBody['success'] != true) {
         throw ServerFailure(responseBody['message'] ?? 'Password reset failed');
+      }
+    } catch (e) {
+      AppLogger.logError(method, url, e.toString());
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Connection Error: Please check your internet');
+    }
+  }
+
+  @override
+  Future<UserModel> signInWithGoogle(String idToken) async {
+    const String method = 'POST';
+    final String url = '${_v1BaseUrl}auth/google';
+    final Map<String, dynamic> body = {'token': idToken};
+
+    try {
+      AppLogger.logRequest(method, url, body: body);
+      final response = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(body),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      AppLogger.logResponse(method, url, response.statusCode, response.body);
+      final Map<String, dynamic> responseBody = json.decode(response.body);
+
+      if (responseBody['success'] == true) {
+        final data = responseBody['data'];
+        final userJson = data['user'] as Map<String, dynamic>;
+        return UserModel(
+          id: userJson['id'].toString(),
+          email: userJson['email'],
+          firstName: userJson['first_name'] ?? '',
+          lastName: userJson['last_name'] ?? '',
+          token: data['accessToken'],
+          refreshToken: data['refreshToken'],
+          role: userJson['role'] == 'STUDENT' ? 0 : 1,
+        );
+      } else {
+        throw ServerFailure(responseBody['message'] ?? 'Google Sign-In failed');
       }
     } catch (e) {
       AppLogger.logError(method, url, e.toString());

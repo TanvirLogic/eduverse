@@ -107,6 +107,17 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, UserEntity>> signInWithGoogle(String idToken) async {
+    try {
+      final userModel = await remoteDataSource.signInWithGoogle(idToken);
+      return Right(userModel);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, UserEntity>> getCurrentUser() async {
     // Implement logic to get cached user or check session
     throw UnimplementedError();

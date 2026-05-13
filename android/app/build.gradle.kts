@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.eduverse"
+    namespace = "net.eduverseapp.platform"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
