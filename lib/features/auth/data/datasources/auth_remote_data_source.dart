@@ -148,7 +148,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<Map<String, String>> refreshToken(String refreshToken) async {
     final body = await _post(
-      'auth/refresh-token',
+      'auth/refresh',
       body: {'refreshToken': refreshToken},
     );
     final data = _extractData(body);

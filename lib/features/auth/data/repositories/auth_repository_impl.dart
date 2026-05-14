@@ -65,20 +65,13 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, RefreshTokenResult>> refreshToken(
     String refreshToken,
-  ) async {
-    try {
-      final tokens = await remoteDataSource.refreshToken(refreshToken);
-      return Right(
-        RefreshTokenResult(
-          accessToken: tokens['accessToken'] ?? '',
-          newRefreshToken: tokens['refreshToken'] ?? '',
-        ),
-      );
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure('Failed to refresh token'));
-    }
-  }
+  ) => _safeCall(() async {
+    final tokens = await remoteDataSource.refreshToken(refreshToken);
+    return RefreshTokenResult(
+      accessToken: tokens['accessToken'] ?? '',
+      newRefreshToken: tokens['refreshToken'] ?? '',
+    );
+  });
 
   @override
   Future<Either<Failure, UserEntity>> getCurrentUser() async {

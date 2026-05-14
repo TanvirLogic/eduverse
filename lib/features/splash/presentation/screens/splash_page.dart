@@ -20,13 +20,13 @@ class _SplashPageState extends State<SplashPage> {
 
   void _handleStartUp() async {
     final authProvider = context.read<AuthProvider>();
-    
+
     // Wait for the splash duration
     await Future.delayed(const Duration(seconds: 3));
-    
+
     // Try to refresh token
     final bool isLoggedIn = await authProvider.tryRefreshToken();
-    
+
     if (mounted) {
       if (isLoggedIn) {
         Navigator.pushReplacementNamed(context, AppRoutes.home);
@@ -41,13 +41,15 @@ class _SplashPageState extends State<SplashPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Center(
-        child: Image.asset(
-          Images.splash,
-          width: 200,
-          height: 200,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(Images.splash, width: 200, height: 200),
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(),
+          ],
         ),
       ),
     );
   }
 }
-

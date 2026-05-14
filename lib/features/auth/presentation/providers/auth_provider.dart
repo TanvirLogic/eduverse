@@ -254,6 +254,8 @@ class AuthProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
+    // Attempt to invalidate the token on the server side.
+    // Regardless of success or failure, always clear local tokens.
     final refreshToken = await SecureStorage.getRefreshToken();
     if (refreshToken != null) {
       final result = await logoutUseCase(refreshToken);
@@ -262,16 +264,15 @@ class AuthProvider extends ChangeNotifier {
           _errorMessage = failure.message;
           ToastService.showError(failure.message);
         },
-        (_) async {
-          await SecureStorage.clearTokens();
-          _user = null;
+        (_) {
           ToastService.showSuccess("Logged out successfully");
         },
       );
-    } else {
-      await SecureStorage.clearTokens();
-      _user = null;
     }
+
+    // Always clear local tokens and user state, even if the API call fails
+    await SecureStorage.clearTokens();
+    _user = null;
 
     _isLoading = false;
     notifyListeners();
