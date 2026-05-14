@@ -33,7 +33,11 @@ class AppRoutes {
       case forgotPassword:
         return MaterialPageRoute(builder: (_) => const ForgotPasswordPage());
       case verification:
-        return MaterialPageRoute(builder: (_) => const VerificationPage());
+        final args = settings.arguments as Map?;
+        final email = (args?['email'] as String?) ?? '';
+        return MaterialPageRoute(
+          builder: (_) => VerificationPage(email: email),
+        );
       case resetVerification:
         return MaterialPageRoute(builder: (_) => const ResetVerificationPage());
       case resetPassword:

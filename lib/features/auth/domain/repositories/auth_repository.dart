@@ -7,7 +7,7 @@ abstract class AuthRepository {
   Future<Either<Failure, UserEntity>> login(String email, String password);
   Future<Either<Failure, UserEntity>> register(Map<String, dynamic> userData);
   Future<Either<Failure, UserEntity>> verifyEmail(String email, String code);
-  Future<Either<Failure, void>> resendEmailVerification(String email);
+  Future<Either<Failure, String>> resendEmailVerification(String email);
   Future<Either<Failure, void>> logout(String refreshToken);
   Future<Either<Failure, void>> forgotPassword(String email);
   Future<Either<Failure, void>> verifyResetOtp(String email, String code);
@@ -16,6 +16,22 @@ abstract class AuthRepository {
     String code,
     String newPassword,
   );
-  Future<Either<Failure, UserEntity>> signInWithGoogle(String idToken);
+  Future<Either<Failure, UserEntity>> signInWithGoogle(
+    String idToken,
+    String role,
+  );
   Future<Either<Failure, UserEntity>> getCurrentUser();
+
+  /// Refresh access/refresh tokens using the current refresh token.
+  Future<Either<Failure, RefreshTokenResult>> refreshToken(String refreshToken);
+}
+
+/// Result of a token refresh
+class RefreshTokenResult {
+  final String accessToken;
+  final String newRefreshToken;
+  RefreshTokenResult({
+    required this.accessToken,
+    required this.newRefreshToken,
+  });
 }

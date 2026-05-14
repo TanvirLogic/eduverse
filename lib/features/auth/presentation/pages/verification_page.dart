@@ -2,24 +2,40 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/email_verification_provider.dart';
 
+/// Page for email verification after registration.
+/// Uses [EmailVerificationProvider] for verify/resend/timer logic.
 class VerificationPage extends StatefulWidget {
-  const VerificationPage({super.key});
+  final String email;
+
+  const VerificationPage({super.key, required this.email});
 
   @override
   State<VerificationPage> createState() => _VerificationPageState();
 }
 
 class _VerificationPageState extends State<VerificationPage> {
-  final List<TextEditingController> _controllers = List.generate(6, (index) => TextEditingController());
+  final List<TextEditingController> _controllers = List.generate(
+    6,
+    (index) => TextEditingController(),
+  );
   final List<FocusNode> _focusNodes = List.generate(6, (index) => FocusNode());
+
+  /// Email passed directly as constructor parameter — avoids fragile
+  /// [ModalRoute.of] lookups that can return null in certain lifecycle phases.
+  String get _email => widget.email;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthProvider>().startResendTimer();
+      final provider = context.read<EmailVerificationProvider>();
+      provider.startResendTimer();
+      // Auto-send a fresh OTP when redirected from login (unverified email)
+      if (_email.isNotEmpty) {
+        provider.resendEmailVerification(_email);
+      }
     });
   }
 
@@ -36,9 +52,39 @@ class _VerificationPageState extends State<VerificationPage> {
 
   String get _otpCode => _controllers.map((c) => c.text).join();
 
+  /// On successful verification, save tokens and navigate to success page.
+  Future<void> _handleVerification(EmailVerificationProvider provider) async {
+    if (_otpCode.length != 6) {
+      ToastService.showError("Please enter the 6-digit code");
+      return;
+    }
+
+    await provider.verifyEmail(_email, _otpCode);
+
+    if (!context.mounted) return;
+
+    if (provider.errorMessage == null) {
+      // Token saving already handled in provider; navigate to success page
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.passwordSuccess,
+        (route) => false,
+        arguments: {
+          'title': 'Email Verified!',
+          'subtitle':
+              'Your email has been successfully verified. You can now access all features of Eduverse.',
+          'buttonText': 'Back to Home',
+          'email': _email,
+        },
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
+    final emailVerificationProvider = Provider.of<EmailVerificationProvider>(
+      context,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -51,47 +97,19 @@ class _VerificationPageState extends State<VerificationPage> {
                 const SizedBox(height: 20),
                 const _BackButton(),
                 const SizedBox(height: 40),
-                _HeaderSection(email: authProvider.user?.email ?? ""),
+                _HeaderSection(email: _email),
                 const SizedBox(height: 40),
                 _OtpSection(controllers: _controllers, focusNodes: _focusNodes),
                 const SizedBox(height: 24),
-                const _ResendTimer(),
+                _ResendTimer(email: _email),
                 const SizedBox(height: 40),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                onPressed: authProvider.isLoading
-                    ? null
-                    : () async {
-                        if (_otpCode.length == 6) {
-                          // Registration verification flow
-                          await authProvider.verifyEmail(
-                            authProvider.user?.email ?? "",
-                            _otpCode,
-                          );
-
-                              if (context.mounted) {
-                                if (authProvider.errorMessage == null) {
-                                  // Navigate to success page with specific message
-                                  Navigator.pushNamedAndRemoveUntil(
-                                    context,
-                                    AppRoutes.passwordSuccess,
-                                    (route) => false,
-                                    arguments: {
-                                      'title': 'Email Verified!',
-                                      'subtitle':
-                                          'Your email has been successfully verified. You can now access all features of Eduverse.',
-                                      'buttonText': 'Back to Home',
-                                      'email': authProvider.user?.email ?? (ModalRoute.of(context)?.settings.arguments as Map?)?['email'], // Maintain email for login
-                                    },
-                                  );
-                                }
-                              }
-                        } else {
-                          ToastService.showError("Please enter the 6-digit code");
-                        }
-                      },
-                    child: authProvider.isLoading
+                    onPressed: emailVerificationProvider.isLoading
+                        ? null
+                        : () => _handleVerification(emailVerificationProvider),
+                    child: emailVerificationProvider.isLoading
                         ? const CircularProgressIndicator(color: Colors.white)
                         : const Text("Verify & Continue"),
                   ),
@@ -179,7 +197,10 @@ class _OtpSection extends StatelessWidget {
                 if (index == 2)
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text("-", style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24)),
+                    child: Text(
+                      "-",
+                      style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24),
+                    ),
                   ),
               ],
             );
@@ -223,32 +244,32 @@ class _OtpBox extends StatelessWidget {
 }
 
 class _ResendTimer extends StatelessWidget {
-  const _ResendTimer();
+  final String email;
+  const _ResendTimer({required this.email});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AuthProvider>(
-      builder: (context, authProvider, _) {
-        final email = authProvider.user?.email ?? "";
+    return Consumer<EmailVerificationProvider>(
+      builder: (context, provider, _) {
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              authProvider.canResendCode
+              provider.canResendCode
                   ? "Didn't receive the code? "
                   : "Resend code in ",
               style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
             ),
             GestureDetector(
-              onTap: authProvider.canResendCode
-                  ? () => authProvider.resendEmailVerification(email)
+              onTap: provider.canResendCode
+                  ? () => provider.resendEmailVerification(email)
                   : null,
               child: Text(
-                authProvider.canResendCode
+                provider.canResendCode
                     ? "Resend"
-                    : "${authProvider.resendTimerSeconds}s",
+                    : "${provider.resendTimerSeconds}s",
                 style: TextStyle(
-                  color: authProvider.canResendCode
+                  color: provider.canResendCode
                       ? const Color(0xFF2563EB)
                       : const Color(0xFF9CA3AF),
                   fontWeight: FontWeight.bold,

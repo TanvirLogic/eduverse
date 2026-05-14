@@ -7,7 +7,6 @@ class ResetPasswordParams {
   final String email;
   final String code;
   final String newPassword;
-
   ResetPasswordParams({
     required this.email,
     required this.code,
@@ -22,6 +21,15 @@ class ResetPasswordUseCase implements UseCase<void, ResetPasswordParams> {
 
   @override
   Future<Either<Failure, void>> call(ResetPasswordParams params) async {
+    if (params.email.isEmpty)
+      return Left(ValidationFailure('Email is required'));
+    if (params.code.isEmpty)
+      return Left(ValidationFailure('OTP code is required'));
+    if (params.newPassword.isEmpty)
+      return Left(ValidationFailure('New password is required'));
+    if (params.newPassword.length < 6) {
+      return Left(ValidationFailure('Password must be at least 6 characters'));
+    }
     return await repository.resetPassword(
       params.email,
       params.code,

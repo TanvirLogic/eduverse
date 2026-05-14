@@ -2,8 +2,10 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/password_reset_provider.dart';
 
+/// Page for initiating the forgot-password flow.
+/// Uses [PasswordResetProvider] to send OTP to the user's email.
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
 
@@ -23,19 +25,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   void _handleForgotPassword() async {
     if (_formKey.currentState!.validate()) {
-      final authProvider = context.read<AuthProvider>();
-      await authProvider.forgotPassword(_emailController.text.trim());
+      final passwordResetProvider = context.read<PasswordResetProvider>();
+      await passwordResetProvider.forgotPassword(_emailController.text.trim());
 
       if (mounted) {
-        if (authProvider.errorMessage != null) {
-          ToastService.showError(authProvider.errorMessage!);
+        if (passwordResetProvider.errorMessage != null) {
+          ToastService.showError(passwordResetProvider.errorMessage!);
         } else {
           ToastService.showSuccess('Verification code sent successfully!');
           // NAVIGATE TO RESET VERIFICATION PAGE
-          Navigator.pushNamed(
-            context,
-            AppRoutes.resetVerification,
-          );
+          Navigator.pushNamed(context, AppRoutes.resetVerification);
         }
       }
     }
@@ -62,7 +61,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     emailController: _emailController,
                     onSendPressed: _handleForgotPassword,
                   ),
-                  
                 ],
               ),
             ),
@@ -114,7 +112,7 @@ class _ForgotForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
+    final passwordResetProvider = Provider.of<PasswordResetProvider>(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,8 +152,8 @@ class _ForgotForm extends StatelessWidget {
         ),
         const SizedBox(height: 32),
         ElevatedButton(
-          onPressed: authProvider.isLoading ? null : onSendPressed,
-          child: authProvider.isLoading
+          onPressed: passwordResetProvider.isLoading ? null : onSendPressed,
+          child: passwordResetProvider.isLoading
               ? const CircularProgressIndicator(color: Colors.white)
               : const Text("Send Verification Code"),
         ),
@@ -163,12 +161,6 @@ class _ForgotForm extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
 
 class _BackButton extends StatelessWidget {
   const _BackButton();

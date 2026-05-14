@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Sign-In: This is required for Android.
+         The google_sign_in plugin reads this to identify your app on Android.
+         Value must match the Web client ID from Google Cloud Console. -->
+    <string name="default_web_client_id">914828544219-v3sbd8bcui352873r4teffmcme2dtmqs.apps.googleusercontent.com</string>
+</resources>

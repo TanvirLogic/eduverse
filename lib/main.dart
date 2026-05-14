@@ -1,3 +1,4 @@
+// Entry point of the Eduverse application. Initializes providers, theme, and routing.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'global/core/di/provider_setup.dart';
@@ -23,7 +24,6 @@ class MyApp extends StatelessWidget {
         darkTheme: AppTheme.darkTheme,
         onGenerateRoute: AppRoutes.onGenerateRoute,
         initialRoute: AppRoutes.splash,
-
       ),
     );
   }

@@ -9,14 +9,11 @@ class AuthRepositoryImpl implements AuthRepository {
 
   AuthRepositoryImpl({required this.remoteDataSource});
 
-  @override
-  Future<Either<Failure, UserEntity>> login(
-    String email,
-    String password,
-  ) async {
+  // ── Helper: wraps data source calls in try/catch ──────────────────────
+
+  Future<Either<Failure, T>> _safeCall<T>(Future<T> Function() call) async {
     try {
-      final userModel = await remoteDataSource.login(email, password);
-      return Right(userModel);
+      return Right(await call());
     } catch (e) {
       if (e is Failure) return Left(e);
       return Left(ServerFailure(e.toString()));
@@ -24,102 +21,68 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, UserEntity>> register(Map<String, dynamic> userData) async {
-    try {
-      final userModel = await remoteDataSource.register(userData);
-      return Right(userModel);
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  Future<Either<Failure, UserEntity>> login(String email, String password) =>
+      _safeCall(() => remoteDataSource.login(email, password));
 
   @override
-  Future<Either<Failure, UserEntity>> verifyEmail(
-    String email,
-    String code,
-  ) async {
-    try {
-      final userModel = await remoteDataSource.verifyEmail(email, code);
-      return Right(userModel);
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  Future<Either<Failure, UserEntity>> register(Map<String, dynamic> userData) =>
+      _safeCall(() => remoteDataSource.register(userData));
 
   @override
-  Future<Either<Failure, void>> resendEmailVerification(String email) async {
-    try {
-      await remoteDataSource.resendEmailVerification(email);
-      return const Right(null);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  Future<Either<Failure, UserEntity>> verifyEmail(String email, String code) =>
+      _safeCall(() => remoteDataSource.verifyEmail(email, code));
 
   @override
-  Future<Either<Failure, void>> logout(String refreshToken) async {
-    try {
-      await remoteDataSource.logout(refreshToken);
-      return const Right(null);
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  Future<Either<Failure, String>> resendEmailVerification(String email) =>
+      _safeCall(() => remoteDataSource.resendEmailVerification(email));
 
   @override
-  Future<Either<Failure, void>> forgotPassword(String email) async {
-    try {
-      await remoteDataSource.forgotPassword(email);
-      return const Right(null);
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  Future<Either<Failure, void>> logout(String refreshToken) =>
+      _safeCall(() => remoteDataSource.logout(refreshToken));
 
   @override
-  Future<Either<Failure, void>> verifyResetOtp(String email, String code) async {
-    try {
-      await remoteDataSource.verifyResetOtp(email, code);
-      return const Right(null);
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  Future<Either<Failure, void>> forgotPassword(String email) =>
+      _safeCall(() => remoteDataSource.forgotPassword(email));
+
+  @override
+  Future<Either<Failure, void>> verifyResetOtp(String email, String code) =>
+      _safeCall(() => remoteDataSource.verifyResetOtp(email, code));
 
   @override
   Future<Either<Failure, void>> resetPassword(
     String email,
     String code,
     String newPassword,
-  ) async {
-    try {
-      await remoteDataSource.resetPassword(email, code, newPassword);
-      return const Right(null);
-    } catch (e) {
-      if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  ) =>
+      _safeCall(() => remoteDataSource.resetPassword(email, code, newPassword));
 
   @override
-  Future<Either<Failure, UserEntity>> signInWithGoogle(String idToken) async {
+  Future<Either<Failure, UserEntity>> signInWithGoogle(
+    String idToken,
+    String role,
+  ) => _safeCall(() => remoteDataSource.signInWithGoogle(idToken, role));
+
+  @override
+  Future<Either<Failure, RefreshTokenResult>> refreshToken(
+    String refreshToken,
+  ) async {
     try {
-      final userModel = await remoteDataSource.signInWithGoogle(idToken);
-      return Right(userModel);
+      final tokens = await remoteDataSource.refreshToken(refreshToken);
+      return Right(
+        RefreshTokenResult(
+          accessToken: tokens['accessToken'] ?? '',
+          newRefreshToken: tokens['refreshToken'] ?? '',
+        ),
+      );
     } catch (e) {
       if (e is Failure) return Left(e);
-      return Left(ServerFailure(e.toString()));
+      return Left(ServerFailure('Failed to refresh token'));
     }
   }
 
   @override
   Future<Either<Failure, UserEntity>> getCurrentUser() async {
-    // Implement logic to get cached user or check session
+    // TODO: implement logic to get cached user or check session
     throw UnimplementedError();
   }
 }

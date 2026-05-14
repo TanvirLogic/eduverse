@@ -2,8 +2,11 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/password_reset_provider.dart';
 
+/// Page for setting a new password after OTP verification.
+/// Uses [PasswordResetProvider] which stores [resetEmail] and [resetCode]
+/// from the previous step (instead of misusing UserEntity fields).
 class SetNewPasswordPage extends StatefulWidget {
   const SetNewPasswordPage({super.key});
 
@@ -25,24 +28,30 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
 
   void _handleSubmit() async {
     if (_formKey.currentState!.validate()) {
-      final authProvider = context.read<AuthProvider>();
-      
-      // We retrieve email and code from the temporarily stored user object in AuthProvider
-      final email = authProvider.user?.email ?? "";
-      final code = authProvider.user?.id ?? ""; // We stored code in id field temporarily
+      final passwordResetProvider = context.read<PasswordResetProvider>();
+
+      // Retrieve email and code from PasswordResetProvider's dedicated fields
+      final email = passwordResetProvider.resetEmail ?? "";
+      final code = passwordResetProvider.resetCode ?? "";
 
       if (email.isEmpty || code.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Session expired. Please restart the forgot password process.'),
+            content: Text(
+              'Session expired. Please restart the forgot password process.',
+            ),
             backgroundColor: Colors.redAccent,
           ),
         );
-        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (route) => false);
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          AppRoutes.login,
+          (route) => false,
+        );
         return;
       }
 
-      final success = await authProvider.resetPassword(
+      final success = await passwordResetProvider.resetPassword(
         email,
         code,
         _passwordController.text,
@@ -57,12 +66,15 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
             (route) => false,
             arguments: {
               'title': 'Password Changed!',
-              'subtitle': 'Your password has been successfully reset. You can now use your new password to log in.',
-              'buttonText': 'Back to Login'
+              'subtitle':
+                  'Your password has been successfully reset. You can now use your new password to log in.',
+              'buttonText': 'Back to Login',
             },
           );
         } else {
-          ToastService.showError(authProvider.errorMessage ?? 'Password reset failed');
+          ToastService.showError(
+            passwordResetProvider.errorMessage ?? 'Password reset failed',
+          );
         }
       }
     }
@@ -70,7 +82,7 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
+    final passwordResetProvider = Provider.of<PasswordResetProvider>(context);
 
     return Scaffold(
       body: SafeArea(
@@ -95,8 +107,10 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: authProvider.isLoading ? null : _handleSubmit,
-                      child: authProvider.isLoading
+                      onPressed: passwordResetProvider.isLoading
+                          ? null
+                          : _handleSubmit,
+                      child: passwordResetProvider.isLoading
                           ? const CircularProgressIndicator(color: Colors.white)
                           : const Text("Submit"),
                     ),
@@ -135,11 +149,7 @@ class _HeaderSection extends StatelessWidget {
         const SizedBox(height: 12),
         const Text(
           "Use at least 8 characters with a mix of letters, numbers, and symbols.",
-          style: TextStyle(
-            color: Color(0xFF6B7280),
-            fontSize: 14,
-            height: 1.5,
-          ),
+          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.5),
         ),
       ],
     );
@@ -226,9 +236,7 @@ class _LabeledInput extends StatelessWidget {
           controller: controller,
           obscureText: isObscure,
           validator: validator,
-          decoration: InputDecoration(
-            hintText: hint,
-          ),
+          decoration: InputDecoration(hintText: hint),
         ),
       ],
     );
@@ -254,7 +262,12 @@ class _InputLabel extends StatelessWidget {
           fontSize: 14,
         ),
         children: isRequired
-            ? [const TextSpan(text: ' *', style: TextStyle(color: Colors.red))]
+            ? [
+                const TextSpan(
+                  text: ' *',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ]
             : [],
       ),
     );

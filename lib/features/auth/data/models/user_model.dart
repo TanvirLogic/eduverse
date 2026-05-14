@@ -16,32 +16,44 @@ class UserModel extends UserEntity {
     bool? emailVerified,
     bool? phoneVerified,
   }) : super(
-          id: id,
-          email: email,
-          firstName: firstName,
-          lastName: lastName,
-          token: token,
-          refreshToken: refreshToken,
-          phone: phone,
-          avatarUrl: avatarUrl,
-          city: city,
-          role: role,
-          emailVerified: emailVerified,
-          phoneVerified: phoneVerified,
-        );
+         id: id,
+         email: email,
+         firstName: firstName,
+         lastName: lastName,
+         token: token,
+         refreshToken: refreshToken,
+         phone: phone,
+         avatarUrl: avatarUrl,
+         city: city,
+         role: role,
+         emailVerified: emailVerified,
+         phoneVerified: phoneVerified,
+       );
 
-  factory UserModel.fromJson(Map<String, dynamic> json, {String? token, String? refreshToken}) {
+  /// Creates a [UserModel] from JSON.
+  ///
+  /// Handles two API response formats:
+  /// - **Register/Profile**: `_id`, `first_name`, `last_name`, `role` (int)
+  /// - **Login**: `id` (int), `role` (String like `"STUDENT"`)
+  factory UserModel.fromJson(
+    Map<String, dynamic> json, {
+    String? token,
+    String? refreshToken,
+  }) {
+    // id: login uses `id` (int), register uses `_id` (string)
+    final rawId = json['_id'] ?? json['id']?.toString() ?? '';
     return UserModel(
-      id: json['_id'] ?? '',
+      id: rawId.toString(),
       email: json['email'] ?? '',
       firstName: json['first_name'] ?? '',
       lastName: json['last_name'] ?? '',
       token: token ?? json['token'],
       refreshToken: refreshToken ?? json['refreshToken'],
-      phone: json['phone']??null,
+      phone: json['phone'],
       avatarUrl: json['avatar_url'],
       city: json['city'],
-      role: json['role'],
+      // role: login returns String ("STUDENT"), register may return int
+      role: json['role'] is int ? json['role'] : null,
       emailVerified: json['email_verified'],
       phoneVerified: json['phone_verified'],
     );

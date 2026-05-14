@@ -10,6 +10,8 @@ class LogoutUseCase implements UseCase<void, String> {
 
   @override
   Future<Either<Failure, void>> call(String refreshToken) async {
+    if (refreshToken.isEmpty)
+      return Left(ValidationFailure('No active session'));
     return await repository.logout(refreshToken);
   }
 }

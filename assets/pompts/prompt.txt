@@ -1,0 +1,4 @@
+How to use it:
+Give this file to any AI first: "Read AI_CODING_GUIDE.md to understand the project architecture and coding standards."
+Then give your task: "Now add a Change Password feature following the patterns in the guide."
+The AI will: Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, and avoid common pitfalls.

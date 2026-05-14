@@ -6,7 +6,6 @@ import '../repositories/auth_repository.dart';
 class VerifyResetOtpParams {
   final String email;
   final String code;
-
   VerifyResetOtpParams({required this.email, required this.code});
 }
 
@@ -17,6 +16,10 @@ class VerifyResetOtpUseCase implements UseCase<void, VerifyResetOtpParams> {
 
   @override
   Future<Either<Failure, void>> call(VerifyResetOtpParams params) async {
+    if (params.email.isEmpty)
+      return Left(ValidationFailure('Email is required'));
+    if (params.code.isEmpty)
+      return Left(ValidationFailure('OTP code is required'));
     return await repository.verifyResetOtp(params.email, params.code);
   }
 }

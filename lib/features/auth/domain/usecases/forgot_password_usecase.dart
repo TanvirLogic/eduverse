@@ -10,6 +10,7 @@ class ForgotPasswordUseCase implements UseCase<void, String> {
 
   @override
   Future<Either<Failure, void>> call(String email) async {
+    if (email.isEmpty) return Left(ValidationFailure('Email is required'));
     return await repository.forgotPassword(email);
   }
 }

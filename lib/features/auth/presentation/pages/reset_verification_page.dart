@@ -2,8 +2,10 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/password_reset_provider.dart';
 
+/// Page for verifying the OTP sent during password reset.
+/// Uses [PasswordResetProvider] for verify/resend/timer logic.
 class ResetVerificationPage extends StatefulWidget {
   const ResetVerificationPage({super.key});
 
@@ -12,14 +14,17 @@ class ResetVerificationPage extends StatefulWidget {
 }
 
 class _ResetVerificationPageState extends State<ResetVerificationPage> {
-  final List<TextEditingController> _controllers = List.generate(6, (index) => TextEditingController());
+  final List<TextEditingController> _controllers = List.generate(
+    6,
+    (index) => TextEditingController(),
+  );
   final List<FocusNode> _focusNodes = List.generate(6, (index) => FocusNode());
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthProvider>().startResendTimer();
+      context.read<PasswordResetProvider>().startResendTimer();
     });
   }
 
@@ -38,7 +43,7 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
+    final passwordResetProvider = Provider.of<PasswordResetProvider>(context);
 
     return Scaffold(
       body: SafeArea(
@@ -51,7 +56,7 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
                 const SizedBox(height: 20),
                 const _BackButton(),
                 const SizedBox(height: 40),
-                _HeaderSection(email: authProvider.user?.email ?? ""),
+                _HeaderSection(email: passwordResetProvider.resetEmail ?? ""),
                 const SizedBox(height: 40),
                 _OtpSection(controllers: _controllers, focusNodes: _focusNodes),
                 const SizedBox(height: 24),
@@ -60,21 +65,28 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: authProvider.isLoading
+                    onPressed: passwordResetProvider.isLoading
                         ? null
                         : () async {
                             if (_otpCode.length == 6) {
-                              final email = authProvider.user?.email ?? "";
-                              final success = await authProvider.verifyResetOtp(email, _otpCode);
+                              final email =
+                                  passwordResetProvider.resetEmail ?? "";
+                              final success = await passwordResetProvider
+                                  .verifyResetOtp(email, _otpCode);
 
                               if (context.mounted && success) {
-                                Navigator.pushNamed(context, AppRoutes.resetPassword);
+                                Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.resetPassword,
+                                );
                               }
                             } else {
-                              ToastService.showError("Please enter the 6-digit code");
+                              ToastService.showError(
+                                "Please enter the 6-digit code",
+                              );
                             }
                           },
-                    child: authProvider.isLoading
+                    child: passwordResetProvider.isLoading
                         ? const CircularProgressIndicator(color: Colors.white)
                         : const Text("Verify OTP"),
                   ),
@@ -160,7 +172,10 @@ class _OtpSection extends StatelessWidget {
                 if (index == 2)
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text("-", style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24)),
+                    child: Text(
+                      "-",
+                      style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24),
+                    ),
                   ),
               ],
             );
@@ -208,21 +223,21 @@ class _ResendTimer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AuthProvider>(
-      builder: (context, authProvider, _) {
+    return Consumer<PasswordResetProvider>(
+      builder: (context, provider, _) {
         return Center(
           child: GestureDetector(
-            onTap: authProvider.canResendCode
+            onTap: provider.canResendCode
                 ? () async {
                     // Start timer locally
-                    authProvider.startResendTimer();
-                    
+                    provider.startResendTimer();
+
                     // Trigger the resend API call (forgotPassword acts as resend)
-                    await authProvider.forgotPassword(authProvider.user?.email ?? "");
-                    
+                    await provider.forgotPassword(provider.resetEmail ?? "");
+
                     if (context.mounted) {
-                      if (authProvider.errorMessage != null) {
-                        ToastService.showError(authProvider.errorMessage!);
+                      if (provider.errorMessage != null) {
+                        ToastService.showError(provider.errorMessage!);
                       } else {
                         ToastService.showSuccess("Reset code resent!");
                       }
@@ -230,11 +245,13 @@ class _ResendTimer extends StatelessWidget {
                   }
                 : null,
             child: Text(
-              authProvider.canResendCode
+              provider.canResendCode
                   ? "Resend Code"
-                  : "Resend in ${authProvider.resendTimerSeconds}s",
+                  : "Resend in ${provider.resendTimerSeconds}s",
               style: TextStyle(
-                color: authProvider.canResendCode ? const Color(0xFF2563EB) : Colors.grey,
+                color: provider.canResendCode
+                    ? const Color(0xFF2563EB)
+                    : Colors.grey,
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
               ),

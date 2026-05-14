@@ -27,8 +27,8 @@ class _LoginPageState extends State<LoginPage> {
   void _checkAutoFillEmail() async {
     final authProvider = context.read<AuthProvider>();
 
-    // 1. Check for cached email (Registration flow)
-    final cachedEmail = await authProvider.getAndClearPersistedEmail();
+    // 1. Check for persisted email (from registration or previous login attempt)
+    final cachedEmail = await authProvider.getPersistedEmail();
     if (cachedEmail != null && mounted) {
       _emailController.text = cachedEmail;
       return;
@@ -175,8 +175,7 @@ class _LoginForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
-
+    // Email field does NOT depend on provider state → no rebuild needed
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -199,36 +198,39 @@ class _LoginForm extends StatelessWidget {
           },
         ),
         const SizedBox(height: 20),
-        CustomTextField(
-          label: "Password",
-          hint: "••••••••",
-          isRequired: true,
-          isObscure: authProvider.isPasswordObscure,
-          controller: passwordController,
-          prefixIcon: const Icon(Icons.lock_outline, size: 20),
-          suffixIcon: IconButton(
-            onPressed: () => authProvider.togglePasswordVisibility(),
-            icon: Icon(
-              authProvider.isPasswordObscure
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-              size: 20,
-              color: const Color(0xFF9CA3AF),
+        // Password field depends on isPasswordObscure → wrap in Consumer
+        Consumer<AuthProvider>(
+          builder: (context, authProvider, _) => CustomTextField(
+            label: "Password",
+            hint: "••••••••",
+            isRequired: true,
+            isObscure: authProvider.isPasswordObscure,
+            controller: passwordController,
+            prefixIcon: const Icon(Icons.lock_outline, size: 20),
+            suffixIcon: IconButton(
+              onPressed: () => authProvider.togglePasswordVisibility(),
+              icon: Icon(
+                authProvider.isPasswordObscure
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+                color: const Color(0xFF9CA3AF),
+              ),
             ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Password is required to sign in';
+              }
+              if (value.length < 6) {
+                return 'Password must be at least 6 characters long';
+              }
+              // Adding a check for spaces which is a common source of error
+              if (value.contains(' ')) {
+                return 'Password cannot contain spaces';
+              }
+              return null;
+            },
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Password is required to sign in';
-            }
-            if (value.length < 6) {
-              return 'Password must be at least 6 characters long';
-            }
-            // Adding a check for spaces which is a common source of error
-            if (value.contains(' ')) {
-              return 'Password cannot contain spaces';
-            }
-            return null;
-          },
         ),
         Align(
           alignment: Alignment.centerRight,
@@ -248,10 +250,13 @@ class _LoginForm extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        AuthButton(
-          text: "Login",
-          isLoading: authProvider.isLoginLoading,
-          onPressed: onLoginPressed,
+        // Login button depends on isLoginLoading → wrap in Consumer
+        Consumer<AuthProvider>(
+          builder: (context, authProvider, _) => AuthButton(
+            text: "Login",
+            isLoading: authProvider.isLoginLoading,
+            onPressed: onLoginPressed,
+          ),
         ),
       ],
     );
@@ -284,54 +289,56 @@ class _GoogleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
-
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: OutlinedButton(
-        onPressed: authProvider.isGoogleLoading || authProvider.isLoginLoading
-            ? null
-            : () async {
-                await authProvider.signInWithGoogle();
-                if (context.mounted && authProvider.user?.token != null) {
-                  Navigator.pushReplacementNamed(context, AppRoutes.home);
-                }
-              },
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Theme.of(context).brightness == Brightness.light
-              ? const Color(0xFFF9FAFB)
-              : const Color(0xFF1F2937),
-          side: BorderSide.none,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
+    return Consumer<AuthProvider>(
+      builder: (context, authProvider, _) => SizedBox(
+        width: double.infinity,
+        height: 56,
+        child: OutlinedButton(
+          onPressed: authProvider.isGoogleLoading || authProvider.isLoginLoading
+              ? null
+              : () async {
+                  await authProvider.signInWithGoogle();
+                  if (context.mounted && authProvider.user?.token != null) {
+                    Navigator.pushReplacementNamed(context, AppRoutes.home);
+                  }
+                },
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xFFF9FAFB)
+                : const Color(0xFF1F2937),
+            side: BorderSide.none,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (authProvider.isGoogleLoading)
-              const SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF374151)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (authProvider.isGoogleLoading)
+                const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Color(0xFF374151),
+                    ),
+                  ),
+                )
+              else ...[
+                Image.asset(Images.googleIcon, height: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  "Login with Google",
+                  style: TextStyle(
+                    color: Color(0xFF374151),
+                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
+                  ),
                 ),
-              )
-            else ...[
-              Image.asset(Images.googleIcon, height: 20),
-              const SizedBox(width: 8),
-              const Text(
-                "Login with Google",
-                style: TextStyle(
-                  color: Color(0xFF374151),
-                  fontWeight: FontWeight.w500,
-                  fontSize: 15,
-                ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

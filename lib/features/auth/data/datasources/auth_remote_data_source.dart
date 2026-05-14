@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:edtech/global/core/config/app_config.dart';
 import 'package:edtech/global/core/services/logger_service.dart';
 import 'package:http/http.dart' as http;
 import '../models/user_model.dart';
@@ -9,13 +10,13 @@ abstract class AuthRemoteDataSource {
   Future<UserModel> login(String email, String password);
   Future<UserModel> register(Map<String, dynamic> userData);
   Future<UserModel> verifyEmail(String email, String code);
-  Future<void> resendEmailVerification(String email);
+  Future<String> resendEmailVerification(String email);
   Future<Map<String, String>> refreshToken(String refreshToken);
   Future<void> logout(String refreshToken);
   Future<void> forgotPassword(String email);
   Future<void> verifyResetOtp(String email, String code);
   Future<void> resetPassword(String email, String code, String newPassword);
-  Future<UserModel> signInWithGoogle(String idToken);
+  Future<UserModel> signInWithGoogle(String idToken, String role);
 }
 
 /// Implementation of Remote Authentication Data Source using HTTP
@@ -24,312 +25,162 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl({required this.client});
 
-  static const String _v1BaseUrl = 'http://192.168.1.105/api/v1/';
+  // ── Helper: shared request logic ──────────────────────────────────────
 
-  @override
-  Future<UserModel> login(String email, String password) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/login';
-    final Map<String, dynamic> body = {'email': email, 'password': password};
-
+  /// Sends a POST request, logs it, and returns parsed JSON.
+  /// Throws [ServerFailure] on error.
+  Future<Map<String, dynamic>> _post(
+    String endpoint, {
+    Map<String, dynamic>? body,
+  }) async {
+    final url = '${AppConfig.baseUrl}$endpoint';
+    AppLogger.logRequest('POST', url, body: body);
     try {
-      AppLogger.logRequest(method, url, body: body);
       final response = await client
           .post(
             Uri.parse(url),
             headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
+            body: body != null ? json.encode(body) : null,
           )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
+          .timeout(AppConfig.requestTimeout);
 
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] == true) {
-        // Response: { "success": true, "data": { "user": {...}, "accessToken": "...", "refreshToken": "..." }, ... }
-        final data = responseBody['data'];
-        final userJson = data['user'] as Map<String, dynamic>;
-        return UserModel(
-          id: userJson['id'].toString(),
-          email: userJson['email'],
-          firstName: userJson['first_name'] ?? '',
-          lastName: userJson['last_name'] ?? '',
-          token: data['accessToken'],
-          refreshToken: data['refreshToken'],
-          role: userJson['role'] == 'STUDENT' ? 0 : 1,
-        );
-      } else if (response.statusCode == 401 ||
-          responseBody['statusCode'] == 401) {
-        final message = responseBody['message']?.toString() ?? '';
-        if (message.contains('Email not verified')) {
-          throw ServerFailure('EMAIL_NOT_VERIFIED');
-        }
-        throw ServerFailure(
-          message.isNotEmpty ? message : 'Invalid credentials',
-        );
-      } else {
-        throw ServerFailure(responseBody['message'] ?? 'Login failed');
-      }
+      AppLogger.logResponse('POST', url, response.statusCode, response.body);
+      return json.decode(response.body) as Map<String, dynamic>;
     } catch (e) {
-      AppLogger.logError(method, url, e.toString());
+      AppLogger.logError('POST', url, e.toString());
       if (e is ServerFailure) rethrow;
       throw ServerFailure('Connection Error: Please check your internet');
     }
+  }
+
+  /// Parses the common success/data envelope and returns the data map.
+  Map<String, dynamic> _extractData(Map<String, dynamic> responseBody) {
+    if (responseBody['success'] == true) {
+      return responseBody['data'] as Map<String, dynamic>? ?? {};
+    }
+    // Handle validation errors structure
+    if (responseBody['errors'] != null) {
+      final errors = responseBody['errors'] as Map<String, dynamic>;
+      for (final value in errors.values) {
+        if (value is List && value.isNotEmpty) {
+          throw ServerFailure(value.first.toString());
+        }
+      }
+    }
+    throw ServerFailure(
+      responseBody['message']?.toString() ?? 'Request failed',
+    );
+  }
+
+  // ── Auth endpoints ────────────────────────────────────────────────────
+
+  @override
+  Future<UserModel> login(String email, String password) async {
+    final body = await _post(
+      'auth/login',
+      body: {'email': email, 'password': password},
+    );
+
+    // Check for EMAIL_NOT_VERIFIED BEFORE calling _extractData,
+    // since _extractData throws on any success==false response.
+    if (body['success'] != true) {
+      final message = body['message']?.toString() ?? '';
+      // Only throw EMAIL_NOT_VERIFIED when the API explicitly says so.
+      // "Invalid credentials" (also 401) should NOT trigger verification flow.
+      if (message.contains('Email not verified')) {
+        throw ServerFailure('EMAIL_NOT_VERIFIED');
+      }
+    }
+
+    // _extractData throws ServerFailure for other errors, or returns data on success
+    final data = _extractData(body);
+    final userJson = data['user'] as Map<String, dynamic>;
+    return UserModel.fromJson(
+      userJson,
+      token: data['accessToken'],
+      refreshToken: data['refreshToken'],
+    );
   }
 
   @override
   Future<UserModel> register(Map<String, dynamic> userData) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/register';
+    final body = await _post('auth/register', body: userData);
+    final data = _extractData(body);
 
-    try {
-      AppLogger.logRequest(method, url, body: userData);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(userData),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      final Map<String, dynamic> responseData = json.decode(response.body);
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-
-      if (responseData['success'] == true) {
-        // According to latest response, we only get userId on success
-        return UserModel(
-          id: responseData['data']['userId'].toString(),
-          email: userData['email'] ?? '',
-          firstName: userData['first_name'] ?? '',
-          lastName: userData['last_name'] ?? '',
-          token: '', // No token on register, needs verification
-        );
-      } else {
-        // Handle Validation Errors based on the new structure
-        if (responseData['errors'] != null) {
-          final errors = responseData['errors'] as Map<String, dynamic>;
-          List<String> errorMessages = [];
-
-          errors.forEach((key, value) {
-            if (value is List) {
-              errorMessages.addAll(value.map((e) => e.toString()));
-            }
-          });
-
-          if (errorMessages.isNotEmpty) {
-            throw ServerFailure(errorMessages.first);
-          }
-        }
-        throw ServerFailure(responseData['message'] ?? 'Registration failed');
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    return UserModel(
+      id: data['userId']?.toString() ?? '',
+      email: userData['email'] ?? '',
+      firstName: userData['first_name'] ?? '',
+      lastName: userData['last_name'] ?? '',
+      token: '',
+    );
   }
 
   @override
   Future<UserModel> verifyEmail(String email, String code) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/verify-email';
-    final Map<String, dynamic> body = {'email': email, 'code': code};
+    final body = await _post(
+      'auth/verify-email',
+      body: {'email': email, 'code': code},
+    );
+    final data = _extractData(body);
 
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] == true) {
-        // Response: { "success": true, "data": { "accessToken": "...", "refreshToken": "..." }, ... }
-        final data = responseBody['data'];
-        return UserModel(
-          id: '',
-          email: email,
-          firstName: '',
-          lastName: '',
-          token: data['accessToken'],
-          refreshToken: data['refreshToken'],
-        );
-      } else {
-        // Handle 400 or other errors
-        throw ServerFailure(
-          responseBody['message'] ?? 'Invalid or expired OTP',
-        );
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    return UserModel(
+      id: '',
+      email: email,
+      firstName: '',
+      lastName: '',
+      token: data['accessToken'],
+      refreshToken: data['refreshToken'],
+    );
   }
 
   @override
-  Future<void> resendEmailVerification(String email) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/resend-email-verification';
-    final Map<String, dynamic> body = {'email': email};
-
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] == true) {
-        return;
-      } else {
-        // Handle specific error structure if needed
-        throw ServerFailure(
-          responseBody['message'] ?? 'Failed to resend verification code',
-        );
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+  Future<String> resendEmailVerification(String email) async {
+    final body = await _post(
+      'auth/resend-email-verification',
+      body: {'email': email},
+    );
+    _extractData(body);
+    // Return the API message (e.g. "A New OTP sent" or "Email is already verified")
+    return body['message']?.toString() ?? 'Verification code sent';
   }
 
   @override
   Future<Map<String, String>> refreshToken(String refreshToken) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/refresh';
-    final Map<String, dynamic> body = {'refreshToken': refreshToken};
+    final body = await _post(
+      'auth/refresh-token',
+      body: {'refreshToken': refreshToken},
+    );
+    final data = _extractData(body);
 
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] == true) {
-        final data = responseBody['data'];
-        return {
-          'accessToken': data['accessToken'],
-          'refreshToken': data['refreshToken'],
-        };
-      } else {
-        throw ServerFailure(responseBody['message'] ?? 'Token refresh failed');
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    return {
+      'accessToken': data['accessToken']?.toString() ?? '',
+      'refreshToken': data['refreshToken']?.toString() ?? '',
+    };
   }
 
   @override
   Future<void> logout(String refreshToken) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/logout';
-    final Map<String, dynamic> body = {'refreshToken': refreshToken};
-
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] != true) {
-        throw ServerFailure(responseBody['message'] ?? 'Logout failed');
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    final body = await _post(
+      'auth/logout',
+      body: {'refreshToken': refreshToken},
+    );
+    _extractData(body);
   }
 
   @override
   Future<void> forgotPassword(String email) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/forgot-password';
-    final Map<String, dynamic> body = {'email': email};
-
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] != true) {
-        throw ServerFailure(
-          responseBody['message'] ?? 'Forgot password request failed',
-        );
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    final body = await _post('auth/forgot-password', body: {'email': email});
+    _extractData(body);
   }
 
   @override
   Future<void> verifyResetOtp(String email, String code) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/verify-reset-otp';
-    final Map<String, dynamic> body = {'email': email, 'code': code};
-
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] != true) {
-        throw ServerFailure(
-          responseBody['message'] ?? 'OTP verification failed',
-        );
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    final body = await _post(
+      'auth/verify-reset-otp',
+      body: {'email': email, 'code': code},
+    );
+    _extractData(body);
   }
 
   @override
@@ -338,75 +189,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     String code,
     String newPassword,
   ) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/reset-password';
-    final Map<String, dynamic> body = {
-      'email': email,
-      'code': code,
-      'newPassword': newPassword,
-    };
-
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30)); // Reduced timeout
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] != true) {
-        throw ServerFailure(responseBody['message'] ?? 'Password reset failed');
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    final body = await _post(
+      'auth/reset-password',
+      body: {'email': email, 'code': code, 'newPassword': newPassword},
+    );
+    _extractData(body);
   }
 
   @override
-  Future<UserModel> signInWithGoogle(String idToken) async {
-    const String method = 'POST';
-    final String url = '${_v1BaseUrl}auth/google';
-    final Map<String, dynamic> body = {'token': idToken};
+  Future<UserModel> signInWithGoogle(String idToken, String role) async {
+    final body = await _post(
+      'auth/google',
+      body: {'idToken': idToken, 'role': role},
+    );
+    final data = _extractData(body);
 
-    try {
-      AppLogger.logRequest(method, url, body: body);
-      final response = await client
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(body),
-          )
-          .timeout(const Duration(seconds: 30));
-
-      AppLogger.logResponse(method, url, response.statusCode, response.body);
-      final Map<String, dynamic> responseBody = json.decode(response.body);
-
-      if (responseBody['success'] == true) {
-        final data = responseBody['data'];
-        final userJson = data['user'] as Map<String, dynamic>;
-        return UserModel(
-          id: userJson['id'].toString(),
-          email: userJson['email'],
-          firstName: userJson['first_name'] ?? '',
-          lastName: userJson['last_name'] ?? '',
-          token: data['accessToken'],
-          refreshToken: data['refreshToken'],
-          role: userJson['role'] == 'STUDENT' ? 0 : 1,
-        );
-      } else {
-        throw ServerFailure(responseBody['message'] ?? 'Google Sign-In failed');
-      }
-    } catch (e) {
-      AppLogger.logError(method, url, e.toString());
-      if (e is ServerFailure) rethrow;
-      throw ServerFailure('Connection Error: Please check your internet');
-    }
+    final userJson = data['user'] as Map<String, dynamic>? ?? {};
+    return UserModel.fromJson(
+      userJson,
+      token: data['accessToken'],
+      refreshToken: data['refreshToken'],
+    );
   }
 }
