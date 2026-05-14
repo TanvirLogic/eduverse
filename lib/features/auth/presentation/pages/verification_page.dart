@@ -32,10 +32,6 @@ class _VerificationPageState extends State<VerificationPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = context.read<EmailVerificationProvider>();
       provider.startResendTimer();
-      // Auto-send a fresh OTP when redirected from login (unverified email)
-      if (_email.isNotEmpty) {
-        provider.resendEmailVerification(_email);
-      }
     });
   }
 
