@@ -1,5 +1,5 @@
+import 'package:edtech/global/core/services/app_preferences.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/services/logger_service.dart';
 import '../../../../global/core/services/secure_storage.dart';
 import '../../../../global/core/services/toast_service.dart';
@@ -19,6 +19,25 @@ class AuthProvider extends ChangeNotifier {
   final LogoutUseCase logoutUseCase;
   final SignInWithGoogleUseCase signInWithGoogleUseCase;
   final RefreshTokenUseCase refreshTokenUseCase;
+  final AppPreferences appPreferences;
+
+  // --- State ---
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+
+  bool _isLoginLoading = false;
+  bool get isLoginLoading => _isLoginLoading;
+  bool _isGoogleLoading = false;
+  bool get isGoogleLoading => _isGoogleLoading;
+
+  bool _isPasswordObscure = true;
+  bool get isPasswordObscure => _isPasswordObscure;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  UserEntity? _user;
+  UserEntity? get user => _user;
 
   AuthProvider({
     required this.loginUseCase,
@@ -26,29 +45,13 @@ class AuthProvider extends ChangeNotifier {
     required this.logoutUseCase,
     required this.signInWithGoogleUseCase,
     required this.refreshTokenUseCase,
+    required this.appPreferences,
   });
-
-  UserEntity? _user;
-  bool _isLoading = false;
-  bool _isLoginLoading = false;
-  bool _isGoogleLoading = false;
-  String? _errorMessage;
-  bool _isPasswordObscure = true;
-
-  static const String _kRegisteredEmailKey = 'registered_email';
-
-  UserEntity? get user => _user;
-  bool get isLoading => _isLoading;
-  bool get isLoginLoading => _isLoginLoading;
-  bool get isGoogleLoading => _isGoogleLoading;
-  String? get errorMessage => _errorMessage;
-  bool get isPasswordObscure => _isPasswordObscure;
 
   // ── Login ─────────────────────────────────────────────────────────────
 
   Future<void> login(String email, String password) async {
     _isLoginLoading = true;
-    _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
@@ -68,14 +71,11 @@ class AuthProvider extends ChangeNotifier {
         _user = user;
         ToastService.showSuccess("Welcome back!");
         _saveTokens(user);
-        // Clear persisted email so login page starts empty next time
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove(_kRegisteredEmailKey);
+        appPreferences.saveLastEmail(email);
       },
     );
 
     _isLoginLoading = false;
-    _isLoading = false;
     notifyListeners();
   }
 
@@ -115,8 +115,7 @@ class AuthProvider extends ChangeNotifier {
       },
       (user) async {
         _user = user;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_kRegisteredEmailKey, email);
+        appPreferences.saveLastEmail(email);
         ToastService.showSuccess(
           "Registration successful. Please verify your email.",
         );
@@ -131,7 +130,6 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signInWithGoogle({String role = 'STUDENT'}) async {
     _isGoogleLoading = true;
-    _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
@@ -144,7 +142,6 @@ class AuthProvider extends ChangeNotifier {
       final googleUser = await googleSignIn.signIn();
       if (googleUser == null) {
         _isGoogleLoading = false;
-        _isLoading = false;
         notifyListeners();
         return;
       }
@@ -154,7 +151,6 @@ class AuthProvider extends ChangeNotifier {
         _errorMessage = "Could not retrieve Google ID Token";
         ToastService.showError(_errorMessage!);
         _isGoogleLoading = false;
-        _isLoading = false;
         notifyListeners();
         return;
       }
@@ -201,7 +197,6 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _isGoogleLoading = false;
-    _isLoading = false;
     notifyListeners();
   }
 
@@ -250,7 +245,7 @@ class AuthProvider extends ChangeNotifier {
   // ── Logout ────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
-    _isLoading = true;
+    _isLoginLoading = true;
     _errorMessage = null;
     notifyListeners();
 
@@ -274,7 +269,7 @@ class AuthProvider extends ChangeNotifier {
     await SecureStorage.clearTokens();
     _user = null;
 
-    _isLoading = false;
+    _isLoginLoading = false;
     notifyListeners();
   }
 
@@ -294,8 +289,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> getPersistedEmail() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_kRegisteredEmailKey);
+  String? getPersistedEmail() {
+    return appPreferences.getLastEmail();
   }
 }

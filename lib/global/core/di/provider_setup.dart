@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../../features/auth/domain/repositories/auth_repository.dart';
@@ -17,6 +18,7 @@ import '../../../features/auth/domain/usecases/refresh_token_usecase.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/auth/presentation/providers/email_verification_provider.dart';
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
+import '../services/app_preferences.dart';
 
 /// Centralized provider setup for Dependency Injection and State Management.
 class ProviderSetup {
@@ -35,6 +37,9 @@ class ProviderSetup {
   static final List<SingleChildWidget> _dataSources = [
     ProxyProvider<http.Client, AuthRemoteDataSource>(
       update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
+    ),
+    ProxyProvider<SharedPreferences, AppPreferences>(
+      update: (_, prefs, __) => AppPreferences(prefs),
     ),
   ];
 
@@ -93,6 +98,7 @@ class ProviderSetup {
           context,
           listen: false,
         ),
+        appPreferences: Provider.of<AppPreferences>(context, listen: false),
       ),
     ),
     // ── EmailVerificationProvider: verify email, resend code, timer ──

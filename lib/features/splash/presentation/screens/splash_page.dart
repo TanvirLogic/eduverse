@@ -46,7 +46,7 @@ class _SplashPageState extends State<SplashPage> {
           children: [
             Image.asset(Images.splash, width: 200, height: 200),
             const SizedBox(height: 24),
-            const CircularProgressIndicator(),
+            // const CircularProgressIndicator(),
           ],
         ),
       ),

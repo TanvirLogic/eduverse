@@ -1,22 +1,28 @@
 // Entry point of the Eduverse application. Initializes providers, theme, and routing.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'global/core/di/provider_setup.dart';
 import 'global/core/theme/app_theme.dart';
 import 'global/core/routes/app_routes.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MyApp());
+  final prefs = await SharedPreferences.getInstance();
+  runApp(MyApp(prefs: prefs));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final SharedPreferences prefs;
+  const MyApp({super.key, required this.prefs});
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: ProviderSetup.providers,
+      providers: [
+        Provider<SharedPreferences>.value(value: prefs),
+        ...ProviderSetup.providers,
+      ],
       child: MaterialApp(
         title: 'EdTech App',
         debugShowCheckedModeBanner: false,

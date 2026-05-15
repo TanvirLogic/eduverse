@@ -255,7 +255,7 @@ class _LoginForm extends StatelessWidget {
           builder: (context, authProvider, _) => AuthButton(
             text: "Login",
             isLoading: authProvider.isLoginLoading,
-            onPressed: onLoginPressed,
+            onPressed: authProvider.isGoogleLoading ? () {} : onLoginPressed,
           ),
         ),
       ],
