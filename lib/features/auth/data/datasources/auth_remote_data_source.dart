@@ -4,6 +4,7 @@ import 'package:edtech/global/core/services/logger_service.dart';
 import 'package:http/http.dart' as http;
 import '../models/user_model.dart';
 import '../../../../global/core/error/failures.dart';
+import 'auth_endpoints.dart';
 
 /// Interface for Remote Authentication Data Source
 abstract class AuthRemoteDataSource {
@@ -58,6 +59,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     if (responseBody['success'] == true) {
       return responseBody['data'] as Map<String, dynamic>? ?? {};
     }
+
+    final message = responseBody['message']?.toString() ?? 'Request failed';
+
     // Handle validation errors structure
     if (responseBody['errors'] != null) {
       final errors = responseBody['errors'] as Map<String, dynamic>;
@@ -67,9 +71,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         }
       }
     }
-    throw ServerFailure(
-      responseBody['message']?.toString() ?? 'Request failed',
-    );
+    throw ServerFailure(message);
   }
 
   // ── Auth endpoints ────────────────────────────────────────────────────
@@ -77,26 +79,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<UserModel> login(String email, String password) async {
     final body = await _post(
-      'auth/login',
+      AuthEndpoints.login,
       body: {'email': email, 'password': password},
     );
 
-    // Check for EMAIL_NOT_VERIFIED BEFORE calling _extractData,
-    // since _extractData throws on any success==false response.
     if (body['success'] != true) {
       final message = body['message']?.toString() ?? '';
-      // Only throw EMAIL_NOT_VERIFIED when the API explicitly says so.
-      // "Invalid credentials" (also 401) should NOT trigger verification flow.
       if (message.contains('Email not verified')) {
         throw ServerFailure('EMAIL_NOT_VERIFIED');
       }
     }
 
-    // _extractData throws ServerFailure for other errors, or returns data on success
     final data = _extractData(body);
-    final userJson = data['user'] as Map<String, dynamic>;
     return UserModel.fromJson(
-      userJson,
+      data['user'] as Map<String, dynamic>,
       token: data['accessToken'],
       refreshToken: data['refreshToken'],
     );
@@ -104,7 +100,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> register(Map<String, dynamic> userData) async {
-    final body = await _post('auth/register', body: userData);
+    final body = await _post(AuthEndpoints.register, body: userData);
     final data = _extractData(body);
 
     return UserModel(
@@ -119,7 +115,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<UserModel> verifyEmail(String email, String code) async {
     final body = await _post(
-      'auth/verify-email',
+      AuthEndpoints.verifyEmail,
       body: {'email': email, 'code': code},
     );
     final data = _extractData(body);
@@ -137,7 +133,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<String> resendEmailVerification(String email) async {
     final body = await _post(
-      'auth/resend-email-verification',
+      AuthEndpoints.resendEmailVerification,
       body: {'email': email},
     );
     _extractData(body);
@@ -148,7 +144,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<Map<String, String>> refreshToken(String refreshToken) async {
     final body = await _post(
-      'auth/refresh',
+      AuthEndpoints.refreshToken,
       body: {'refreshToken': refreshToken},
     );
     final data = _extractData(body);
@@ -162,7 +158,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> logout(String refreshToken) async {
     final body = await _post(
-      'auth/logout',
+      AuthEndpoints.logout,
       body: {'refreshToken': refreshToken},
     );
     _extractData(body);
@@ -170,14 +166,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> forgotPassword(String email) async {
-    final body = await _post('auth/forgot-password', body: {'email': email});
+    final body = await _post(
+      AuthEndpoints.forgotPassword,
+      body: {'email': email},
+    );
     _extractData(body);
   }
 
   @override
   Future<void> verifyResetOtp(String email, String code) async {
     final body = await _post(
-      'auth/verify-reset-otp',
+      AuthEndpoints.verifyResetOtp,
       body: {'email': email, 'code': code},
     );
     _extractData(body);
@@ -190,7 +189,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     String newPassword,
   ) async {
     final body = await _post(
-      'auth/reset-password',
+      AuthEndpoints.resetPassword,
       body: {'email': email, 'code': code, 'newPassword': newPassword},
     );
     _extractData(body);
@@ -199,7 +198,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<UserModel> signInWithGoogle(String idToken, String role) async {
     final body = await _post(
-      'auth/google',
+      AuthEndpoints.googleAuth,
       body: {'idToken': idToken, 'role': role},
     );
     final data = _extractData(body);

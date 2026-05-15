@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import '../../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../../features/auth/data/repositories/auth_repository_impl.dart';
+import '../../../features/auth/domain/repositories/auth_repository.dart';
 import '../../../features/auth/domain/usecases/login_usecase.dart';
 import '../../../features/auth/domain/usecases/logout_usecase.dart';
 import '../../../features/auth/domain/usecases/forgot_password_usecase.dart';
@@ -38,41 +39,41 @@ class ProviderSetup {
   ];
 
   static final List<SingleChildWidget> _repositories = [
-    ProxyProvider<AuthRemoteDataSource, AuthRepositoryImpl>(
+    ProxyProvider<AuthRemoteDataSource, AuthRepository>(
       update: (_, remoteDataSource, __) =>
           AuthRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
   ];
 
   static final List<SingleChildWidget> _useCases = [
-    ProxyProvider<AuthRepositoryImpl, LoginUseCase>(
+    ProxyProvider<AuthRepository, LoginUseCase>(
       update: (_, repository, __) => LoginUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, RegisterUseCase>(
+    ProxyProvider<AuthRepository, RegisterUseCase>(
       update: (_, repository, __) => RegisterUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, VerifyEmailUseCase>(
+    ProxyProvider<AuthRepository, VerifyEmailUseCase>(
       update: (_, repository, __) => VerifyEmailUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, LogoutUseCase>(
+    ProxyProvider<AuthRepository, LogoutUseCase>(
       update: (_, repository, __) => LogoutUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, ForgotPasswordUseCase>(
+    ProxyProvider<AuthRepository, ForgotPasswordUseCase>(
       update: (_, repository, __) => ForgotPasswordUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, VerifyResetOtpUseCase>(
+    ProxyProvider<AuthRepository, VerifyResetOtpUseCase>(
       update: (_, repository, __) => VerifyResetOtpUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, ResetPasswordUseCase>(
+    ProxyProvider<AuthRepository, ResetPasswordUseCase>(
       update: (_, repository, __) => ResetPasswordUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, ResendEmailVerificationUseCase>(
+    ProxyProvider<AuthRepository, ResendEmailVerificationUseCase>(
       update: (_, repository, __) => ResendEmailVerificationUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, SignInWithGoogleUseCase>(
+    ProxyProvider<AuthRepository, SignInWithGoogleUseCase>(
       update: (_, repository, __) => SignInWithGoogleUseCase(repository),
     ),
-    ProxyProvider<AuthRepositoryImpl, RefreshTokenUseCase>(
+    ProxyProvider<AuthRepository, RefreshTokenUseCase>(
       update: (_, repository, __) => RefreshTokenUseCase(repository),
     ),
   ];

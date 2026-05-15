@@ -14,8 +14,9 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, T>> _safeCall<T>(Future<T> Function() call) async {
     try {
       return Right(await call());
+    } on Failure catch (e) {
+      return Left(e);
     } catch (e) {
-      if (e is Failure) return Left(e);
       return Left(ServerFailure(e.toString()));
     }
   }
