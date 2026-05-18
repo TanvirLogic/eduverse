@@ -15,6 +15,11 @@ import '../../../features/auth/domain/usecases/register_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
 import '../../../features/auth/domain/usecases/sign_in_with_google_usecase.dart';
 import '../../../features/auth/domain/usecases/refresh_token_usecase.dart';
+import '../../../features/student/profile/data/datasources/student_remote_data_source.dart';
+import '../../../features/student/profile/data/repositories/student_repository_impl.dart';
+import '../../../features/student/profile/domain/repositories/student_repository.dart';
+import '../../../features/student/profile/domain/usecases/get_profile_usecase.dart';
+import '../../../features/student/profile/presentation/providers/student_profile_provider.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/auth/presentation/providers/email_verification_provider.dart';
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
@@ -38,6 +43,9 @@ class ProviderSetup {
     ProxyProvider<http.Client, AuthRemoteDataSource>(
       update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
     ),
+    ProxyProvider<http.Client, StudentRemoteDataSource>(
+      update: (_, client, __) => StudentRemoteDataSource(client: client),
+    ),
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
     ),
@@ -47,6 +55,10 @@ class ProviderSetup {
     ProxyProvider<AuthRemoteDataSource, AuthRepository>(
       update: (_, remoteDataSource, __) =>
           AuthRepositoryImpl(remoteDataSource: remoteDataSource),
+    ),
+    ProxyProvider<StudentRemoteDataSource, StudentRepository>(
+      update: (_, remoteDataSource, __) =>
+          StudentRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
   ];
 
@@ -80,6 +92,9 @@ class ProviderSetup {
     ),
     ProxyProvider<AuthRepository, RefreshTokenUseCase>(
       update: (_, repository, __) => RefreshTokenUseCase(repository),
+    ),
+    ProxyProvider<StudentRepository, GetProfileUseCase>(
+      update: (_, repository, __) => GetProfileUseCase(repository),
     ),
   ];
 
@@ -124,6 +139,14 @@ class ProviderSetup {
           listen: false,
         ),
         resetPasswordUseCase: Provider.of<ResetPasswordUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    ChangeNotifierProvider(
+      create: (context) => StudentProfileProvider(
+        getProfileUseCase: Provider.of<GetProfileUseCase>(
           context,
           listen: false,
         ),

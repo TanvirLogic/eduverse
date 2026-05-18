@@ -1,12 +1,16 @@
-How to use it:
-Give this file to any AI first: "Read AI_CODING_GUIDE.md to understand the project architecture and coding standards."
-Then give your task: "Now add a Change Password feature following the patterns in the guide."
-The AI will: Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, and avoid common pitfalls.
+Read AI_CODING_GUIDE.md first.
 
+I need you to implement [FEATURE NAME].
 
+Details:
+- [Specific requirements]
+- [API endpoints if any]
+- [UI behavior]
 
-Read AI_CODING_GUIDE.md to understand the project architecture and coding standards.
-
-Now add a Change Password feature following the patterns in the guide.
-
-Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, and avoid common pitfalls.
+IMPORTANT: After implementing, update AI_CODING_GUIDE.md with:
+1. Any new files created (add to section 2 directory structure)
+2. Any new endpoints (add to section 5 if auth, or create a new endpoint reference)
+3. Any new providers added (update section 1 table)
+4. Any new routes added (update section 8 route map)
+5. Any new patterns introduced (update section 4 or section 9 pitfalls)
+6. Any new key files (update section 12 key files reference)

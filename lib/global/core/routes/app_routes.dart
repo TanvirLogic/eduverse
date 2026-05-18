@@ -2,6 +2,7 @@ import 'package:edtech/features/auth/presentation/pages/password_success_page.da
 import 'package:edtech/features/auth/presentation/pages/reset_verification_page.dart';
 import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
+import 'package:edtech/features/student/profile/presentation/pages/profile_page.dart';
 import 'package:edtech/features/splash/presentation/screens/splash_page.dart';
 import 'package:flutter/material.dart';
 import '../../../features/auth/presentation/pages/forgot_password_page.dart';
@@ -19,6 +20,7 @@ class AppRoutes {
   static const String resetVerification = '/reset-verification';
   static const String passwordSuccess = '/password-success';
   static const String resetPassword = '/reset-password';
+  static const String profilePage = '/profile';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -44,6 +46,8 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const SetNewPasswordPage());
       case passwordSuccess:
         return MaterialPageRoute(builder: (_) => const PasswordSuccessPage());
+      case profilePage:
+        return MaterialPageRoute(builder: (_) => const StudentProfilePage());
 
       default:
         return MaterialPageRoute(

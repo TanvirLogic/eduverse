@@ -27,5 +27,5 @@ contextProviders:
 
 rules:
   - "Always use Flutter best practices."
-  - "Prefer Clean Architecture and BLoC for state management."
+  - "Prefer Clean Architecture and Provider/BLoC for state management."
   - "Keep code concise and remove all comments."

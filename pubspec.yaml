@@ -21,6 +21,7 @@ dependencies:
   logger: ^2.7.0
   flutter_svg: ^2.0.10
   google_sign_in: ^6.2.1
+  video_player: ^2.11.1
 
 dev_dependencies:
   flutter_test:

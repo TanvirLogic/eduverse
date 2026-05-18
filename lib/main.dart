@@ -1,4 +1,5 @@
 // Entry point of the Eduverse application. Initializes providers, theme, and routing.
+import 'package:edtech/features/student/profile/presentation/pages/profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,12 +25,13 @@ class MyApp extends StatelessWidget {
         ...ProviderSetup.providers,
       ],
       child: MaterialApp(
-        title: 'EdTech App',
+        title: 'Eduverse',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
-        onGenerateRoute: AppRoutes.onGenerateRoute,
-        initialRoute: AppRoutes.splash,
+        // onGenerateRoute: AppRoutes.onGenerateRoute,
+        // initialRoute: AppRoutes.profilePage,
+        home: StudentProfilePage(),
       ),
     );
   }

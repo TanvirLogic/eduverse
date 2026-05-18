@@ -1,4 +1,4 @@
-# AI Coding Guide — Eduverse Project
+# AI Coding Guide — Eduverse (edtech) Project
 
 > **Purpose**: Give this file to any AI (including me) before asking them to add a feature or implement an API. It explains the project's architecture, patterns, and conventions so the AI can code correctly from the start.
 
@@ -6,22 +6,34 @@
 
 ## 1. Project Overview
 
-Eduverse is a Flutter EdTech app using **Feature-First Clean Architecture** with **Provider** for state management.
+Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First Clean Architecture** with **Provider** for state management.
 
-### Tech Stack
+### Tech Stack. Dart SDK `^3.11.1`.
+
 | Layer | Technology |
 |-------|-----------|
 | Framework | Flutter / Dart |
 | Architecture | Feature-First Clean Architecture |
-| State Management | Provider (ChangeNotifierProvider + ProxyProvider) |
-| Functional Errors | `dartz` package (`Either<Failure, Success>`) |
+| State Management | Provider (`ChangeNotifierProvider` + `ProxyProvider`) |
+| Functional Errors | `dartz` (`Either<Failure, Type>`) |
 | Networking | `http` package |
 | Secure Storage | `flutter_secure_storage` |
 | Persistent Storage | `shared_preferences` |
-| Logging | `logger` package |
-| Toasts | `fluttertoast` |
-| Fonts | `google_fonts` (Urbanist) |
+| Logging | `logger` (PrettyPrinter) |
+| Toasts | `fluttertoast` via `ToastService` |
+| Fonts | `google_fonts` (Urbanist, w500 body / w700 title) |
 | Auth | `google_sign_in` |
+| SVG Rendering | `flutter_svg` |
+| Video Playback | `video_player` |
+
+### 3 Focused Providers (Refactored from Monolith)
+
+| Provider | File | Responsibilities |
+|----------|------|-----------------|
+| `AuthProvider` | [`auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Login, register, logout, Google sign-in, token refresh, password visibility |
+| `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
+| `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
+| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/student/profile/presentation/providers/student_profile_provider.dart) | Fetch student profile |
 
 ---
 
@@ -29,30 +41,37 @@ Eduverse is a Flutter EdTech app using **Feature-First Clean Architecture** with
 
 ```
 lib/
-├── features/                    # Feature-based modules
-│   └── [feature_name]/          # e.g., auth, home, splash
-│       ├── data/
-│       │   ├── datasources/     # API calls (remote data sources)
-│       │   ├── models/          # JSON serialization (fromJson, toJson)
-│       │   └── repositories/    # Repository implementations
-│       ├── domain/
-│       │   ├── entities/        # Business objects (plain Dart classes)
-│       │   ├── repositories/    # Repository interfaces (abstract classes)
-│       │   └── usecases/        # Business rules (one class per use case)
-│       └── presentation/
-│           ├── pages/           # UI screens
-│           ├── providers/       # State management (ChangeNotifier)
-│           └── widgets/         # Reusable UI components
+├── features/                         # Feature-based modules
+│   ├── auth/                         # Login, Register, Password Recovery
+│   │   ├── data/
+│   │   │   ├── datasources/          # AuthRemoteDataSource + AuthEndpoints
+│   │   │   ├── models/               # UserModel (fromJson → UserEntity)
+│   │   │   └── repositories/         # AuthRepositoryImpl
+│   │   ├── domain/
+│   │   │   ├── entities/             # UserEntity (Equatable)
+│   │   │   ├── repositories/         # AuthRepository (abstract)
+│   │   │   └── usecases/             # 10 use cases (Login, Register, etc.)
+│   │   └── presentation/
+│   │       ├── pages/                # login, register, verification, etc.
+│   │       ├── providers/            # AuthProvider, EmailVerificationProvider, PasswordResetProvider
+│   │       └── widgets/              # CustomTextField, AuthButton, etc.
+│   ├── home/                         # Home screen
+│   ├── splash/                       # Splash page (auto-login via token refresh)
+│   └── student/
+│       └── profile/                  # Student profile feature
+│           ├── data/                 # StudentRemoteDataSource, UserProfileModel, StudentRepositoryImpl
+│           ├── domain/               # UserProfileEntity, StudentRepository, GetProfileUseCase
+│           └── presentation/         # ProfilePage, StudentProfileProvider, widgets
 └── global/
     └── core/
-        ├── config/              # AppConfig (baseUrl, timeouts, etc.)
-        ├── constants/           # Image paths, string constants
-        ├── di/                  # Provider setup (dependency injection)
-        ├── error/               # Failure classes
-        ├── routes/              # App routing
-        ├── services/            # Logger, Toast, SecureStorage
-        ├── theme/               # App theme (light/dark)
-        └── usecase/             # Base UseCase interface
+        ├── config/                   # AppConfig (baseUrl, googleClientId, requestTimeout)
+        ├── constants/ images/        # Image asset paths
+        ├── di/                       # ProviderSetup (centralized DI)
+        ├── error/                    # Failure (Equatable), ServerFailure, ValidationFailure, CacheFailure
+        ├── routes/                   # AppRoutes (named routes + onGenerateRoute)
+        ├── services/                 # AppLogger, ToastService, SecureStorage, AppPreferences
+        ├── theme/                    # AppTheme (light + dark, Urbanist font)
+        └── usecase/                  # UseCase<Type, Params> abstract + NoParams
 ```
 
 ---
@@ -60,24 +79,26 @@ lib/
 ## 3. Data Flow (How a Request Travels)
 
 ```
-UI (Page)
+UI (Page)                 e.g. LoginPage
   ↓  calls method on
-Provider (ChangeNotifier)
+Provider (ChangeNotifier) e.g. AuthProvider.login(email, password)
   ↓  calls
-UseCase (business rule, validates input)
+UseCase (validates input) e.g. LoginUseCase.call(LoginParams)
   ↓  calls
-Repository Interface (abstract)
+Repository Interface     e.g. AuthRepository.login(email, password)
   ↓  implemented by
-Repository Implementation
+Repository Implementation e.g. AuthRepositoryImpl (uses _safeCall<T>())
   ↓  calls
-Remote Data Source (API calls)
+Remote Data Source        e.g. AuthRemoteDataSourceImpl (uses _post())
   ↓  uses
-http.Client → API → Response
+http.Client
+  ↓
+API → JSON Response
   ↓  returns
-Either<Failure, Model>
-  ↓  mapped to
-Either<Failure, Entity>
+Either<Failure, Model>    Data Source returns typed model
   ↓  returned to
+Either<Failure, Entity>   Repository returns domain entity
+  ↓  back to
 Provider → notifyListeners() → UI rebuilds
 ```
 
@@ -87,41 +108,44 @@ Provider → notifyListeners() → UI rebuilds
 
 ### 4.1 Creating a New Feature
 
-1. Create the folder structure: `lib/features/[feature]/data/`, `domain/`, `presentation/`
-2. Start with **Domain layer**:
-   - Entity (plain Dart class)
-   - Repository interface (abstract class with methods returning `Either<Failure, ...>`)
-   - Use Cases (one per operation, extends `UseCase<Params, Type>`)
-3. Then **Data layer**:
-   - Model (extends Entity, adds `fromJson`/`toJson`)
-   - Remote Data Source (API calls using `_post()` helper)
+1. Create folder structure: `lib/features/[feature]/data/`, `domain/`, `presentation/`
+2. **Domain first**:
+   - Entity (plain Dart class, extend `Equatable` if needed)
+   - Repository interface (abstract class, methods return `Either<Failure, ...>`)
+   - Use Cases (one per operation, `implements UseCase<Type, Params>`)
+3. **Data second**:
+   - Model (extends Entity if serialization needed, adds `fromJson`)
+   - Remote Data Source (API calls using `_post()`/`_get()` helper)
    - Repository Implementation (implements interface, uses `_safeCall<T>()`)
-4. Finally **Presentation layer**:
+4. **Presentation last**:
    - Provider (extends `ChangeNotifier`)
    - Pages (UI)
    - Widgets (reusable components)
+5. **Register DI** in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart):
+   - UseCase → `ProxyProvider`
+   - UI Provider → `ChangeNotifierProvider` with `Provider.of<>()` inside `create:`
 
-### 4.2 Use Case Pattern
+### 4.2 Use Case Pattern — `implements` (NOT `extends`)
 
-Every use case must:
-- Extend `UseCase<Params, ReturnType>` (or `NoParams` if no params needed)
-- Validate inputs before calling the repository
-- Return `Left(ValidationFailure(...))` for invalid inputs
-- Return the repository result directly (which is already `Either<Failure, ...>`)
+Every use case **implements** `UseCase<ReturnType, ParamsType>` (the actual base class uses `implements`, not `extends`). Validate inputs before calling the repository.
 
 ```dart
-class LoginUseCase extends UseCase<UserEntity, LoginParams> {
+// ── Actual pattern from LoginUseCase ──
+class LoginParams {
+  final String email;
+  final String password;
+  LoginParams({required this.email, required this.password});
+}
+
+class LoginUseCase implements UseCase<UserEntity, LoginParams> {
   final AuthRepository repository;
   LoginUseCase(this.repository);
 
   @override
   Future<Either<Failure, UserEntity>> call(LoginParams params) async {
-    // --- Input Validation ---
-    if (params.email.trim().isEmpty) {
+    // Input validation — return Left(ValidationFailure) for bad input
+    if (params.email.isEmpty) {
       return Left(ValidationFailure('Email is required'));
-    }
-    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(params.email.trim())) {
-      return Left(ValidationFailure('Enter a valid email address'));
     }
     if (params.password.isEmpty) {
       return Left(ValidationFailure('Password is required'));
@@ -129,58 +153,92 @@ class LoginUseCase extends UseCase<UserEntity, LoginParams> {
     if (params.password.length < 6) {
       return Left(ValidationFailure('Password must be at least 6 characters'));
     }
-    // --- Business Logic ---
-    return await repository.login(params);
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(params.email)) {
+      return Left(ValidationFailure('Invalid email format'));
+    }
+    // Delegate to repository (returns Either<Failure, Entity> already)
+    return await repository.login(params.email, params.password);
   }
 }
 ```
 
-### 4.3 Data Source Pattern
+### 4.3 Data Source — `_post()` Helper
 
-Use the `_post()` and `_extractData()` helpers from the existing data source:
+The [`AuthRemoteDataSourceImpl`](lib/features/auth/data/datasources/auth_remote_data_source.dart) uses `_post()` and `_extractData()` helpers shared by all 10 endpoints.
 
 ```dart
 Future<Map<String, dynamic>> _post(
-  String endpoint,
-  Map<String, dynamic> body,
-) async {
-  AppLogger.info('📤 POST $endpoint', data: body);
+  String endpoint, {
+  Map<String, dynamic>? body,                // ← named optional param
+}) async {
+  final url = '${AppConfig.baseUrl}$endpoint';
+  AppLogger.logRequest('POST', url, body: body);  // ← actual method name
   try {
     final response = await client
-        .post(Uri.parse('${AppConfig.baseUrl}$endpoint'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(body))
+        .post(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/json'},
+          body: body != null ? json.encode(body) : null,
+        )
         .timeout(AppConfig.requestTimeout);
-    AppLogger.info('📥 Response $endpoint', data: {
-      'statusCode': response.statusCode,
-      'body': response.body,
-    });
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    AppLogger.logResponse('POST', url, response.statusCode, response.body);
+    return json.decode(response.body) as Map<String, dynamic>;
   } catch (e) {
-    AppLogger.error('❌ Network Error $endpoint', error: e);
-    rethrow;
+    AppLogger.logError('POST', url, e.toString());
+    if (e is ServerFailure) rethrow;
+    throw ServerFailure('Connection Error: Please check your internet');
   }
 }
 
-Map<String, dynamic> _extractData(Map<String, dynamic> response) {
-  if (response['success'] == true && response['data'] != null) {
-    return response['data'] as Map<String, dynamic>;
+Map<String, dynamic> _extractData(Map<String, dynamic> responseBody) {
+  if (responseBody['success'] == true) {
+    return responseBody['data'] as Map<String, dynamic>? ?? {};
   }
-  throw Exception(response['message'] ?? 'Unknown error');
+  final message = responseBody['message']?.toString() ?? 'Request failed';
+  // Handle validation errors structure
+  if (responseBody['errors'] != null) {
+    final errors = responseBody['errors'] as Map<String, dynamic>;
+    for (final value in errors.values) {
+      if (value is List && value.isNotEmpty) {
+        throw ServerFailure(value.first.toString());
+      }
+    }
+  }
+  throw ServerFailure(message);
 }
 ```
 
-### 4.4 Repository Pattern
+### 4.4 Abstract Data Source Interface
 
-Use the `_safeCall<T>()` helper:
+The data source interface (`AuthRemoteDataSource`) declares all method signatures. The implementation (`AuthRemoteDataSourceImpl`) implements them.
+
+```dart
+abstract class AuthRemoteDataSource {
+  Future<UserModel> login(String email, String password);
+  Future<UserModel> register(Map<String, dynamic> userData);
+  Future<UserModel> verifyEmail(String email, String code);
+  Future<String> resendEmailVerification(String email);
+  Future<Map<String, String>> refreshToken(String refreshToken);
+  Future<void> logout(String refreshToken);
+  Future<void> forgotPassword(String email);
+  Future<void> verifyResetOtp(String email, String code);
+  Future<void> resetPassword(String email, String code, String newPassword);
+  Future<UserModel> signInWithGoogle(String idToken, String role);
+}
+```
+
+### 4.5 Repository — `_safeCall<T>()` Helper
+
+`_safeCall` catches `Failure` types separately from generic exceptions:
 
 ```dart
 Future<Either<Failure, T>> _safeCall<T>(Future<T> Function() call) async {
   try {
-    final result = await call();
-    return Right(result);
-  } on Exception catch (e) {
-    AppLogger.error('❌ Repository Error', error: e);
+    return Right(await call());
+  } on Failure catch (e) {          // ← catches typed failures first
+    return Left(e);
+  } catch (e) {
     return Left(ServerFailure(e.toString()));
   }
 }
@@ -189,29 +247,67 @@ Future<Either<Failure, T>> _safeCall<T>(Future<T> Function() call) async {
 Every repository method is a one-liner:
 ```dart
 @override
-Future<Either<Failure, UserEntity>> login(LoginParams params) =>
-    _safeCall(() async {
-      final response = await remoteDataSource.login(params);
-      return response.toEntity();
-    });
+Future<Either<Failure, UserEntity>> login(String email, String password) =>
+    _safeCall(() => remoteDataSource.login(email, password));
 ```
 
-### 4.5 Provider Pattern
+### 4.6 Model Pattern — Extending Entity
+
+Models extend the domain entity and add `fromJson`/`toJson` serialization. [`UserModel`](lib/features/auth/data/models/user_model.dart) handles two API response formats (login vs register):
+
+```dart
+class UserModel extends UserEntity {
+  const UserModel({
+    required String id,
+    required String email,
+    required String firstName,
+    required String lastName,
+    String? token,
+    String? refreshToken,
+    String? phone,
+    String? avatarUrl,
+    String? city,
+    int? role,
+    bool? emailVerified,
+    bool? phoneVerified,
+  }) : super(/* ... */);
+
+  factory UserModel.fromJson(
+    Map<String, dynamic> json, {
+    String? token,
+    String? refreshToken,
+  }) {
+    // id: login uses `id` (int), register uses `_id` (string)
+    final rawId = json['_id'] ?? json['id']?.toString() ?? '';
+    return UserModel(
+      id: rawId.toString(),
+      email: json['email'] ?? '',
+      firstName: json['first_name'] ?? '',
+      lastName: json['last_name'] ?? '',
+      // role: login returns String ("STUDENT"), register may return int
+      role: json['role'] is int ? json['role'] : null,
+      emailVerified: json['email_verified'],
+      phoneVerified: json['phone_verified'],
+      // ...
+    );
+  }
+}
+```
+
+**Note**: `UserModel` does NOT have a `toEntity()` method because models already extend entities — they ARE entities.
+
+### 4.7 Provider Pattern
 
 ```dart
 class MyFeatureProvider extends ChangeNotifier {
   final SomeUseCase someUseCase;
-
   MyFeatureProvider({required this.someUseCase});
 
-  // --- State ---
   bool _isLoading = false;
   bool get isLoading => _isLoading;
-
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
-  // --- Methods ---
   Future<void> doSomething(SomeParams params) async {
     _isLoading = true;
     _errorMessage = null;
@@ -227,7 +323,6 @@ class MyFeatureProvider extends ChangeNotifier {
       },
       (data) {
         _isLoading = false;
-        // handle success
         ToastService.showSuccess('Operation successful');
         notifyListeners();
       },
@@ -236,43 +331,53 @@ class MyFeatureProvider extends ChangeNotifier {
 }
 ```
 
-### 4.6 DI Registration Pattern
+**Important**: All toasts (success/error) are handled by providers, NOT by pages. Pages only handle navigation after provider method completes.
 
-In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart):
+### 4.8 DI Registration Pattern
+
+In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart), use cases are registered with `ProxyProvider` and UI providers with `ChangeNotifierProvider`:
 
 ```dart
-ProxyProvider<SomeUseCase, MyFeatureProvider>(
-  update: (_, useCase, __) => MyFeatureProvider(someUseCase: useCase),
+// ── UseCase registration (ProxyProvider) ──
+ProxyProvider<AuthRepository, LoginUseCase>(
+  update: (_, repository, __) => LoginUseCase(repository),
+),
+
+// ── UI Provider registration (ChangeNotifierProvider + Provider.of<>) ──
+ChangeNotifierProvider(
+  create: (context) => AuthProvider(
+    loginUseCase: Provider.of<LoginUseCase>(context, listen: false),
+    // ...
+  ),
 ),
 ```
 
-### 4.7 Consumer Optimization Pattern
+### 4.9 Consumer Optimization Pattern
 
 Use `Consumer<T>` for widgets that depend on provider state to avoid full-page rebuilds:
 
 ```dart
-// ❌ BAD: Rebuilds entire form on any state change
-Widget build(BuildContext context) {
-  final provider = Provider.of<MyProvider>(context);
-  return Column(
-    children: [
-      TextField(/* ... */),           // doesn't need provider
-      TextField(/* ... */),           // doesn't need provider
-      if (provider.isLoading) ...     // needs provider
-    ],
-  );
-}
-
-// ✅ GOOD: Only rebuilds the button when isLoading changes
+// ✅ GOOD: Only the password field and login button rebuild on state change
 Widget build(BuildContext context) {
   return Column(
     children: [
-      TextField(/* ... */),           // outside Consumer — never rebuilds
-      TextField(/* ... */),           // outside Consumer — never rebuilds
-      Consumer<MyProvider>(
-        builder: (_, provider, __) => ElevatedButton(
-          onPressed: provider.isLoading ? null : () {},
-          child: provider.isLoading ? CircularProgressIndicator() : Text('Submit'),
+      // Email field — does NOT depend on provider state
+      CustomTextField(label: "Email", /* ... */),
+      const SizedBox(height: 20),
+      // Password field — depends on isPasswordObscure
+      Consumer<AuthProvider>(
+        builder: (context, authProvider, _) => CustomTextField(
+          label: "PasswordField(
+          isObscure: authProvider.isPasswordObscure,
+          onToggle: () => authProvider.togglePasswordVisibility(),
+        ),
+      ),
+      const SizedBox(height: 12),
+      // Login button — depends on isLoginLoading
+      Consumer<AuthProvider>(
+        builder: (context, authProvider, _) => AuthButton(
+          isLoading: authProvider.isLoginLoading,
+          onPressed: onLoginPressed,
         ),
       ),
     ],
@@ -280,69 +385,248 @@ Widget build(BuildContext context) {
 }
 ```
 
+Example from the actual codebase: [`login_page.dart`](lib/features/auth/presentation/pages/login_page.dart) wraps the password field (depends on `isPasswordObscure`) and login button (depends on `isLoginLoading`) in separate `Consumer<AuthProvider>` widgets.
+
 ---
 
-## 5. Step-by-Step: Adding a New API Endpoint
+## 5. Auth Endpoints Reference
 
-Let's say you need to add a "Change Password" API: `POST /auth/change-password`
+All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/auth/data/datasources/auth_endpoints.dart):
 
-### Step 1: Add to Data Source
+| Constant | Path | Description |
+|----------|------|
+| `AuthEndpoints.login` | `auth/login` |
+| `AuthEndpoints.register` | `auth/register` |
+| `AuthEndpoints.verifyEmail` | `auth/verify-email` |
+| `AuthEndpoints.resendEmailVerification` | `auth/resend-email-verification` |
+| `AuthEndpoints.refreshToken` | `auth/refresh` |
+| `AuthEndpoints.logout` | `auth/logout` |
+| `AuthEndpoints.forgotPassword` | `auth/forgot-password` |
+| `AuthEndpoints.verifyResetOtp` | `auth/verify-reset-otp` |
+| `AuthEndpoints.resetPassword` | `auth/reset-password` |
+| `AuthEndpoints.googleAuth` | `auth/google` |
 
-In [`auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart):
+**Base URL**: `http://108.181.195.154:3000/api/v1/` —` in [`AppConfig.baseUrl`](lib/global/core/config/app_config.dart)
+**Timeout**: 30 seconds for all endpoints (`AppConfig.requestTimeout`)
 
-```dart
-Future<Map<String, dynamic>> changePassword({
-  required String currentPassword,
-  required String newPassword,
-}) async {
-  final response = await _post('/auth/change-password', {
-    'currentPassword': currentPassword,
-    'newPassword': newPassword,
-  });
-  return _extractData(response);
+---
+
+## 6. Auth Lifecycle (Complete Flow)
+
+### Registration Flow
+1. **Form fields**: Full Name (auto-capitalized), Username, Email, Phone (optional), DOB (Calendar), Gender (Dropdown: Male/Female), Role (Student/Mentor)
+2. **Phone field**: Truly optional — omitted from API payload entirely if empty (not sent as empty string or null)
+3. **Auto-capitalization**: Name field automatically capitalizes first letter of each word, preserves user's casing for remaining letters (e.g., "jOhN" → "JOhN")
+4. **Endpoint**: `POST /auth/register` via `RegisterUseCase → AuthRepository → AuthRemoteDataSource`
+5. **JSON conversion**: `RegisterUseCase._paramsToJson()` converts `RegisterParams` to `Map<String, dynamic>` (domain-level helper)
+6. **Email persistence**: After successful registration, email is saved to `SharedPreferences` via `AppPreferences.saveLastEmail()`
+7. **Navigation**: On success → `VerificationPage`; On email-already-exists → field-level error with auto-focus + conditional "Log in" button
+
+### Login Flow
+1. **Email auto-fill** (expert implementation):
+   - Checks `SharedPreferences` (persisted from registration)
+   - Falls back to route arguments (for unverified login redirect or password reset flow)
+   - Implemented in `_checkAutoFillEmail()` in [`LoginPage`](lib/features/auth/presentation/pages/login_page.dart)
+2. **Endpoint**: `POST /auth/login` via `LoginUseCase`
+3. **EMAIL_NOT_VERIFIED**: If 401, redirects to `VerificationPage` with email
+4. **Success**: Saves tokens to `SecureStorage`, saves email to `AppPreferences`, navigates to home
+
+### Email Verification Flow
+1. **Endpoint**: `POST /auth/verify-email` (6-digit OTP)
+2. **Resend**: `POST /auth/resend-email-verification` — 30s cooldown timer
+3. **Honest timer**: Timer only starts AFTER successful API response (no optimistic UI)
+4. **Auto-login**: After successful verification, receives tokens and saves to `SecureStorage`
+5. **Success page**: Navigates to `PasswordSuccessPage` with dynamic content
+
+### Password Reset Flow
+1. **Forgot Password**: `POST /auth/forgot-password` → sends OTP to email
+2. **Verify Reset OTP**: `POST /auth/verify-reset-otp` → validates code
+3. **Reset Password**: `POST /auth/reset-password` → sets new password (email, code, newPassword)
+4. All managed by `PasswordResetProvider` which stores transient state (`_resetEmail`, `_resetCode`)
+
+### Google Sign-In
+1. User taps "Login with Google"
+2. Google Sign-In sheet appears → ID token retrieved
+3. API call: `POST /auth/google` with body `{"idToken": "...", "role": "STUDENT"}`
+4. Success → tokens saved, navigates to home
+5. Default role: `STUDENT`, overridable via `signIn `signInWithGoogle(role: 'MENTOR')`
+
+### Token Refresh & Auto-Login
+1. `SplashPage` calls `AuthProvider.tryRefreshToken()` on startup
+2. Reads refresh token from `SecureStorage`
+3. Calls `POST /auth/refresh` via `RefreshTokenUseCase → AuthRepository.refreshToken()`
+4. On success → saves new token pair, navigates to home
+5. On failure → clears tokens, navigates to login
+
+### Logout
+1. Calls `POST /auth/logout` with refresh token (server-side invalidation)
+2. Always clears local tokens regardless of API success/failure
+3. Clears user state, navigates to login
+
+---
+
+## 7. Key Implementation Details
+
+### API Response Envelope
+All auth endpoints follow:
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "...",
+  "data": { ... },
+  "errors": null
 }
 ```
 
-### Step 2: Add to Repository Interface
-
-In [`auth_repository.dart`](lib/features/auth/domain/repositories/auth_repository.dart):
-
+### UserEntity Properties
 ```dart
-Future<Either<Failure, Unit>> changePassword({
-  required String currentPassword,
-  required String newPassword,
-});
+class UserEntity extends Equatable {
+  final String id;
+  final String email;
+  final String firstName;
+  final String lastName;
+  final String? token;
+  final String? refreshToken;
+  final String? phone;
+  final String? avatarUrl;
+  final String? city;
+  final int? role;
+  final bool? emailVerified;
+  final bool? phoneVerified;
+  String get fullName => '$firstName $lastName'.trim();
+}
 ```
 
-### Step 3: Implement in Repository
+### AppLogger API
+```dart
+// All STATIC methods — no instance needed
+AppLogger.logRequest('POST', url, body: body);        // 🚀 API REQUEST
+AppLogger.logResponse('POST', url, statusCode, body); // ✅ API RESPONSE
+AppLogger.logError('POST', url, error);                // ❌ API ERROR
+AppLogger.d(message);  // debug
+AppLogger.i(message);  // info
+AppLogger.e(message);  // error
+```
 
-In [`auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart):
+### SecureStorage API
+```dart
+// Static methods
+await SecureStorage.saveTokens(accessToken: ..., refreshToken: ...);
+final token = await SecureStorage.getAccessToken();
+final token = await SecureStorage.getRefreshToken();
+await SecureStorage.clearTokens();
+```
 
+### AppPreferences API
+```dart
+// Requires SharedPreferences injected
+AppPreferences(prefs);
+await appPreferences.saveLastEmail(email);
+final email = appPreferences.getLastEmail();
+```
+
+### Failure Classes
+```dart
+abstract class Failure extends Equatable {
+  final String message;
+  const Failure(this.message);
+  List<Object?> get props => [message];
+}
+class ServerFailure extends Failure { ... }
+class CacheFailure extends Failure { ... }
+class ValidationFailure extends Failure { ... }
+```
+
+---
+
+## 8. Route Map
+
+| Route name | Path | Page |
+|------------|------|------|
+| `AppRoutes.splash` | `/` | `SplashPage` |
+| `AppRoutes.login` | `/login` | `LoginPage` |
+| `AppRoutes.register` | `/register` | `RegisterPage` |
+| `AppRoutes.home` | `/home` | `HomePage` |
+| `AppRoutes.forgotPassword` | `/forgot-password` | `ForgotPasswordPage` |
+| `AppRoutes.verification` | `/verification` | `VerificationPage` (args: `{email}`) |
+| `AppRoutes.resetVerification` | `/reset-verification` | `ResetVerificationPage` |
+| `AppRoutes.passwordSuccess` | `/password-success` | `PasswordSuccessPage` |
+| `AppRoutes.resetPassword` | `/reset-password` | `SetNewPasswordPage` |
+| `AppRoutes.profilePage` | `/profile` | `StudentProfilePage` |
+
+**Note**: [`main.dart`](lib/main.dart) currently has routing commented out and uses `home: StudentProfilePage()` for development. Restore routing when ready:
+```dart
+home: const StudentProfilePage(),  // ← replace with:
+// onGenerate: AppRoutes.onGenerateRoute,
+// initialRoute: AppRoutes.splash,
+```
+
+---
+
+## 9. Common Pitfalls to Avoid
+
+| Pitfall | Why It's Wrong | Correct Approach |
+|---------|---------------|------------------|
+| `extends UseCase` instead of `implements` | The base class uses `implements` pattern | Use `class MyUseCase implements UseCase<Type, Params>` |
+| Direct `Provider.of<T>(context)` in `build` | Rebuilds entire widget on any state change | Use `Consumer<T>` for state-dependent widgets |
+| Instantiating DataSource in Provider | Violates Clean Architecture | Create a UseCase that goes through the Repository |
+| No input validation in Use Case | Invalid data reaches the API | Validate all inputs at the top of `call()` |
+| Hardcoding `baseUrl` or timeouts | Environment changes require hunting through files | Use `AppConfig.baseUrl` and `AppConfig.requestTimeout` |
+| Not using `_safeCall<T>()` in repository | Duplicated try-catch blocks | Every repository method is a one-liner using `_safeCall` |
+| Not using `_post()`/`_extractData()` in data source | Duplicated HTTP logic | Every endpoint uses these helpers |
+| Making `Failure` without `Equatable` | Cannot compare failures by value | `Failure` extends `Equatable` with `message` as props |
+| Using `UserEntity` as a generic state bag | Misusing domain entities for temporary state (e.g., storing OTP in `user.id`) | Create dedicated state fields in the Provider |
+| Sending empty `phone` field to API | Server may reject empty string for optional fields | Omit the `phone` key from payload entirely when empty |
+| Starting timer before API response | Optimistic UI creates jarring timer reversal on failure | Start timer only AFTER successful API response (honest timer pattern) |
+
+---
+
+## 10. Step-by-Step: Adding a New API Endpoint
+
+This section shows how to add a new endpoint following existing patterns. Let's say you need to add `POST /auth/change-password`.
+
+### Step 1: Add to [`AuthEndpoints`](lib/features/auth/data/datasources/auth_endpoints.dart)
+```dart
+static const String changePassword = 'auth/change-password';
+```
+
+### Step 2: Add to [`AuthRemoteDataSource`](lib/features/auth/data/datasources/auth_remote_data_source.dart)
+```dart
+// Add to abstract interface
+Future<void> changePassword(String currentPassword, String newPassword);
+
+// Add to implementation
+@override
+Future<void> changePassword(String currentPassword, String newPassword) async {
+  final body = await _post(
+    AuthEndpoints.changePassword,
+    body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+  );
+  _extractData(body);
+}
+```
+
+### Step 3: Add to [`AuthRepository`](lib/features/auth/domain/repositories/auth_repository.dart)
+```dart
+Future<Either<Failure, void>> changePassword(
+  String currentPassword,
+  String newPassword,
+);
+```
+
+### Step 4: Implement in [`AuthRepositoryImpl`](lib/features/auth/data/repositories/auth_repository_impl.dart)
 ```dart
 @override
-Future<Either<Failure, Unit>> changePassword({
-  required String currentPassword,
-  required String newPassword,
-}) =>
-    _safeCall(() async {
-      await remoteDataSource.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      );
-      return unit;
-    });
+Future<Either<Failure, void>> changePassword(
+  String currentPassword,
+  String newPassword,
+) =>
+    _safeCall(() => remoteDataSource.changePassword(currentPassword, newPassword));
 ```
 
-### Step 4: Create Use Case
-
-Create `lib/features/auth/domain/usecases/change_password_usecase.dart`:
-
+### Step 5: Create Use Case
 ```dart
-import 'package:dartz/dartz.dart';
-import '../../../../global/core/error/failures.dart';
-import '../../../../global/core/usecase/usecase.dart';
-import '../repositories/auth_repository.dart';
-
 class ChangePasswordParams {
   final String currentPassword;
   final String newPassword;
@@ -352,13 +636,12 @@ class ChangePasswordParams {
   });
 }
 
-class ChangePasswordUseCase extends UseCase<Unit, ChangePasswordParams> {
+class ChangePasswordUseCase implements UseCase<void, ChangePasswordParams> {
   final AuthRepository repository;
   ChangePasswordUseCase(this.repository);
 
   @override
-  Future<Either<Failure, Unit>> call(ChangePasswordParams params) async {
-    // --- Input Validation ---
+  Future<Either<Failure, void>> call(ChangePasswordParams params) async {
     if (params.currentPassword.isEmpty) {
       return Left(ValidationFailure('Current password is required'));
     }
@@ -371,49 +654,31 @@ class ChangePasswordUseCase extends UseCase<Unit, ChangePasswordParams> {
     if (params.currentPassword == params.newPassword) {
       return Left(ValidationFailure('New password must differ from current password'));
     }
-    // --- Business Logic ---
-    return await repository.changePassword(
-      currentPassword: params.currentPassword,
-      newPassword: params.newPassword,
-    );
+    return await repository.changePassword(params.currentPassword, params.newPassword);
   }
 }
 ```
 
-### Step 5: Register in DI
-
-In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart):
-
+### Step 6: Register in DI
 ```dart
-// Add to use cases list
+// In _useCases list
 ProxyProvider<AuthRepository, ChangePasswordUseCase>(
   update: (_, repo, __) => ChangePasswordUseCase(repo),
 ),
+
+// In _uiProviders, add to AuthProvider constructor:
+// changePasswordUseCase: Provider.of<ChangePasswordUseCase>(context, listen: false),
 ```
 
-### Step 6: Add to Provider
-
-In [`auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart):
-
+### Step 7: Add method to Provider
 ```dart
-final ChangePasswordUseCase changePasswordUseCase;
-
-// In constructor:
-// required this.changePasswordUseCase
-
-Future<void> changePassword({
-  required String currentPassword,
-  required String newPassword,
-}) async {
+Future<void> changePassword(String currentPassword, String newPassword) async {
   _isLoading = true;
   _errorMessage = null;
   notifyListeners();
 
   final result = await changePasswordUseCase(
-    ChangePasswordParams(
-      currentPassword: currentPassword,
-      newPassword: newPassword,
-    ),
+    ChangePasswordParams(currentPassword: currentPassword, newPassword: newPassword),
   );
 
   result.fold(
@@ -432,144 +697,63 @@ Future<void> changePassword({
 }
 ```
 
-### Step 7: Create UI Page
-
-Create `lib/features/auth/presentation/pages/change_password_page.dart`:
-
-```dart
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
-import '../widgets/custom_text_field.dart';
-import '../widgets/auth_button.dart';
-
-class ChangePasswordPage extends StatefulWidget {
-  const ChangePasswordPage({super.key});
-  @override
-  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
-}
-
-class _ChangePasswordPageState extends State<ChangePasswordPage> {
-  final _currentPasswordController = TextEditingController();
-  final _newPasswordController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
-
-  @override
-  void dispose() {
-    _currentPasswordController.dispose();
-    _newPasswordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _onSubmit() async {
-    if (!_formKey.currentState!.validate()) return;
-    await context.read<AuthProvider>().changePassword(
-          currentPassword: _currentPasswordController.text.trim(),
-          newPassword: _newPasswordController.text.trim(),
-        );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Change Password')),
-      body: Form(
-        key: _formKey,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              CustomTextField(
-                controller: _currentPasswordController,
-                label: 'Current Password',
-                obscureText: true,
-                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _newPasswordController,
-                label: 'New Password',
-                obscureText: true,
-                validator: (v) =>
-                    v == null || v.length < 6 ? 'Min 6 characters' : null,
-              ),
-              const SizedBox(height: 24),
-              Consumer<AuthProvider>(
-                builder: (_, provider, __) => AuthButton(
-                  text: 'Change Password',
-                  isLoading: provider.isLoading,
-                  onPressed: _onSubmit,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-```
+### Step 8: Create UI Page
+Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 
 ---
 
-## 6. Common Pitfalls to Avoid
-
-| Pitfall | Why It's Wrong | Correct Approach |
-|---------|---------------|------------------|
-| Direct `Provider.of<T>(context)` in `build` | Rebuilds entire widget on any state change | Use `Consumer<T>` for state-dependent widgets |
-| Instantiating DataSource in Provider | Violates Clean Architecture — presentation layer should not know about data layer | Create a UseCase that goes through the Repository |
-| No input validation in Use Case | Invalid data reaches the API, causing hard-to-debug server errors | Validate all inputs at the top of `call()` |
-| Hardcoding `baseUrl` or timeouts | Changing environment requires hunting through files | Use `AppConfig.baseUrl` and `AppConfig.requestTimeout` |
-| Not using `_safeCall<T>()` in repository | Duplicated try-catch blocks, inconsistent error handling | Every repository method is a one-liner using `_safeCall` |
-| Not using `_post()`/`_extractData()` in data source | Duplicated HTTP request code, inconsistent logging | Every endpoint uses these helpers |
-| Making `Failure` without `Equatable` | Cannot compare failures by value, causes state management bugs | `Failure` extends `Equatable` with `message` and `code` as props |
-| Using `UserEntity` as a generic state bag | Misusing domain entities to carry temporary state (e.g., storing OTP code in `user.id`) | Create dedicated state fields in the Provider |
-
----
-
-## 7. Key Files Reference
-
-| File | Purpose |
-|------|---------|
-| [`lib/global/core/config/app_config.dart`](lib/global/core/config/app_config.dart) | Centralized config: `baseUrl`, `googleClientId`, `requestTimeout` |
-| [`lib/global/core/error/failures.dart`](lib/global/core/error/failures.dart) | `Failure` (Equatable), `ServerFailure`, `ValidationFailure`, `CacheFailure` |
-| [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All dependency injection registrations |
-| [`lib/global/core/usecase/usecase.dart`](lib/global/core/usecase/usecase.dart) | Base `UseCase<Params, Type>` abstract class |
-| [`lib/global/core/services/logger_service.dart`](lib/global/core/services/logger_service.dart) | `AppLogger` for API request/response logging |
-| [`lib/global/core/services/toast_service.dart`](lib/global/core/services/toast_service.dart) | `ToastService` for user-facing notifications |
-| [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence |
-| [`lib/features/auth/data/datasources/auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart) | Reference implementation of data source with `_post()` and `_extractData()` |
-| [`lib/features/auth/data/repositories/auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart) | Reference implementation of repository with `_safeCall<T>()` |
-| [`lib/features/auth/presentation/providers/auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Reference implementation of provider |
-| [`lib/features/auth/presentation/providers/email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Reference for a focused single-responsibility provider |
-| [`lib/features/auth/presentation/providers/password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Reference for a provider with multi-step flow state |
-| [`lib/features/auth/presentation/pages/login_page.dart`](lib/features/auth/presentation/pages/login_page.dart) | Reference for `Consumer<T>` optimization pattern |
-
----
-
-## 8. Quick Checklist for Any New Feature
+## 11. Quick Checklist for Any New Feature
 
 Before writing code, verify:
 
 - [ ] **Domain first?** Entity → Repository Interface → Use Cases
 - [ ] **Data second?** Model → Data Source → Repository Implementation
 - [ ] **Presentation last?** Provider → Pages → Widgets
-- [ ] **DI registered?** Added to `provider_setup.dart`
-- [ ] **Input validation?** All use cases validate params
+- [ ] **DI registered?** Added to `provider_setup.dart` (ProxyProvider for use cases, ChangeNotifierProvider for providers)
+- [ ] **Input validation?** All use cases validate params before calling repository
 - [ ] **Consumer optimized?** State-dependent widgets use `Consumer<T>`
 - [ ] **AppConfig used?** No hardcoded URLs or timeouts
 - [ ] **Helpers used?** `_post()`/`_extractData()` in data source, `_safeCall<T>()` in repository
 - [ ] **Equatable?** `Failure` extends `Equatable`
 - [ ] **Toasts centralized?** Provider handles all toasts, not pages
+- [ ] **`implements UseCase`** (not `extends UseCase`)
 
 ---
 
-## 9. How to Use This File
+## 12. Key Files Reference
 
-1. **Give this file to the AI first**: "Read `AI_CODING_GUIDE.md` to understand the project architecture and coding standards."
+| File | Purpose |
+|------|---------|
+| [`lib/global/core/config/app_config.dart`](lib/global/core/config/app_config.dart) | Centralized config: `baseUrl`, `googleClientId`, `requestTimeout` |
+| [`lib/global/core/error/failures.dart`](lib/global/core/error/failures.dart) | `Failure` (Equatable), `ServerFailure`, `ValidationFailure`, `CacheFailure` |
+| [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All DI registrations (use cases + providers) |
+| [`lib/global/core/usecase/usecase.dart`](lib/global/core/usecase/usecase.dart) | Base `UseCase<Type, Params>` (use `implements`, NOT `extends`) |
+| [`lib/global/core/services/logger_service.dart`](lib/global/core/services/logger_service.dart) | `AppLogger` — `logRequest()`, `logResponse()`, `logError()` |
+| [`lib/global/core/services/toast_service.dart`](lib/global/core/services/toast_service.dart) | `ToastService` for user-facing notifications |
+| [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence (static methods) |
+| [`lib/global/core/services/app_preferences.dart`](lib/global/core/services/app_preferences.dart) | SharedPreferences wrapper for email caching |
+| [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Light/dark theme with Urbanist font |
+| [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute |
+| [`lib/features/auth/data/datasources/auth_endpoints.dart`](lib/features/auth/data/datasources/auth_endpoints.dart) | All auth endpoint path constants |
+| [`lib/features/auth/data/datasources/auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart) | Reference data source with `_post()` and `_extractData()` |
+| [`lib/features/auth/data/repositories/auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart) | Reference repository with `_safeCall<T>()` |
+| [`lib/features/auth/presentation/providers/auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Reference provider (login, register, logout, Google, token refresh) |
+| [`lib/features/auth/presentation/providers/email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Focused single-responsibility provider with timer |
+| [`lib/features/auth/presentation/providers/password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Multi-step flow provider with transient state |
+| [`lib/features/auth/presentation/pages/login_page.dart`](lib/features/auth/presentation/pages/login_page.dart) | Reference for `Consumer<T>` optimization + email auto-fill |
+| [`lib/features/auth/domain/usecases/login_usecase.dart`](lib/features/auth/domain/usecases/login_usecase.dart) | Reference use case with `implements` pattern |
+| [`lib/features/auth/domain/entities/user_entity.dart`](lib/features/auth/domain/entities/user_entity.dart) | Reference entity (Equatable) |
+| [`lib/features/auth/data/models/user_model.dart`](lib/features/auth/data/models/user_model.dart) | Reference model (extends entity, fromJson) |
+| [`lib/features/student/profile/presentation/providers/student_profile_provider.dart`](lib/features/student/profile/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature |
+
+---
+
+## 13. How to Use This File
+
+1. **Give this file to the AI**: "Read `AI_CODING_GUIDE.md` to understand the project architecture and coding standards."
 2. **Then give your task**: "Now add a Change Password feature following the patterns in the guide."
-3. **The AI will**: Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, and avoid common pitfalls.
+3. **The AI will**: Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, use `implements UseCase` (not `extends`), and avoid common pitfalls.
 
 ---
 
-*Last updated: 2026-05-14*
+*Last updated: 2026-05-18*
