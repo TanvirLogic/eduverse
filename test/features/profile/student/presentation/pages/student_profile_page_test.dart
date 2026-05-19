@@ -15,17 +15,20 @@ import 'package:edtech/global/core/usecase/usecase.dart';
 
 // ── Test data ──
 
-/// Profile entity with an empty [imageUrl] so tests avoid
+/// Profile entity with an empty [avatarUrl] so tests avoid
 /// [NetworkImageLoadException] from real HTTP requests.
 const _testProfile = UserProfileEntity(
-  id: '1',
+  id: 1,
   name: 'Arif Hossain',
   username: '@arif_hossain',
-  role: 'Student',
+  email: 'arif@example.com',
+  role: 'STUDENT',
   bio: 'A passionate UI/UX Designer.',
-  imageUrl: '',
-  videoCount: 12,
-  courseCount: 8,
+  avatarUrl: '',
+  socialLinks: ['github', 'linkedin'],
+  socialPlatforms: ['github', 'linkedin', 'twitter'],
+  videos: [],
+  courses: [],
 );
 
 // ── Controlled use case (never auto-completes) ──
@@ -75,8 +78,7 @@ class _StubRepository implements StudentRepository {
 
 void main() {
   group('StudentProfilePage', () {
-    /// Pumps [StudentProfilePage] with empty video/course lists so no
-    /// network images are loaded, backed by a [_ControlledGetProfileUseCase].
+    /// Pumps [StudentProfilePage] backed by a [_ControlledGetProfileUseCase].
     Future<
       ({StudentProfileProvider provider, _ControlledGetProfileUseCase useCase})
     >
@@ -87,13 +89,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<StudentProfileProvider>.value(
           value: provider,
-          child: const MaterialApp(
-            home: StudentProfilePage(
-              // Empty lists avoid NetworkImageLoadException from real URLs.
-              videoList: [],
-              courseList: [],
-            ),
-          ),
+          child: const MaterialApp(home: StudentProfilePage()),
         ),
       );
 
@@ -153,10 +149,8 @@ void main() {
       await tester.pump();
 
       expect(find.text('Arif Hossain'), findsWidgets);
-      expect(find.text('Student'), findsWidgets);
+      expect(find.text('STUDENT'), findsWidgets);
       expect(find.text('A passionate UI/UX Designer.'), findsWidgets);
-      expect(find.textContaining('Video'), findsWidgets);
-      expect(find.textContaining('Course'), findsWidgets);
     });
 
     testWidgets('renders section headers', (WidgetTester tester) async {
@@ -168,7 +162,6 @@ void main() {
 
       expect(find.text('Skill Badges'), findsOneWidget);
       expect(find.text('Social Links'), findsOneWidget);
-      expect(find.text('Videos'), findsOneWidget);
 
       // "Completed Courses" is below the fold — scroll down to it.
       await tester.scrollUntilVisible(
@@ -177,7 +170,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Completed Courses'), findsOneWidget);
-      expect(find.text('See All'), findsNWidgets(2));
+      expect(find.text('See All'), findsOneWidget);
     });
 
     testWidgets('fetchProfile is called on initialisation', (

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:edtech/features/profile/student/domain/entities/user_profile_entity.dart';
 import 'package:edtech/features/profile/student/presentation/widgets/video_list_section.dart';
 import 'package:edtech/features/profile/student/presentation/widgets/completed_courses_list.dart';
 import 'package:edtech/features/profile/student/presentation/widgets/section_header.dart';
@@ -33,53 +34,41 @@ class MentorProfileModel {
 }
 
 // -------------------------------------------------------------------------
-// MOCK DATA LISTS (matching the student profile defaults)
+// MOCK DATA LISTS (using ProfileVideo / ProfileCourse domain entities)
 // -------------------------------------------------------------------------
-const _mockVideoList = <VideoItem>[
-  VideoItem(
+final _mockVideoList = <ProfileVideo>[
+  ProfileVideo(
     title: 'UI Design Principles',
-    duration: '22:10',
-    thumbnailUrl:
-        'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400',
-    videoUrl:
-        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400',
   ),
-  VideoItem(
+  ProfileVideo(
     title: 'Design System',
-    duration: '22:10',
-    thumbnailUrl:
-        'https://images.unsplash.com/photo-1614741118887-7a4ee193a5fa?w=400',
-    videoUrl:
-        'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
+    image: 'https://images.unsplash.com/photo-1614741118887-7a4ee193a5fa?w=400',
   ),
-  VideoItem(
+  ProfileVideo(
     title: 'Figma Tutorial',
-    duration: '15:40',
-    thumbnailUrl:
-        'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=400',
-    videoUrl:
-        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    image: 'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=400',
   ),
 ];
 
-const _mockCourseList = <CourseItem>[
-  CourseItem(
+final _mockCourseList = <ProfileCourse>[
+  ProfileCourse(
     title: 'Node.js Fundamentals',
-    author: 'by Fundamentals',
-    assetImage:
-        'https://images.unsplash.com/photo-1618477388954-7852f32655ec?w=150',
+    by: 'by Fundamentals',
+    image: 'https://images.unsplash.com/photo-1618477388954-7852f32655ec?w=150',
+    progress: '75%',
   ),
-  CourseItem(
+  ProfileCourse(
     title: 'UX Research Fundamentals',
-    author: 'by Fundamentals',
-    assetImage:
-        'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=150',
+    by: 'by Fundamentals',
+    image: 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=150',
+    progress: '60%',
   ),
-  CourseItem(
+  ProfileCourse(
     title: 'Web Design Masterclass',
-    author: 'by Fundamentals',
-    assetImage:
-        'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=150',
+    by: 'by Fundamentals',
+    image: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=150',
+    progress: '90%',
   ),
 ];
 
@@ -131,7 +120,7 @@ class MentorProfilePage extends StatelessWidget {
                   const SkillBadgesRow(),
                   const SizedBox(height: 28),
                   const SectionHeader(title: 'Social Links'),
-                  const SocialLinksRow(),
+                  const SocialLinksRow(platforms: []),
                   const SizedBox(height: 28),
                   const SectionHeader(title: 'Videos', showSeeAll: true),
                   VideosHorizontalListView(videos: _mockVideoList),

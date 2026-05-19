@@ -12,71 +12,10 @@ import '../widgets/video_list_section.dart';
 
 /// Student profile page rendered from the provider's [UserProfileEntity].
 ///
-/// Both [videoList] and [courseList] are optional and default to the mock
-/// data currently used for development.  Pass empty lists in widget tests
-/// to avoid [NetworkImageLoadException] from real image URLs.
+/// Videos, courses, and social platforms are read directly from the
+/// [StudentProfileProvider] which fetches data from the `profile/me` endpoint.
 class StudentProfilePage extends StatefulWidget {
-  /// Optional injected video list (defaults to mock data).
-  final List<VideoItem> videoList;
-
-  /// Optional injected course list (defaults to mock data).
-  final List<CourseItem> courseList;
-
-  const StudentProfilePage({
-    super.key,
-    this.videoList = _defaultVideoList,
-    this.courseList = _defaultCourseList,
-  });
-
-  /// Default mock videos — replace with API-driven data when endpoints are ready.
-  static const _defaultVideoList = <VideoItem>[
-    VideoItem(
-      title: 'UI Design Principles',
-      duration: '22:10',
-      thumbnailUrl:
-          'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-    ),
-    VideoItem(
-      title: 'Design System',
-      duration: '22:10',
-      thumbnailUrl:
-          'https://images.unsplash.com/photo-1614741118887-7a4ee193a5fa?w=400',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-    ),
-    VideoItem(
-      title: 'Figma Tutorial',
-      duration: '15:40',
-      thumbnailUrl:
-          'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=400',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-    ),
-  ];
-
-  /// Default mock courses — replace with API-driven data when endpoints are ready.
-  static const _defaultCourseList = <CourseItem>[
-    CourseItem(
-      title: 'Node.js Fundamentals',
-      author: 'by Fundamentals',
-      assetImage:
-          'https://images.unsplash.com/photo-1618477388954-7852f32655ec?w=150',
-    ),
-    CourseItem(
-      title: 'UX Research Fundamentals',
-      author: 'by Fundamentals',
-      assetImage:
-          'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=150',
-    ),
-    CourseItem(
-      title: 'Web Design Masterclass',
-      author: 'by Fundamentals',
-      assetImage:
-          'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=150',
-    ),
-  ];
+  const StudentProfilePage({super.key});
 
   @override
   State<StudentProfilePage> createState() => _StudentProfilePageState();
@@ -145,11 +84,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         }
 
         // ── Profile data available ──
-        return _ProfileBody(
-          profile: provider.profile!,
-          videoList: widget.videoList,
-          courseList: widget.courseList,
-        );
+        return _ProfileBody(profile: provider.profile!);
       },
     );
   }
@@ -158,14 +93,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
 /// Main profile body rendered once data is available.
 class _ProfileBody extends StatelessWidget {
   final UserProfileEntity profile;
-  final List<VideoItem> videoList;
-  final List<CourseItem> courseList;
 
-  const _ProfileBody({
-    required this.profile,
-    required this.videoList,
-    required this.courseList,
-  });
+  const _ProfileBody({required this.profile});
 
   @override
   Widget build(BuildContext context) {
@@ -182,13 +111,13 @@ class _ProfileBody extends StatelessWidget {
           const SkillBadgesRow(),
           const SizedBox(height: 28),
           const SectionHeader(title: 'Social Links'),
-          const SocialLinksRow(),
+          SocialLinksRow(platforms: profile.socialPlatforms),
           const SizedBox(height: 28),
           const SectionHeader(title: 'Videos', showSeeAll: true),
-          VideosHorizontalListView(videos: videoList),
+          VideosHorizontalListView(videos: profile.videos),
           const SizedBox(height: 28),
           const SectionHeader(title: 'Completed Courses', showSeeAll: true),
-          CompletedCoursesVerticalListView(courses: courseList),
+          CompletedCoursesVerticalListView(courses: profile.courses),
           const SizedBox(height: 24),
         ],
       ),

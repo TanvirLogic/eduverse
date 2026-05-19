@@ -1,29 +1,53 @@
 import 'package:flutter/material.dart';
 
-/// Displays a row of social link icon buttons.
+/// Displays a row of social link icon buttons from the profile's [socialPlatforms].
 class SocialLinksRow extends StatelessWidget {
-  const SocialLinksRow({super.key});
+  final List<String> platforms;
+
+  const SocialLinksRow({super.key, required this.platforms});
+
+  /// Maps a platform name to an icon.
+  static IconData _iconFor(String platform) {
+    switch (platform.toLowerCase()) {
+      case 'github':
+        return Icons.code;
+      case 'linkedin':
+        return Icons.work;
+      case 'twitter':
+      case 'x':
+        return Icons.alternate_email;
+      case 'youtube':
+        return Icons.play_circle_outline;
+      case 'facebook':
+        return Icons.facebook;
+      case 'instagram':
+        return Icons.camera_alt_outlined;
+      case 'website':
+        return Icons.language;
+      default:
+        return Icons.link;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final icons = <IconData>[
-      Icons.link,
-      Icons.alternate_email,
-      Icons.blur_circular_sharp,
-      Icons.code,
-      Icons.terminal,
-    ];
+    if (platforms.isEmpty) return const SizedBox.shrink();
+
     return Row(
-      children: icons
+      children: platforms
           .map(
-            (icon) => Container(
+            (platform) => Container(
               margin: const EdgeInsets.only(right: 12),
               padding: const EdgeInsets.all(10),
               decoration: const BoxDecoration(
                 color: Color(0xFFF9FAFB),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 18, color: const Color(0xFF4B5563)),
+              child: Icon(
+                _iconFor(platform),
+                size: 18,
+                color: const Color(0xFF4B5563),
+              ),
             ),
           )
           .toList(),

@@ -26,14 +26,14 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | SVG Rendering | `flutter_svg` |
 | Video Playback | `video_player` |
 
-### 3 Focused Providers (Refactored from Monolith)
+### 4 Focused Providers (Refactored from Monolith)
 
 | Provider | File | Responsibilities |
 |----------|------|-----------------|
 | `AuthProvider` | [`auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Login, register, logout, Google sign-in, token refresh, password visibility |
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
-| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile |
+| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint |
 
 ---
 
@@ -57,16 +57,25 @@ lib/
 │   │       └── widgets/              # CustomTextField, AuthButton, etc.
 │   ├── home/                         # Home screen
 │   ├── splash/                       # Splash page (auto-login via token refresh)
-│   └── student/
-│       └── profile/                  # Student profile feature
-│           ├── data/                 # StudentRemoteDataSource, UserProfileModel, StudentRepositoryImpl
-│           ├── domain/               # UserProfileEntity, StudentRepository, GetProfileUseCase
-│           └── presentation/
-│               ├── pages/            # ProfilePage (StudentProfilePage)
-│               ├── providers/        # StudentProfileProvider
-│               └── widgets/          # ProfileHeaderCard, SkillBadgesRow, SocialLinksRow,
-│                                     # VideosHorizontalListView, CompletedCoursesVerticalListView,
-│                                     # SectionHeader, ProfileAppBar
+│   ├── profile/
+│   │   ├── student/                  # Student profile feature
+│   │   │   ├── data/
+│   │   │   │   ├── datasources/      # StudentRemoteDataSource (profile/me endpoint)
+│   │   │   │   ├── models/           # UserProfileModel (parses nested API data.profile)
+│   │   │   │   └── repositories/     # StudentRepositoryImpl, MockStudentRepositoryImpl
+│   │   │   ├── domain/
+│   │   │   │   ├── entities/         # UserProfileEntity, ProfileVideo, ProfileCourse
+│   │   │   │   ├── repositories/     # StudentRepository (abstract)
+│   │   │   │   └── usecases/         # GetProfileUseCase
+│   │   │   └── presentation/
+│   │   │       ├── pages/            # profile_page.dart (StudentProfilePage)
+│   │   │       ├── providers/        # StudentProfileProvider
+│   │   │       └── widgets/          # ProfileHeaderCard, SkillBadgesRow, SocialLinksRow,
+│   │   │                             # VideosHorizontalListView, CompletedCoursesVerticalListView,
+│   │   │                             # SectionHeader, ProfileAppBar
+│   │   └── mentor/                   # Mentor profile feature
+│   │       └── presentation/
+│   │           └── pages/            # mentor_profile_page.dart (MentorProfilePage)
 └── global/
     └── core/
         ├── config/                   # AppConfig (baseUrl, googleClientId, requestTimeout)
@@ -168,9 +177,9 @@ class LoginUseCase implements UseCase<UserEntity, LoginParams> {
 }
 ```
 
-### 4.3 Data Source — `_post()` Helper
+### 4.3 Data Source — `_post()` / `_get()` Helpers
 
-The [`AuthRemoteDataSourceImpl`](lib/features/auth/data/datasources/auth_remote_data_source.dart) uses `_post()` and `_extractData()` helpers shared by all 10 endpoints.
+The auth data source uses `_post()` and `_extractData()` helpers shared by all 10 endpoints. The profile data source uses a `_get()` helper for its GET-only endpoint.
 
 ```dart
 Future<Map<String, dynamic>> _post(
@@ -213,6 +222,38 @@ Map<String, dynamic> _extractData(Map<String, dynamic> responseBody) {
   throw ServerFailure(message);
 }
 ```
+
+#### Profile `_get()` Helper (GET with Bearer Token)
+
+The [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) uses a `_get()` helper specific to the profile feature. It obtains the Bearer token from [`SecureStorage.getAccessToken()`](lib/global/core/services/secure_storage.dart) — the token is set by the auth flow (login/splash auto-login).
+
+```dart
+Future<Map<String, dynamic>> _get(String endpoint) async {
+  final token = await SecureStorage.getAccessToken();
+  final url = '${AppConfig.baseUrl}$endpoint';
+  AppLogger.logRequest('GET', url);
+  try {
+    final response = await client.get(
+      Uri.parse(url),
+      headers: {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+    ).timeout(AppConfig.requestTimeout);
+    AppLogger.logResponse('GET', url, response.statusCode, response.body);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  } catch (e) {
+    AppLogger.logError('GET', url, e.toString());
+    if (e is Exception) rethrow;
+    throw Exception('Connection Error: Please check your internet');
+  }
+}
+```
+
+The profile data source does NOT use `_extractData()` — it directly parses the nested structure in the model's `fromJson`:
+- Extracts `data.profile` sub-object (falls back to entire `data` if no `profile` key)
+- Reads `data.social_platforms`, `data.videos`, `data.courses` from top-level data
+- Passes parsed JSON to [`UserProfileModel.fromJson()`](lib/features/profile/student/data/models/user_profile_model.dart)
 
 ### 4.4 Abstract Data Source Interface
 
@@ -418,9 +459,85 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 
 | Constant | Path | Description |
 |----------|------|-------------|
-| `StudentRemoteDataSource.getProfile()` | `student/profile` | Fetch authenticated student's profile |
+| `StudentRemoteDataSource.getProfile()` | `profile/me` | Fetch authenticated student's profile |
 
-**Note**: Profile endpoint is called via `GET /student/profile` in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart). The data source uses a `_get()` helper specific to the profile feature (simpler than auth's `_post()` since it's a GET-only operation).
+**Note**: Profile endpoint is called via `GET /profile/me` in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart). The data source uses a `_get()` helper specific to the profile feature (simpler than auth's `_post()` since it's a GET-only operation). Authentication is handled via Bearer token obtained from [`SecureStorage.getAccessToken()`](lib/global/core/services/secure_storage.dart).
+
+#### Profile API Response Shape
+The `profile/me` endpoint returns a nested JSON structure:
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "...",
+  "data": {
+    "profile": {
+      "id": 1,
+      "name": "...",
+      "username": "...",
+      "email": "...",
+      "phone": "...",
+      "dob": "...",
+      "gender": 0,
+      "role": "STUDENT",
+      "avatarUrl": "...",
+      "coverUrl": "...",
+      "bio": "...",
+      "profession": "...",
+      "country": "...",
+      "socialLinks": ["github", "linkedin", ...]
+    },
+    "social_platforms": ["github", "linkedin", "twitter", ...],
+    "videos": [{ "image": "...", "title": "..." }],
+    "courses": [{ "image": "...", "title": "...", "by": "...", "progress": "..." }]
+  }
+}
+```
+
+#### UserProfileEntity Properties
+```dart
+class UserProfileEntity {
+  final int id;                        // int (not String)
+  final String name;
+  final String username;
+  final String email;
+  final String? phone;
+  final DateTime? dob;
+  final int? gender;
+  final String role;                   // "STUDENT" (uppercase string)
+  final String? avatarUrl;             // nullable
+  final String? coverUrl;              // nullable
+  final String? bio;                   // nullable
+  final String? profession;            // nullable
+  final String? country;               // nullable
+  final List<String> socialLinks;      // from profile sub-object
+  final List<String> socialPlatforms;  // from top-level data
+  final List<ProfileVideo> videos;     // {image, title}
+  final List<ProfileCourse> courses;   // {image, title, by, progress}
+
+  int get videoCount => videos.length;  // computed
+  int get courseCount => courses.length; // computed
+}
+
+class ProfileVideo {
+  final String image;
+  final String title;
+}
+
+class ProfileCourse {
+  final String image;
+  final String title;
+  final String by;
+  final String progress;
+}
+```
+
+**Key points**:
+- Videos and courses are domain entities (`ProfileVideo`/`ProfileCourse`) in [`user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart), not presentation-only data classes.
+- `id` is `int` (API returns integer, not string).
+- `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
+- `socialPlatforms` comes from the top-level `data` array.
+- `socialLinks` comes from the `profile` sub-object.
 
 ---
 
@@ -742,7 +859,7 @@ Before writing code, verify:
 |------|---------|
 | [`lib/global/core/config/app_config.dart`](lib/global/core/config/app_config.dart) | Centralized config: `baseUrl`, `googleClientId`, `requestTimeout` |
 | [`lib/global/core/error/failures.dart`](lib/global/core/error/failures.dart) | `Failure` (Equatable), `ServerFailure`, `ValidationFailure`, `CacheFailure` |
-| [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All DI registrations (use cases + providers) |
+| [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All DI registrations (use cases + providers); uses `ProxyProvider` for repos/use cases, `ChangeNotifierProvider` for UI providers |
 | [`lib/global/core/usecase/usecase.dart`](lib/global/core/usecase/usecase.dart) | Base `UseCase<Type, Params>` (use `implements`, NOT `extends`) |
 | [`lib/global/core/services/logger_service.dart`](lib/global/core/services/logger_service.dart) | `AppLogger` — `logRequest()`, `logResponse()`, `logError()` |
 | [`lib/global/core/services/toast_service.dart`](lib/global/core/services/toast_service.dart) | `ToastService` for user-facing notifications |
@@ -760,15 +877,21 @@ Before writing code, verify:
 | [`lib/features/auth/domain/usecases/login_usecase.dart`](lib/features/auth/domain/usecases/login_usecase.dart) | Reference use case with `implements` pattern |
 | [`lib/features/auth/domain/entities/user_entity.dart`](lib/features/auth/domain/entities/user_entity.dart) | Reference entity (Equatable) |
 | [`lib/features/auth/data/models/user_model.dart`](lib/features/auth/data/models/user_model.dart) | Reference model (extends entity, fromJson) |
-| [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature |
-| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | Profile page with Consumer-driven loading/error/data states |
-| [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar, username, role, stats, and bio card |
+| [`lib/features/profile/student/domain/entities/user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart) | `UserProfileEntity` with nested `ProfileVideo`/`ProfileCourse` domain entities; `id` is `int`, nullable fields for phone/dob/gender/avatarUrl/coverUrl/bio/profession/country |
+| [`lib/features/profile/student/data/datasources/student_remote_data_source.dart`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) | Profile GET-only data source with `_get()` helper; calls `profile/me` endpoint with Bearer token from `SecureStorage` |
+| [`lib/features/profile/student/data/models/user_profile_model.dart`](lib/features/profile/student/data/models/user_profile_model.dart) | Parses nested API response: `data.profile` sub-object + `data.social_platforms`/`data.videos`/`data.courses` arrays |
+| [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `_safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
+| [`lib/features/profile/student/domain/usecases/get_profile_usecase.dart`](lib/features/profile/student/domain/usecases/get_profile_usecase.dart) | Use case for `profile/me`; implements `UseCase<UserProfileEntity, NoParams>` |
+| [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature; exposes `profile` getter with `videos`/`courses`/`socialPlatforms` pass-throughs |
+| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly |
+| [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar (nullable `avatarUrl`), username, role, stats, and nullable bio with conditional rendering |
 | [`lib/features/profile/student/presentation/widgets/skill_badges_row.dart`](lib/features/profile/student/presentation/widgets/skill_badges_row.dart) | Horizontal skill badge chips |
-| [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Social link icon buttons row |
-| [`lib/features/profile/student/presentation/widgets/video_list_section.dart`](lib/features/profile/student/presentation/widgets/video_list_section.dart) | Horizontal video cards with `VideoPlayerController` |
-| [`lib/features/profile/student/presentation/widgets/completed_courses_list.dart`](lib/features/profile/student/presentation/widgets/completed_courses_list.dart) | Vertical list of completed course items |
+| [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Accepts `List<String> platforms` parameter; maps platform names to icons via `_iconFor()`; returns `SizedBox.shrink()` for empty list |
+| [`lib/features/profile/student/presentation/widgets/video_list_section.dart`](lib/features/profile/student/presentation/widgets/video_list_section.dart) | Horizontal video cards; accepts `List<ProfileVideo>` domain entities directly (no separate presentation data class) |
+| [`lib/features/profile/student/presentation/widgets/completed_courses_list.dart`](lib/features/profile/student/presentation/widgets/completed_courses_list.dart) | Vertical list of completed course items; accepts `List<ProfileCourse>` domain entities directly (no separate presentation data class) |
 | [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
-| [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions |
+| [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions; shows dynamic name from `context.watch<StudentProfileProvider>().profile?.name` with 'Profile' fallback |
+| [`lib/features/profile/mentor/presentation/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/mentor_profile_page.dart) | Mentor profile page using `ProfileVideo`/`ProfileCourse` entities from `user_profile_entity.dart` |
 
 ---
 
@@ -780,4 +903,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-18*
+*Last updated: 2026-05-19*

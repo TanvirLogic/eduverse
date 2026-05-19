@@ -29,7 +29,7 @@ class _SplashPageState extends State<SplashPage> {
 
     if (mounted) {
       if (isLoggedIn) {
-        Navigator.pushReplacementNamed(context, AppRoutes.home);
+        Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
       } else {
         Navigator.pushReplacementNamed(context, AppRoutes.login);
       }

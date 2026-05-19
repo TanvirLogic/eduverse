@@ -7,15 +7,18 @@ import 'package:edtech/global/core/usecase/usecase.dart';
 
 /// Default test profile fixture.
 const testProfile = UserProfileEntity(
-  id: '1',
+  id: 1,
   name: 'Arif Hossain',
   username: '@arif_hossain',
-  role: 'Student',
+  email: 'arif@example.com',
+  role: 'STUDENT',
   bio:
       'A passionate UI/UX Designer passionate about creating intuitive digital experiences.',
-  imageUrl: 'https://example.com/avatar.jpg',
-  videoCount: 12,
-  courseCount: 8,
+  avatarUrl: '',
+  socialLinks: ['github', 'linkedin'],
+  socialPlatforms: ['github', 'linkedin', 'twitter'],
+  videos: [],
+  courses: [],
 );
 
 /// A mock use case for testing that always succeeds.

@@ -1,26 +1,16 @@
 import 'package:flutter/material.dart';
+import '../../domain/entities/user_profile_entity.dart';
 
-/// Data class for a single completed course item.
-class CourseItem {
-  final String title;
-  final String author;
-  final String assetImage;
-
-  const CourseItem({
-    required this.title,
-    required this.author,
-    required this.assetImage,
-  });
-}
-
-/// Vertical list of completed courses.
+/// Vertical list of completed courses from the API.
 class CompletedCoursesVerticalListView extends StatelessWidget {
-  final List<CourseItem> courses;
+  final List<ProfileCourse> courses;
 
   const CompletedCoursesVerticalListView({super.key, required this.courses});
 
   @override
   Widget build(BuildContext context) {
+    if (courses.isEmpty) return const SizedBox.shrink();
+
     return Column(
       children: courses
           .map(
@@ -35,7 +25,7 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                       image: DecorationImage(
-                        image: NetworkImage(item.assetImage),
+                        image: NetworkImage(item.image),
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -56,7 +46,7 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          item.author,
+                          item.by,
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF9CA3AF),

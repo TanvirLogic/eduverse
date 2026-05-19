@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import '../../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../../features/auth/presentation/pages/login_page.dart';
 import '../../../features/auth/presentation/pages/register_page.dart';
-import '../../../features/home/presentation/pages/home_page.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -34,8 +33,6 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const LoginPage());
       case register:
         return MaterialPageRoute(builder: (_) => const RegisterPage());
-      case home:
-        return MaterialPageRoute(builder: (_) => const HomePage());
       case forgotPassword:
         return MaterialPageRoute(builder: (_) => const ForgotPasswordPage());
       case verification:

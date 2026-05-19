@@ -22,8 +22,9 @@ class ProfileHeaderCard extends StatelessWidget {
               child: CircleAvatar(
                 radius: 42,
                 backgroundColor: const Color(0xFFF3F4F6),
-                backgroundImage: student.imageUrl.isNotEmpty
-                    ? NetworkImage(student.imageUrl)
+                backgroundImage:
+                    (student.avatarUrl != null && student.avatarUrl!.isNotEmpty)
+                    ? NetworkImage(student.avatarUrl!)
                     : null,
               ),
             ),
@@ -114,18 +115,20 @@ class ProfileHeaderCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                student.bio,
-                style: const TextStyle(
-                  color: Color(0xFF6B7280),
-                  fontSize: 12,
-                  height: 1.4,
-                  fontWeight: FontWeight.w400,
+              if (student.bio != null && student.bio!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  student.bio!,
+                  style: const TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+              ],
             ],
           ),
         ),
