@@ -33,7 +33,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | `AuthProvider` | [`auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Login, register, logout, Google sign-in, token refresh, password visibility |
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
-| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/student/profile/presentation/providers/student_profile_provider.dart) | Fetch student profile |
+| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile |
 
 ---
 
@@ -61,7 +61,12 @@ lib/
 │       └── profile/                  # Student profile feature
 │           ├── data/                 # StudentRemoteDataSource, UserProfileModel, StudentRepositoryImpl
 │           ├── domain/               # UserProfileEntity, StudentRepository, GetProfileUseCase
-│           └── presentation/         # ProfilePage, StudentProfileProvider, widgets
+│           └── presentation/
+│               ├── pages/            # ProfilePage (StudentProfilePage)
+│               ├── providers/        # StudentProfileProvider
+│               └── widgets/          # ProfileHeaderCard, SkillBadgesRow, SocialLinksRow,
+│                                     # VideosHorizontalListView, CompletedCoursesVerticalListView,
+│                                     # SectionHeader, ProfileAppBar
 └── global/
     └── core/
         ├── config/                   # AppConfig (baseUrl, googleClientId, requestTimeout)
@@ -406,8 +411,16 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 | `AuthEndpoints.resetPassword` | `auth/reset-password` |
 | `AuthEndpoints.googleAuth` | `auth/google` |
 
-**Base URL**: `http://108.181.195.154:3000/api/v1/` —` in [`AppConfig.baseUrl`](lib/global/core/config/app_config.dart)
+**Base URL**: `http://108.181.195.154:3000/api/v1/` in [`AppConfig.baseUrl`](lib/global/core/config/app_config.dart)
 **Timeout**: 30 seconds for all endpoints (`AppConfig.requestTimeout`)
+
+### Profile Endpoints Reference
+
+| Constant | Path | Description |
+|----------|------|-------------|
+| `StudentRemoteDataSource.getProfile()` | `student/profile` | Fetch authenticated student's profile |
+
+**Note**: Profile endpoint is called via `GET /student/profile` in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart). The data source uses a `_get()` helper specific to the profile feature (simpler than auth's `_post()` since it's a GET-only operation).
 
 ---
 
@@ -579,6 +592,9 @@ home: const StudentProfilePage(),  // ← replace with:
 | Using `UserEntity` as a generic state bag | Misusing domain entities for temporary state (e.g., storing OTP in `user.id`) | Create dedicated state fields in the Provider |
 | Sending empty `phone` field to API | Server may reject empty string for optional fields | Omit the `phone` key from payload entirely when empty |
 | Starting timer before API response | Optimistic UI creates jarring timer reversal on failure | Start timer only AFTER successful API response (honest timer pattern) |
+| Inline data models + widgets in `profile_page.dart` | Violates Clean Architecture separation of concerns — mixes domain models and presentation logic in one file | Extract inline data classes to `domain/entities/` and widgets to separate files under `presentation/widgets/` |
+| `StatelessWidget` profile page that doesn't fetch data | Profile data is never loaded from the API; page shows empty or hardcoded state | Use `StatefulWidget` with `initState` → `addPostFrameCallback` → `provider.fetchProfile()` |
+| Hardcoding profile mock data in the page itself | Mock data is not easily replaceable with real API data during integration | Keep mock data only as temporary lists in the page body, and rely on the Provider's data from the API |
 
 ---
 
@@ -744,7 +760,15 @@ Before writing code, verify:
 | [`lib/features/auth/domain/usecases/login_usecase.dart`](lib/features/auth/domain/usecases/login_usecase.dart) | Reference use case with `implements` pattern |
 | [`lib/features/auth/domain/entities/user_entity.dart`](lib/features/auth/domain/entities/user_entity.dart) | Reference entity (Equatable) |
 | [`lib/features/auth/data/models/user_model.dart`](lib/features/auth/data/models/user_model.dart) | Reference model (extends entity, fromJson) |
-| [`lib/features/student/profile/presentation/providers/student_profile_provider.dart`](lib/features/student/profile/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature |
+| [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature |
+| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | Profile page with Consumer-driven loading/error/data states |
+| [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar, username, role, stats, and bio card |
+| [`lib/features/profile/student/presentation/widgets/skill_badges_row.dart`](lib/features/profile/student/presentation/widgets/skill_badges_row.dart) | Horizontal skill badge chips |
+| [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Social link icon buttons row |
+| [`lib/features/profile/student/presentation/widgets/video_list_section.dart`](lib/features/profile/student/presentation/widgets/video_list_section.dart) | Horizontal video cards with `VideoPlayerController` |
+| [`lib/features/profile/student/presentation/widgets/completed_courses_list.dart`](lib/features/profile/student/presentation/widgets/completed_courses_list.dart) | Vertical list of completed course items |
+| [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
+| [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions |
 
 ---
 

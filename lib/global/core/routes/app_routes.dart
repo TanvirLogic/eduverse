@@ -2,7 +2,9 @@ import 'package:edtech/features/auth/presentation/pages/password_success_page.da
 import 'package:edtech/features/auth/presentation/pages/reset_verification_page.dart';
 import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
-import 'package:edtech/features/student/profile/presentation/pages/profile_page.dart';
+import 'package:edtech/features/profile/edit/presentation/profile_editing_page.dart';
+import 'package:edtech/features/profile/mentor/presentation/mentor_profile_page.dart';
+import 'package:edtech/features/profile/student/presentation/pages/profile_page.dart';
 import 'package:edtech/features/splash/presentation/screens/splash_page.dart';
 import 'package:flutter/material.dart';
 import '../../../features/auth/presentation/pages/forgot_password_page.dart';
@@ -21,6 +23,8 @@ class AppRoutes {
   static const String passwordSuccess = '/password-success';
   static const String resetPassword = '/reset-password';
   static const String profilePage = '/profile';
+  static const String mentorProfilePage = '/mentor-profile';
+  static const String editProfilePage = '/edit-profile';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -48,6 +52,10 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const PasswordSuccessPage());
       case profilePage:
         return MaterialPageRoute(builder: (_) => const StudentProfilePage());
+      case mentorProfilePage:
+        return MaterialPageRoute(builder: (_) => const MentorProfilePage());
+      case editProfilePage:
+        return MaterialPageRoute(builder: (_) => const EditProfilePage());
 
       default:
         return MaterialPageRoute(

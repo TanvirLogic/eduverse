@@ -15,11 +15,11 @@ import '../../../features/auth/domain/usecases/register_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
 import '../../../features/auth/domain/usecases/sign_in_with_google_usecase.dart';
 import '../../../features/auth/domain/usecases/refresh_token_usecase.dart';
-import '../../../features/student/profile/data/datasources/student_remote_data_source.dart';
-import '../../../features/student/profile/data/repositories/student_repository_impl.dart';
-import '../../../features/student/profile/domain/repositories/student_repository.dart';
-import '../../../features/student/profile/domain/usecases/get_profile_usecase.dart';
-import '../../../features/student/profile/presentation/providers/student_profile_provider.dart';
+import '../../../features/profile/student/data/datasources/student_remote_data_source.dart';
+import '../../../features/profile/student/data/repositories/mock_student_repository_impl.dart';
+import '../../../features/profile/student/domain/repositories/student_repository.dart';
+import '../../../features/profile/student/domain/usecases/get_profile_usecase.dart';
+import '../../../features/profile/student/presentation/providers/student_profile_provider.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/auth/presentation/providers/email_verification_provider.dart';
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
@@ -56,10 +56,7 @@ class ProviderSetup {
       update: (_, remoteDataSource, __) =>
           AuthRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
-    ProxyProvider<StudentRemoteDataSource, StudentRepository>(
-      update: (_, remoteDataSource, __) =>
-          StudentRepositoryImpl(remoteDataSource: remoteDataSource),
-    ),
+    Provider<StudentRepository>(create: (_) => MockStudentRepositoryImpl()),
   ];
 
   static final List<SingleChildWidget> _useCases = [

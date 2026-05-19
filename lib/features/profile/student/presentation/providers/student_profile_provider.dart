@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/usecases/get_profile_usecase.dart';
@@ -17,6 +18,35 @@ class StudentProfileProvider extends ChangeNotifier {
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
+
+  // ── @visibleForTesting helpers to set state without mocking the use case ──
+
+  /// Simulate a loading state. Only used in widget tests.
+  @visibleForTesting
+  void setLoading() {
+    _isLoading = true;
+    _profile = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  /// Simulate an error state. Only used in widget tests.
+  @visibleForTesting
+  void setError(String message) {
+    _isLoading = false;
+    _profile = null;
+    _errorMessage = message;
+    notifyListeners();
+  }
+
+  /// Populate profile data. Only used in widget tests.
+  @visibleForTesting
+  void setProfile(UserProfileEntity userProfile) {
+    _isLoading = false;
+    _profile = userProfile;
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   Future<void> fetchProfile() async {
     _isLoading = true;
