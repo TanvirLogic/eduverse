@@ -52,8 +52,12 @@ class UserModel extends UserEntity {
       phone: json['phone'],
       avatarUrl: json['avatar_url'],
       city: json['city'],
-      // role: login returns String ("STUDENT"), register may return int
-      role: json['role'] is int ? json['role'] : null,
+      // role: login returns String ("STUDENT"/"MENTOR"), register/profile may return int
+      role: json['role'] is int
+          ? json['role'] as int
+          : json['role'] is String
+          ? (json['role'] == 'MENTOR' ? 1 : 0)
+          : null,
       emailVerified: json['email_verified'],
       phoneVerified: json['phone_verified'],
     );

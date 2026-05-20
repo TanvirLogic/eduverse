@@ -56,7 +56,7 @@ class MentorHeroBanner extends StatelessWidget {
         // Back button
         Positioned(
           top: 48,
-          left: 20,
+          left: 24,
           child: CircleAvatar(
             backgroundColor: Colors.white,
             radius: 22,
@@ -74,7 +74,7 @@ class MentorHeroBanner extends StatelessWidget {
         // Edit button
         Positioned(
           top: 48,
-          right: 20,
+          right: 24,
           child: CircleAvatar(
             backgroundColor: Colors.white,
             radius: 22,

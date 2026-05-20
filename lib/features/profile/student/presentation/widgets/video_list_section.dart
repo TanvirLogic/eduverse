@@ -3,357 +3,373 @@ import 'package:video_player/video_player.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import 'video_player_screen.dart';
 
-/// Displays videos in a fixed grid of 3 per row using clean thumbnail cards.
+/// Displays videos in a single horizontally scrollable row of polished cards.
 ///
-/// Each card shows the thumbnail image with a centred play overlay and the
-/// title below.  Tapping a card plays the video **inline** at the same fixed
-/// size.  An inline rotate/full-screen button opens the dedicated
-/// [VideoPlayerScreen].
-class VideosHorizontalListView extends StatelessWidget {
+/// Tapping a card plays the video **inline** inside that card — the card
+/// transforms into a mini player with play/pause and full-screen controls.
+/// Only one card can be active at a time; tapping another card stops the
+/// current video and starts the new one.
+class VideosHorizontalListView extends StatefulWidget {
   final List<ProfileVideo> videos;
 
   const VideosHorizontalListView({super.key, required this.videos});
 
   @override
-  Widget build(BuildContext context) {
-    if (videos.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      children: [
-        // Build rows of 3 thumbnails
-        for (int i = 0; i < videos.length; i += 3)
-          Padding(
-            padding: EdgeInsets.only(top: i > 0 ? 10 : 0),
-            child: Row(
-              children: [
-                for (int j = i; j < (i + 3).clamp(0, videos.length); j++)
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: j == i ? 0 : 8),
-                      child: _InlineVideoPlayer(video: videos[j]),
-                    ),
-                  ),
-                // Fill remaining space if last row has < 3 items
-                if ((i + 3) > videos.length)
-                  for (int k = 0; k < (i + 3) - videos.length; k++)
-                    const Expanded(child: SizedBox()),
-              ],
-            ),
-          ),
-        // Video titles below the grid
-        for (int i = 0; i < videos.length; i += 3)
-          Padding(
-            padding: EdgeInsets.only(top: i > 0 ? 6 : 6),
-            child: Row(
-              children: [
-                for (int j = i; j < (i + 3).clamp(0, videos.length); j++)
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: j == i ? 0 : 8),
-                      child: Text(
-                        videos[j].title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11,
-                          color: Color(0xFF1F2937),
-                          letterSpacing: -0.1,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                if ((i + 3) > videos.length)
-                  for (int k = 0; k < (i + 3) - videos.length; k++)
-                    const Expanded(child: SizedBox()),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
+  State<VideosHorizontalListView> createState() =>
+      _VideosHorizontalListViewState();
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Inline video player card  (fixed 71 px height)
-// ─────────────────────────────────────────────────────────────────────────────
+class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
+  /// Index of the card currently playing, or -1 if none.
+  int _activeIndex = -1;
 
-/// A single video card that plays the video **inline** at the same fixed
-/// thumbnail size (71 px).  An inline full-screen button lets the user open
-/// the dedicated [VideoPlayerScreen] when desired.
-class _InlineVideoPlayer extends StatefulWidget {
-  final ProfileVideo video;
-  const _InlineVideoPlayer({required this.video});
-
-  @override
-  State<_InlineVideoPlayer> createState() => _InlineVideoPlayerState();
-}
-
-class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
-  late VideoPlayerController _controller;
-  late Future<void> _initializeFuture;
-
+  VideoPlayerController? _controller;
   bool _isInitialized = false;
-  bool _showThumbnail = true; // show thumbnail before user taps play
   bool _isPlaying = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = VideoPlayerController.networkUrl(
-      Uri.parse(widget.video.image),
-    );
-    _initializeFuture = _controller.initialize().then((_) {
-      if (mounted) {
-        setState(() => _isInitialized = true);
-      }
-    });
-  }
+  bool _isDisposed = false;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _isDisposed = true;
+    _controller?.dispose();
     super.dispose();
   }
 
-  // ── Actions ──
+  // ── Play / stop helpers ──
 
-  /// Called when user taps the card (thumbnail or playing video).
-  void _onTap() {
-    if (_showThumbnail) {
-      // Start inline playback (keeping the same 71 px container)
-      setState(() => _showThumbnail = false);
-      _initializeFuture.then((_) {
-        if (mounted) {
-          _controller.play();
-          setState(() => _isPlaying = true);
-        }
-      });
-    } else {
-      _togglePlayPause();
-    }
-  }
+  void _playAtIndex(int index) {
+    if (index == _activeIndex) return; // already playing
+    // Dispose previous
+    _controller?.pause();
+    _controller?.dispose();
+    _controller = null;
+    _isInitialized = false;
+    _isPlaying = false;
 
-  void _togglePlayPause() {
-    setState(() {
-      if (_controller.value.isPlaying) {
-        _controller.pause();
-        _isPlaying = false;
-      } else {
-        _controller.play();
-        _isPlaying = true;
-      }
-    });
-  }
-
-  /// Opens the dedicated full-screen player, preserving the current position.
-  void _openFullscreen() {
-    final pos = _controller.value.position;
-    _controller.pause();
-    Navigator.of(context)
-        .push<Widget>(
-          MaterialPageRoute(
-            builder: (_) => VideoPlayerScreen(
-              videoUrl: widget.video.image,
-              title: widget.video.title,
-              initialPosition: pos,
-            ),
-          ),
-        )
+    final video = widget.videos[index];
+    _controller = VideoPlayerController.networkUrl(Uri.parse(video.image));
+    _controller!
+        .initialize()
         .then((_) {
-          // Resume inline playback when returning from full screen
-          if (mounted) {
-            _controller.seekTo(pos);
-            _controller.play();
-            setState(() => _isPlaying = true);
+          if (!mounted || _isDisposed) return;
+          setState(() {
+            _activeIndex = index;
+            _isInitialized = true;
+            _isPlaying = true;
+          });
+          _controller!.play();
+        })
+        .catchError((_) {
+          if (mounted && !_isDisposed) {
+            setState(() {
+              _activeIndex = index; // still show error state on the card
+              _isInitialized = false;
+              _hasError = true;
+            });
           }
         });
   }
 
-  // ── Formatting ──
+  bool _hasError = false;
 
-  String _formatDuration(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '${d.inHours > 0 ? '${d.inHours}:' : ''}$m:$s';
+  void _stopActive() {
+    _controller?.pause();
+    _controller?.dispose();
+    _controller = null;
+    if (mounted) {
+      setState(() {
+        _activeIndex = -1;
+        _isInitialized = false;
+        _isPlaying = false;
+        _hasError = false;
+      });
+    }
+  }
+
+  void _togglePlayPause() {
+    if (_controller == null || !_isInitialized) return;
+    if (_controller!.value.isPlaying) {
+      _controller!.pause();
+      setState(() => _isPlaying = false);
+    } else {
+      _controller!.play();
+      setState(() => _isPlaying = true);
+    }
+  }
+
+  void _openFullScreen() {
+    if (_activeIndex < 0 || _controller == null) return;
+    final position = _controller!.value.position;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerScreen(
+          videoUrl: widget.videos[_activeIndex].image,
+          title: widget.videos[_activeIndex].title,
+          initialPosition: position,
+        ),
+      ),
+    );
   }
 
   // ── Build ──
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _onTap,
-      child: Container(
-        height: 71, // always the same fixed size
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: _showThumbnail ? _buildThumbnail() : _buildInlinePlayer(),
-      ),
-    );
-  }
+    if (widget.videos.isEmpty) return const SizedBox.shrink();
 
-  /// Static thumbnail with centred play overlay.
-  Widget _buildThumbnail() {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned.fill(
-          child: Image.network(
-            widget.video.image,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) =>
-                const ColoredBox(color: Color(0xFF374151)),
-          ),
-        ),
-        // Semi-transparent gradient overlay
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Color(0x80000000)],
-              stops: [0.6, 1.0],
-            ),
-          ),
-        ),
-        // Play icon
-        Container(
-          padding: const EdgeInsets.all(5),
-          decoration: const BoxDecoration(
-            color: Color(0x99FFFFFF),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.play_arrow_rounded,
-            color: Color(0xFF1F2937),
-            size: 16,
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Inline video player at the same 71 px height.
-  Widget _buildInlinePlayer() {
-    return FutureBuilder<void>(
-      future: _initializeFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: widget.videos.asMap().entries.map((entry) {
+          final index = entry.key;
+          final video = entry.value;
+          final isLast = index == widget.videos.length - 1;
+          final isActive = index == _activeIndex;
+          return Padding(
+            padding: EdgeInsets.only(right: isLast ? 0 : 12),
             child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
+              width: isActive ? 220 : 180,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _VideoCard(
+                    video: video,
+                    isActive: isActive,
+                    isInitialized: _isInitialized,
+                    isPlaying: _isPlaying,
+                    hasError: _hasError,
+                    controller: _controller,
+                    onTap: () => _playAtIndex(index),
+                    onPlayPause: isActive ? _togglePlayPause : null,
+                    onFullScreen: isActive ? _openFullScreen : null,
+                    onClose: isActive ? _stopActive : null,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    video.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Color(0xFF1F2937),
+                      letterSpacing: -0.1,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
           );
-        }
+        }).toList(),
+      ),
+    );
+  }
+}
 
-        if (snapshot.hasError || !_isInitialized) {
-          return const Center(
-            child: Icon(Icons.videocam_off, color: Colors.white54, size: 28),
-          );
-        }
+// ─────────────────────────────────────────────────────────────────────────────
+// Card widget: static placeholder or active video player
+// ─────────────────────────────────────────────────────────────────────────────
 
-        return Stack(
+class _VideoCard extends StatelessWidget {
+  final ProfileVideo video;
+  final bool isActive;
+  final bool isInitialized;
+  final bool isPlaying;
+  final bool hasError;
+  final VideoPlayerController? controller;
+  final VoidCallback onTap;
+  final VoidCallback? onPlayPause;
+  final VoidCallback? onFullScreen;
+  final VoidCallback? onClose;
+
+  const _VideoCard({
+    required this.video,
+    required this.isActive,
+    required this.isInitialized,
+    required this.isPlaying,
+    required this.hasError,
+    required this.controller,
+    required this.onTap,
+    this.onPlayPause,
+    this.onFullScreen,
+    this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: isActive ? 140 : 110,
+      child: isActive ? _buildActivePlayer() : _buildPlaceholder(),
+    );
+  }
+
+  // ── Static placeholder (inactive card) ──
+
+  Widget _buildPlaceholder() {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF374151),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
           fit: StackFit.expand,
           children: [
-            // ── Video fills the container ──
-            Center(child: VideoPlayer(_controller)),
-
-            // ── Compact control bar at the bottom ──
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                height: 24,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.8),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    // Play / pause
-                    SizedBox(
-                      width: 24,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: Icon(
-                          _isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 14,
-                        ),
-                        onPressed: _togglePlayPause,
-                      ),
-                    ),
-
-                    // Current time
-                    Text(
-                      _formatDuration(_controller.value.position),
-                      style: const TextStyle(color: Colors.white, fontSize: 8),
-                    ),
-
-                    // Seek bar
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: VideoProgressIndicator(
-                          _controller,
-                          allowScrubbing: true,
-                          colors: const VideoProgressColors(
-                            playedColor: Colors.white,
-                            bufferedColor: Colors.white30,
-                            backgroundColor: Colors.white12,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                        ),
-                      ),
-                    ),
-
-                    // Total time
-                    Text(
-                      _formatDuration(_controller.value.duration),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: 8,
-                      ),
-                    ),
-
-                    // Full-screen / rotate button
-                    SizedBox(
-                      width: 24,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(
-                          Icons.fullscreen_rounded,
-                          color: Colors.white,
-                          size: 14,
-                        ),
-                        onPressed: _openFullscreen,
-                      ),
-                    ),
+            const ColoredBox(color: Color(0xFF374151)),
+            // Dark gradient overlay
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.1),
+                    Colors.black.withValues(alpha: 0.6),
                   ],
+                  stops: const [0.4, 1.0],
+                ),
+              ),
+            ),
+            // Centred play button
+            Center(
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: Color(0xCCFFFFFF),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Color(0xFF1F2937),
+                  size: 26,
                 ),
               ),
             ),
           ],
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  // ── Active video player ──
+
+  Widget _buildActivePlayer() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Video or error
+          if (hasError)
+            const Center(
+              child: Icon(Icons.videocam_off, color: Colors.white54, size: 32),
+            )
+          else if (isInitialized && controller != null)
+            VideoPlayer(controller!)
+          else
+            const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+
+          // Gradient overlay for controls
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.6),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Close button (top-right)
+          Positioned(
+            top: 4,
+            right: 4,
+            child: GestureDetector(
+              onTap: onClose,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: Color(0x99000000),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close, color: Colors.white, size: 16),
+              ),
+            ),
+          ),
+
+          // Play/pause overlay (center, only visible when paused)
+          if (!isPlaying && isInitialized)
+            Center(
+              child: GestureDetector(
+                onTap: onPlayPause,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: Color(0xCCFFFFFF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Color(0xFF1F2937),
+                    size: 26,
+                  ),
+                ),
+              ),
+            ),
+
+          // Full-screen button (bottom-right)
+          Positioned(
+            bottom: 4,
+            right: 4,
+            child: GestureDetector(
+              onTap: onFullScreen,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: Color(0x99000000),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.fullscreen,
+                  color: Colors.white,
+                  size: 16,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

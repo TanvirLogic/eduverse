@@ -29,7 +29,13 @@ class _SplashPageState extends State<SplashPage> {
 
     if (mounted) {
       if (isLoggedIn) {
-        Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
+        // Determine the correct profile page based on persisted role
+        final role = await authProvider.getUserRole();
+        if (role == 'MENTOR') {
+          Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
+        } else {
+          Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
+        }
       } else {
         Navigator.pushReplacementNamed(context, AppRoutes.login);
       }

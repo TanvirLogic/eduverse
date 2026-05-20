@@ -22,4 +22,16 @@ class TokenService {
 
   /// Removes all stored tokens (e.g. on logout).
   Future<void> clearTokens() => SecureStorage.clearTokens();
+
+  // ── Role persistence ────────────────────────────────────────────────
+
+  /// Persists the user's role ("STUDENT" or "MENTOR") so that the correct
+  /// profile page can be shown after app restarts without fetching the profile.
+  Future<void> saveUserRole(String role) => SecureStorage.saveUserRole(role);
+
+  /// Retrieves the persisted user role, or null if none was saved.
+  Future<String?> getUserRole() => SecureStorage.getUserRole();
+
+  /// Removes the persisted user role (called on logout).
+  Future<void> clearUserRole() => SecureStorage.clearUserRole();
 }

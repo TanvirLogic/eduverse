@@ -28,7 +28,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ),
         leading: Padding(
-          padding: const EdgeInsets.all(8.0),
+          padding: const EdgeInsets.only(left: 24),
           child: CircleAvatar(
             backgroundColor: const Color(0xFFF9FAFB),
             child: IconButton(
@@ -43,7 +43,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.all(8.0),
+            padding: const EdgeInsets.only(right: 24),
             child: CircleAvatar(
               backgroundColor: const Color(0xFFF9FAFB),
               child: IconButton(
@@ -65,7 +65,6 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
     );

@@ -60,10 +60,14 @@ class MentorMetricsBar extends StatelessWidget {
         ),
         if (location != null && location!.isNotEmpty) ...[
           const SizedBox(width: 14),
-          const Icon(
-            Icons.location_on_outlined,
-            size: 16,
-            color: Color(0xFF2563EB),
+          SvgPicture.asset(
+            Images.location,
+            width: 14,
+            height: 14,
+            colorFilter: const ColorFilter.mode(
+              Color(0xFF2563EB),
+              BlendMode.srcIn,
+            ),
           ),
           const SizedBox(width: 4),
           Text(
@@ -71,7 +75,7 @@ class MentorMetricsBar extends StatelessWidget {
             style: const TextStyle(
               fontSize: 13,
               color: Color(0xFF1F2937),
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ],

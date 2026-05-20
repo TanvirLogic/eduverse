@@ -103,7 +103,7 @@ class _ProfileBody extends StatelessWidget {
       appBar: const ProfileAppBar(),
       body: ListView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        padding: const EdgeInsets.only(left: 24, right: 24, top: 8, bottom: 24),
         children: [
           ProfileHeaderCard(student: profile),
           const SizedBox(height: 28),
@@ -135,6 +135,16 @@ class _LoadingAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 24),
+        child: const SizedBox.shrink(),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 24),
+          child: const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 

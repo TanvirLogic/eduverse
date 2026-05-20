@@ -34,7 +34,9 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
 | `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint |
+| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student) |
 | `EditProfileProvider` | [`edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Update profile fields (name, username, bio, social links, etc.) via `profile/update` endpoint (PUT) |
+| `EditProfilePage` | [`profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Reads profile data from **both** `StudentProfileProvider` and `MentorProfileProvider` (fallback chain) to pre-fill form fields — works regardless of which profile page navigated to it |
 
 ---
 
@@ -80,9 +82,17 @@ lib/
 │   │   │   └── presentation/
 │   │   │       └── pages/            # profile_editing_page.dart (EditProfilePage)
 │   │   │   └── widgets/              # social_link_form_blocK_ui.dart (SocialLinksFormBlockUi)
-│   │   └── mentor/                   # Mentor profile feature
+│   │   └── mentor/                   # Mentor profile feature (mirrors student structure, shares `profile/me` endpoint)
+│   │       ├── data/
+│   │       │   ├── datasources/      # MentorRemoteDataSource (profile/me via AuthHttpClient)
+│   │       │   └── repositories/     # MentorRepositoryImpl
+│   │       ├── domain/
+│   │       │   ├── repositories/     # MentorRepository (abstract)
+│   │       │   └── usecases/         # GetMentorProfileUseCase
 │   │       └── presentation/
-│   │           └── pages/            # mentor_profile_page.dart (MentorProfilePage)
+│   │           ├── pages/            # mentor_profile_page.dart (MentorProfilePage)
+│   │           ├── providers/        # MentorProfileProvider
+│   │           └── widgets/          # MentorHeroBanner, MentorIdentityHeader, MentorMetricsBar
 └── global/
     └── core/
         ├── config/                   # AppConfig (baseUrl, googleClientId, requestTimeout)
@@ -531,6 +541,28 @@ void refreshProfile(UserProfileEntity updatedProfile) {
 
 **Why this matters**: Without this sync, the old cache persists. Reopening the edit page calls `_initControllers()` which reads from the stale `StudentProfileProvider.profile`, showing social links that were already removed.
 
+### 4.10.1 Dual-Provider Fallback — Pre-filling Edit Form From Either Profile Page
+
+The [`EditProfilePage`](lib/features/profile/edit/presentation/profile_editing_page.dart:47) pre-fills form fields by reading the cached profile on init. Since the edit page can be navigated to from **both** [`StudentProfilePage`](lib/features/profile/student/presentation/pages/profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart), the pre-fill logic must fall back to [`MentorProfileProvider`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) when [`StudentProfileProvider`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) has no data cached:
+
+```dart
+// profile_editing_page.dart — _initControllers()
+final profile =
+    context.read<StudentProfileProvider>().profile ??
+    context.read<MentorProfileProvider>().profile;
+```
+
+This ensures that when a mentor user navigates to the edit page, their profile data is pre-filled even though `StudentProfileProvider` was never activated for their session. The same fallback applies to `socialPlatforms` used by the [`SocialLinksFormBlockUi`](lib/features/profile/edit/widgets/social_link_form_block_ui.dart):
+
+```dart
+socialPlatforms:
+    (context.read<StudentProfileProvider>().profile?.socialPlatforms ??
+        context.read<MentorProfileProvider>().profile?.socialPlatforms) ??
+    <String>[],
+```
+
+> **Why not a single provider?** Both `StudentProfileProvider` and `MentorProfileProvider` fetch from the same `profile/me` endpoint but are separate `ChangeNotifier`s with independent lifecycle. Using a fallback chain instead of merging them avoids breaking the existing feature-first separation and keeps each provider focused on its own profile page's needs.
+
 ### 4.11 Auth Interceptor Pattern — `AuthHttpClient`
 
 [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) is a custom `http.Client` implementation that wraps a raw inner client with automatic Bearer token injection, 401 interception, token refresh, and request retry. It is used for **all API calls except auth endpoints** (login, register, refresh, etc.).
@@ -585,6 +617,41 @@ request.send()  →  isAuthEndpoint?  →  YES → _inner.send() (skip)
 
 > **Important**: `AuthHttpClient` uses `implements http.Client` (not `extends`) because `http.Client` only provides factory constructors, making subclassing impossible.
 
+### 4.12 Role-Based Routing Pattern
+
+The app supports two user roles (`STUDENT` / `MENTOR`) and routes users to the correct profile page after login or splash auto-login.
+
+**Architecture**:
+
+1. **Role persistence** — The user's role is stored as a `"STUDENT"` or `"MENTOR"` string in `flutter_secure_storage` via [`SecureStorage.saveUserRole()`](lib/global/core/services/secure_storage.dart) / [`SecureStorage.getUserRole()`](lib/global/core/services/secure_storage.dart).
+2. **Role mapping** — The login API returns `role` as a String (`"STUDENT"` or `"MENTOR"`). [`UserModel.fromJson()`](lib/features/auth/data/models/user_model.dart:359) maps it to `int` (0 = STUDENT, 1 = MENTOR). [`UserEntity`](lib/features/auth/domain/entities/user_entity.dart) exposes `isMentor` / `isStudent` getters.
+3. **Proxy layer** — [`TokenService`](lib/global/core/services/token_service.dart) exposes `saveUserRole()`, `getUserRole()`, and `clearUserRole()` as convenience methods (delegating to `SecureStorage`), so providers never import `SecureStorage` directly.
+4. **Saving on auth success** — [`AuthProvider._saveUserRole()`](lib/features/auth/presentation/providers/auth_provider.dart) saves the role immediately after login, register, or Google sign-in completes successfully. [`AuthProvider.logout()`](lib/features/auth/presentation/providers/auth_provider.dart:261) calls `tokenService.clearUserRole()`.
+5. **Routing decision** — Both [`SplashPage`](lib/features/splash/presentation/screens/splash_page.dart) (after `tryRefreshToken()`) and [`LoginPage`](lib/features/auth/presentation/pages/login_page.dart) (after successful login) call `authProvider.getUserRole()` and navigate accordingly:
+   - `role == 'MENTOR'` > `AppRoutes.mentorProfilePage`
+   - `role == 'STUDENT'` > `AppRoutes.profilePage`
+
+```dart
+// In splash_page.dart — after tryRefreshToken() succeeds:
+final role = await authProvider.getUserRole();
+if (role == 'MENTOR') {
+  Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
+} else {
+  Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
+}
+```
+
+**`AuthProvider.getUserRole()` fallback logic**:
+```dart
+Future<String> getUserRole() async {
+  if (_user != null) {
+    return _user!.isMentor ? 'MENTOR' : 'STUDENT';
+  }
+  final storedRole = await tokenService.getUserRole();
+  return storedRole ?? 'STUDENT';  // default to STUDENT
+}
+```
+
 ---
 
 ## 5. Auth Endpoints Reference
@@ -612,9 +679,10 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 | Constant | Path | Description |
 |----------|------|-------------|
 | `StudentRemoteDataSource.getProfile()` | `profile/me` | Fetch authenticated student's profile |
+| `MentorRemoteDataSource.getProfile()` | `profile/me` | Fetch authenticated mentor's profile (same shared endpoint) |
 | `StudentRemoteDataSource.updateProfile()` | `profile/update` | Update authenticated student's profile (name, username, profession, bio, social links, etc.) |
 
-**Note**: Profile endpoints are called in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) which extends [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart). It uses `get()` (for `profile/me`) and `put()` (for `profile/update`) with Bearer token auth obtained from [`TokenService`](lib/global/core/services/token_service.dart) — the presentation layer never imports `SecureStorage` or `google_sign_in` directly.
+**Note**: Profile endpoints are called in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) / [`MentorRemoteDataSource`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) which extend [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart). They use `get()` (for `profile/me`) and `put()` (for `profile/update`) with Bearer token auth handled transparently by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) — the data sources never import `SecureStorage` or `TokenService` directly. Both student and mentor reuse the same [`UserProfileModel`](lib/features/profile/student/data/models/user_profile_model.dart) parsing.
 
 #### Profile Update Request Body
 The `profile/update` endpoint accepts a `POST` request with the following JSON body (all fields optional except at least one must be provided):
@@ -873,9 +941,12 @@ class SessionExpiredFailure extends Failure {
 | `AppRoutes.passwordSuccess` | `/password-success` | `PasswordSuccessPage` |
 | `AppRoutes.resetPassword` | `/reset-password` | `SetNewPasswordPage` |
 | `AppRoutes.profilePage` | `/profile` | `StudentProfilePage` |
+| `AppRoutes.mentorProfilePage` | `/mentor-profile` | `MentorProfilePage` |
 | `AppRoutes.editProfilePage` | `/edit-profile` | `EditProfilePage` |
 
 **Note**: [`main.dart`](lib/main.dart) currently has routing commented out and uses `home: StudentProfilePage()` for development. Restore routing when ready:
+
+**Role-based routing**: After login or splash auto-login, [`authProvider.getUserRole()`](lib/features/auth/presentation/providers/auth_provider.dart) determines which profile page to navigate to — `AppRoutes.mentorProfilePage` for MENTOR role, `AppRoutes.profilePage` for STUDENT role. See [§4.12](#412-role-based-routing-pattern).
 ```dart
 home: const StudentProfilePage(),  // ← replace with:
 // onGenerate: AppRoutes.onGenerateRoute,
@@ -905,6 +976,8 @@ home: const StudentProfilePage(),  // ← replace with:
 | Hardcoding profile mock data in the page itself | Mock data is not easily replaceable with real API data during integration | Keep mock data only as temporary lists in the page body, and rely on the Provider's data from the API |
 | Not using stable `ValueKey` for dynamic lists | `Dismissible` elements may not rebuild correctly when items are removed | Use `ValueKey` or `ObjectKey` in the parent widget for the list to ensure correct state re-binding |
 | Not handling 401 mid-session (raw `http.Client` without interceptor) | Expired tokens cause silent 401 failures — data sources manually handle Bearer tokens inconsistently, and there's no automatic refresh | Use `AuthHttpClient` (injected via DI) which automatically attaches Bearer tokens, intercepts 401s, refreshes the session, and retries the request; non-auth endpoints never handle tokens manually |
+| Async persistence inside `result.fold()` callback | `dartz`'s `fold()` does NOT await async callbacks. If token/role writes to SecureStorage are inside `fold()`'s success callback as `async` lambdas, the writes are fire-and-forget. The caller navigates to the profile page before tokens are durably stored, so `AuthHttpClient.send()` reads `null` from SecureStorage and sends the request **without a Bearer token**, causing "OperationError" from the server. | **Never put `await`-dependent side effects inside `fold()` callbacks.** Extract the sync result assignment (`_user = user`) inside `fold()`, then move all async persistence (`await _saveTokens()`, `await _saveUserRole()`) **after** `fold()` returns. Guard with `if (_user != null && _errorMessage == null)` to only persist on success. |
+| Edit form fields not pre-filled when navigating from mentor profile page | [`EditProfilePage`](lib/features/profile/edit/presentation/profile_editing_page.dart:47) reads exclusively from `StudentProfileProvider` to pre-fill fields. When a mentor user navigates to the edit page (where `MentorProfileProvider` has data but `StudentProfileProvider` is `null`), all form fields appear empty. | Use a fallback chain: `context.read<StudentProfileProvider>().profile ?? context.read<MentorProfileProvider>().profile` — this reads from whichever provider has the data without requiring a single merged provider. |
 
 ---
 
@@ -1086,7 +1159,19 @@ Before writing code, verify:
 | [`lib/features/profile/edit/widgets/social_link_form_block_ui.dart`](lib/features/profile/edit/widgets/social_link_form_block_ui.dart) | Reusable social links form block used by `EditProfilePage`; accepts parallel `platformControllers`/`urlControllers` lists plus `onAdd`/`onRemove` callbacks; renders labeled header + dynamic rows + "Add a Social link +" button |
 | [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
 | [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions; shows dynamic name from `context.watch<StudentProfileProvider>().profile?.name` with 'Profile' fallback |
-| [`lib/features/profile/mentor/presentation/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/mentor_profile_page.dart) | Mentor profile page using `ProfileVideo`/`ProfileCourse` entities from `user_profile_entity.dart` |
+| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets |
+| [`lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) | MentorRemoteDataSource — extends BaseRemoteDataSource, calls `get('profile/me')` and parses via `UserProfileModel.fromJson()` (shared model with student) |
+| [`lib/features/profile/mentor/domain/repositories/mentor_repository.dart`](lib/features/profile/mentor/domain/repositories/mentor_repository.dart) | MentorRepository (abstract) — declares `getProfile()` returning `Either<Failure, UserProfileEntity>` |
+| [`lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart`](lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart) | MentorRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `MentorRemoteDataSource.getProfile()` |
+| [`lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart`](lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart) | GetMentorProfileUseCase — implements `UseCase<UserProfileEntity, NoParams>`; no validation needed (no params) |
+| [`lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | MentorProfileProvider — ChangeNotifier with `fetchProfile()`, exposes `profile` getter with pass-throughs for `videos`/`courses`/`socialLinks` |
+| [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; shares `Images` constants with student |
+| [`lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart`](lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart) | MentorIdentityHeader — name, username, profession, bio, and stats row |
+| [`lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart`](lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart) | MentorMetricsBar — video count with `video_icon.svg` and course count with `book_icon.svg` using SvgPicture.asset + ColorFilter |
+| [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence + role persistence: `saveUserRole()`, `getUserRole()`, `clearUserRole()` methods added for role-based routing |
+| [`lib/global/core/services/token_service.dart`](lib/global/core/services/token_service.dart) | Proxy methods for role persistence: `saveUserRole()`, `getUserRole()`, `clearUserRole()` (delegates to SecureStorage) |
+| [`lib/features/auth/presentation/providers/auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Reference provider — now includes `_saveUserRole()` and `getUserRole()` for role-based routing; saves role after login/register/google-sign-in; clears role on logout |
+| [`lib/features/splash/presentation/screens/splash_page.dart`](lib/features/splash/presentation/screens/splash_page.dart) | SplashPage — role-based routing: reads role via `authProvider.getUserRole()` and navigates to mentor or student profile accordingly |
 | [`lib/features/profile/student/domain/usecases/update_profile_usecase.dart`](lib/features/profile/student/domain/usecases/update_profile_usecase.dart) | Use case for `profile/update`; implements `UseCase<UserProfileEntity, UpdateProfileParams>` with nullable-field params class (`toJson()` omits nulls) and `SocialLinkParam`; validates non-empty name/username |
 | [`lib/features/profile/student/presentation/providers/edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Provider for profile editing; calls `UpdateProfileUseCase` with `UpdateProfileParams`, handles loading/error/success states, shows toasts, exposes `isSuccess` for navigation |
 | [`lib/features/profile/edit/presentation/profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Edit profile UI page with `Consumer<EditProfileProvider>` integration; gender dropdown (`GenderSelectModule`, maps Male→"1"/Female→"0"); dynamic social link rows with add/remove via `_SocialLinkEntry` controllers; pre-fills from `StudentProfileProvider.profile` in `didChangeDependencies`; loading spinner on save button; auto-navigates back on success |
@@ -1101,4 +1186,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-20 (AuthHttpClient interceptor + SessionExpiredFailure)*
+*Last updated: 2026-05-20 (Mentor profile feature, role-based routing)*

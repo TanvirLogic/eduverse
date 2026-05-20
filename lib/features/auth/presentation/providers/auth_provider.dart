@@ -62,6 +62,8 @@ class AuthProvider extends ChangeNotifier {
       LoginParams(email: email, password: password),
     );
 
+    // Extract the result synchronously from fold() — fold() does NOT await
+    // async callbacks, so we isolate the sync portion first.
     result.fold(
       (failure) {
         _errorMessage = failure.message;
@@ -70,13 +72,25 @@ class AuthProvider extends ChangeNotifier {
           _user = UserEntity(id: '', email: email, firstName: '', lastName: '');
         }
       },
-      (user) async {
+      (user) {
         _user = user;
-        ToastService.showSuccess("Welcome back!");
-        _saveTokens(user);
-        appPreferences.saveLastEmail(email);
       },
     );
+
+    // ── Token persistence (awaited) ────────────────────────────────────
+    //
+    // Persisting tokens to SecureStorage is async.  We must await it here
+    // (outside fold()) so that by the time login() returns, the tokens are
+    // durably stored.  Otherwise, the caller (login_page.dart) navigates to
+    // MentorProfilePage/ProfilePage which immediately calls profile/me, and
+    // AuthHttpClient reads SecureStorage — if the write hasn't completed,
+    // no Bearer token is attached and the server returns "OperationError".
+    if (_user != null && _errorMessage == null) {
+      ToastService.showSuccess("Welcome back!");
+      await _saveTokens(_user!);
+      await _saveUserRole(_user!);
+      appPreferences.saveLastEmail(email);
+    }
 
     _isLoginLoading = false;
     notifyListeners();
@@ -116,14 +130,19 @@ class AuthProvider extends ChangeNotifier {
         _errorMessage = failure.message;
         ToastService.showError(failure.message);
       },
-      (user) async {
+      (user) {
         _user = user;
-        appPreferences.saveLastEmail(email);
-        ToastService.showSuccess(
-          "Registration successful. Please verify your email.",
-        );
       },
     );
+
+    // ── Role persistence (awaited) — same race-condition fix as login() ──
+    if (_user != null && _errorMessage == null) {
+      await _saveUserRole(_user!);
+      appPreferences.saveLastEmail(email);
+      ToastService.showSuccess(
+        "Registration successful. Please verify your email.",
+      );
+    }
 
     _isLoading = false;
     notifyListeners();
@@ -172,10 +191,15 @@ class AuthProvider extends ChangeNotifier {
         },
         (user) {
           _user = user;
-          ToastService.showSuccess("Welcome ${user.firstName}!");
-          _saveTokens(user);
         },
       );
+
+      // ── Token persistence (awaited) — same race-condition fix as login() ──
+      if (_user != null && _errorMessage == null) {
+        ToastService.showSuccess("Welcome ${_user!.firstName}!");
+        await _saveTokens(_user!);
+        await _saveUserRole(_user!);
+      }
     } catch (e) {
       _errorMessage = "Google Sign-In Error: ${e.toString()}";
       debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
@@ -255,17 +279,40 @@ class AuthProvider extends ChangeNotifier {
 
     // Always clear local tokens and user state, even if the API call fails
     await tokenService.clearTokens();
+    await tokenService.clearUserRole();
     _user = null;
 
     _isLoginLoading = false;
     notifyListeners();
   }
 
+  // ── Role helpers ──────────────────────────────────────────────────────
+
+  /// Returns the current user's role string ("STUDENT" or "MENTOR").
+  ///
+  /// Prefers the in-memory [_user] object. Falls back to persisted storage
+  /// so that the splash page can determine routing after app restarts.
+  Future<String> getUserRole() async {
+    if (_user != null) {
+      return _user!.isMentor ? 'MENTOR' : 'STUDENT';
+    }
+    final storedRole = await tokenService.getUserRole();
+    return storedRole ?? 'STUDENT';
+  }
+
+  /// Persists the user's role so that the correct profile page can be shown
+  /// after app restarts.
+  Future<void> _saveUserRole(UserEntity user) async {
+    if (user.role != null) {
+      await tokenService.saveUserRole(user.isMentor ? 'MENTOR' : 'STUDENT');
+    }
+  }
+
   // ── Helpers ───────────────────────────────────────────────────────────
 
-  void _saveTokens(UserEntity user) {
+  Future<void> _saveTokens(UserEntity user) async {
     if (user.token != null && user.refreshToken != null) {
-      tokenService.saveTokens(
+      await tokenService.saveTokens(
         accessToken: user.token!,
         refreshToken: user.refreshToken!,
       );

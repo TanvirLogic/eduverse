@@ -33,19 +33,25 @@ class UserEntity extends Equatable {
   /// Helper to get full name
   String get fullName => '$firstName $lastName'.trim();
 
+  /// Returns `true` if the user's role is MENTOR (role == 1).
+  bool get isMentor => role == 1;
+
+  /// Returns `true` if the user's role is STUDENT (role == 0).
+  bool get isStudent => role == 0;
+
   @override
   List<Object?> get props => [
-        id,
-        email,
-        firstName,
-        lastName,
-        token,
-        refreshToken,
-        phone,
-        avatarUrl,
-        city,
-        role,
-        emailVerified,
-        phoneVerified,
-      ];
+    id,
+    email,
+    firstName,
+    lastName,
+    token,
+    refreshToken,
+    phone,
+    avatarUrl,
+    city,
+    role,
+    emailVerified,
+    phoneVerified,
+  ];
 }

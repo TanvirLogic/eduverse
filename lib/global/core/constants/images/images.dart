@@ -11,4 +11,5 @@ class Images {
   static const String book_icon = 'assets/images/book_icon.svg';
   static const String verified_icon = 'assets/images/verified_icon.png';
   static const String video_icon = 'assets/images/video_icon.svg';
+  static const String location = 'assets/images/location.svg';
 }

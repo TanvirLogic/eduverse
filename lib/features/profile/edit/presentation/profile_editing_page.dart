@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../mentor/presentation/providers/mentor_profile_provider.dart';
 import '../../student/domain/usecases/update_profile_usecase.dart';
 import '../../student/presentation/providers/edit_profile_provider.dart';
 import '../../student/presentation/providers/student_profile_provider.dart';
@@ -16,6 +17,87 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
+  // Date picker helper — matches register page CalendarDatePicker
+  Future<void> _showDatePicker() async {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (BuildContext context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Container(
+          height: 450,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1F2937) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.grey[700] : Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                "Select Date of Birth",
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : Theme.of(context).primaryColor,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: Theme(
+                  data: Theme.of(context).copyWith(
+                    colorScheme: isDark
+                        ? ColorScheme.dark(
+                            primary: Theme.of(context).primaryColor,
+                            onPrimary: Colors.white,
+                            surface: const Color(0xFF1F2937),
+                            onSurface: Colors.white,
+                          )
+                        : ColorScheme.light(
+                            primary: Theme.of(context).primaryColor,
+                            onPrimary: Colors.white,
+                            onSurface: Colors.black,
+                          ),
+                    textTheme: Theme.of(context).textTheme.apply(
+                      bodyColor: isDark ? Colors.white : Colors.black,
+                      displayColor: isDark ? Colors.white : Colors.black,
+                    ),
+                  ),
+                  child: CalendarDatePicker(
+                    initialDate: _dobController.text.isNotEmpty
+                        ? DateTime.parse(_dobController.text)
+                        : DateTime.now().subtract(
+                            const Duration(days: 365 * 18),
+                          ),
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime.now(),
+                    onDateChanged: (DateTime picked) {
+                      final formattedDate =
+                          "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                      _dobController.text = formattedDate;
+                      Navigator.pop(context);
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // 1. TextEditingControllers for all editable fields
   late final TextEditingController _nameController;
   late final TextEditingController _usernameController;
@@ -44,7 +126,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   void _initControllers() {
-    final profile = context.read<StudentProfileProvider>().profile;
+    final profile =
+        context.read<StudentProfileProvider>().profile ??
+        context.read<MentorProfileProvider>().profile;
 
     _nameController = TextEditingController(text: profile?.name ?? '');
     _usernameController = TextEditingController(text: profile?.username ?? '');
@@ -73,6 +157,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
         );
       }
     }
+  }
+
+  /// Returns 80 for STUDENT role, 300 for MENTOR (or default).
+  int _resolveBioMaxLength() {
+    final studentProfile = context.read<StudentProfileProvider>().profile;
+    if (studentProfile?.role == 'STUDENT') return 80;
+    final mentorProfile = context.read<MentorProfileProvider>().profile;
+    if (mentorProfile?.role == 'MENTOR') return 300;
+    // Fallback — if somehow neither is available, check role string
+    return studentProfile?.role == 'STUDENT' ? 80 : 300;
   }
 
   /// Formats a [DateTime] as 'yyyy-MM-dd' for the text field.
@@ -203,9 +297,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   keyboardType: TextInputType.phone,
                 ),
                 const SizedBox(height: 20),
-                InputFieldModule(
-                  label: "Date of birth",
+                _DateOfBirthField(
                   controller: _dobController,
+                  onTap: _showDatePicker,
                 ),
                 const SizedBox(height: 20),
                 InputFieldModule(
@@ -220,7 +314,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   },
                 ),
                 const SizedBox(height: 20),
-                BioFieldModule(label: "Bio", controller: _bioController),
+                BioFieldModule(
+                  label: "Bio",
+                  controller: _bioController,
+                  maxLength: _resolveBioMaxLength(),
+                ),
                 const SizedBox(height: 20),
                 // ── Dynamic Social Links (via SocialLinksFormBlockUi) ──
                 SocialLinksFormBlockUi(
@@ -232,10 +330,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       .map((e) => e.urlController)
                       .toList(),
                   socialPlatforms:
-                      context
-                          .read<StudentProfileProvider>()
-                          .profile
-                          ?.socialPlatforms ??
+                      (context
+                              .read<StudentProfileProvider>()
+                              .profile
+                              ?.socialPlatforms ??
+                          context
+                              .read<MentorProfileProvider>()
+                              .profile
+                              ?.socialPlatforms) ??
                       <String>[],
                   onAdd: _addSocialLink,
                   onRemove: _removeSocialLink,
@@ -278,6 +380,70 @@ class _SocialLinkEntry {
     required this.platformController,
     required this.urlController,
   });
+}
+
+// =========================================================================
+// DATE OF BIRTH FIELD WITH CALENDAR PICKER
+// =========================================================================
+
+/// Tappable date-of-birth field that opens a [CalendarDatePicker] in a bottom
+/// sheet — matching the register page UX.
+class _DateOfBirthField extends StatelessWidget {
+  final TextEditingController controller;
+  final VoidCallback onTap;
+
+  const _DateOfBirthField({required this.controller, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const FieldLabelLabelAtom(label: "Date of birth"),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          readOnly: true,
+          onTap: onTap,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Color(0xFF1F2937),
+            fontWeight: FontWeight.w500,
+          ),
+          decoration: InputDecoration(
+            hintText: "Select your Date of Birth",
+            hintStyle: const TextStyle(
+              color: Color(0xFF9CA3AF),
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 16,
+            ),
+            suffixIcon: const Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: Icon(
+                Icons.calendar_today_outlined,
+                size: 20,
+                color: Color(0xFF9CA3AF),
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 // =========================================================================
@@ -432,29 +598,69 @@ class GenderSelectModule extends StatelessWidget {
   }
 }
 
-class BioFieldModule extends StatelessWidget {
+class BioFieldModule extends StatefulWidget {
   final String label;
   final TextEditingController controller;
+  final int maxLength;
 
   const BioFieldModule({
     super.key,
     required this.label,
     required this.controller,
+    this.maxLength = 300,
   });
 
   @override
+  State<BioFieldModule> createState() => _BioFieldModuleState();
+}
+
+class _BioFieldModuleState extends State<BioFieldModule> {
+  int _charCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _charCount = widget.controller.text.length;
+    widget.controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onTextChanged);
+    super.dispose();
+  }
+
+  void _onTextChanged() {
+    final newCount = widget.controller.text.length;
+    if (newCount != _charCount) {
+      setState(() => _charCount = newCount);
+    }
+  }
+
+  /// Returns a color based on how close the user is to the limit.
+  Color _counterColor(int count, int max) {
+    if (count >= max) return const Color(0xFFEF4444); // red
+    if (count >= max * 0.8) return const Color(0xFFF59E0B); // amber
+    return const Color(0xFF9CA3AF); // default gray
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final count = _charCount;
+    final max = widget.maxLength;
+    final counterColor = _counterColor(count, max);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            FieldLabelLabelAtom(label: label),
+            FieldLabelLabelAtom(label: widget.label),
             Text(
-              "${controller.text.length}/300",
-              style: const TextStyle(
-                color: Color(0xFF9CA3AF),
+              "$count/$max",
+              style: TextStyle(
+                color: counterColor,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),
@@ -463,9 +669,10 @@ class BioFieldModule extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextField(
-          controller: controller,
+          textInputAction: TextInputAction.done,
+          controller: widget.controller,
           maxLines: 4,
-          maxLength: 300,
+          maxLength: max,
           style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
           decoration: InputDecoration(
             hintText: "Tell us about yourself...",
@@ -484,8 +691,10 @@ class BioFieldModule extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(
-                color: Color(0xFF2563EB),
+              borderSide: BorderSide(
+                color: count >= max
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFF2563EB),
                 width: 1.5,
               ),
             ),
