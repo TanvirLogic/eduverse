@@ -1,56 +1,43 @@
 import 'package:http/http.dart' as http;
-import '../../../../../global/core/config/app_config.dart';
-import '../../../../../global/core/services/logger_service.dart';
-import '../../../../../global/core/services/secure_storage.dart';
+
+import '../../../../../global/core/data/base_remote_data_source.dart';
+import '../../../../../global/core/services/token_service.dart';
 import '../models/user_profile_model.dart';
-import 'dart:convert';
 
-class StudentRemoteDataSource {
-  final http.Client client;
+class StudentRemoteDataSource extends BaseRemoteDataSource {
+  final TokenService _tokenService;
 
-  StudentRemoteDataSource({required this.client});
+  StudentRemoteDataSource({
+    required http.Client client,
+    required TokenService tokenService,
+  }) : _tokenService = tokenService,
+       super(client: client);
 
   /// Fetches the authenticated student profile.
-  ///
-  /// Uses `profile/me` (not `student/profile`) and passes the access token
-  /// as a Bearer token in the Authorization header.
   Future<UserProfileModel> getProfile() async {
-    final response = await _get('profile/me');
-    final data = _extractData(response);
+    final token = await _tokenService.getAccessToken();
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token != null) headers['Authorization'] = 'Bearer $token';
+
+    final response = await get('profile/me', extraHeaders: headers);
+    final data = extractData(response);
     return UserProfileModel.fromJson(data);
   }
 
-  Future<Map<String, dynamic>> _get(String endpoint) async {
-    // ── Read access token from secure storage ──
-    final token = await SecureStorage.getAccessToken();
+  /// Updates the authenticated student's profile.
+  Future<UserProfileModel> updateProfile(
+    Map<String, dynamic> profileData,
+  ) async {
+    final token = await _tokenService.getAccessToken();
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token != null) headers['Authorization'] = 'Bearer $token';
 
-    final url = '${AppConfig.baseUrl}$endpoint';
-    AppLogger.logRequest('GET', url);
-
-    try {
-      final response = await client
-          .get(
-            Uri.parse(url),
-            headers: {
-              'Content-Type': 'application/json',
-              if (token != null) 'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(AppConfig.requestTimeout);
-
-      AppLogger.logResponse('GET', url, response.statusCode, response.body);
-      return jsonDecode(response.body) as Map<String, dynamic>;
-    } catch (e) {
-      AppLogger.logError('GET', url, e.toString());
-      if (e is Exception) rethrow;
-      throw Exception('Connection Error: Please check your internet');
-    }
-  }
-
-  Map<String, dynamic> _extractData(Map<String, dynamic> response) {
-    if (response['success'] == true && response['data'] != null) {
-      return response['data'] as Map<String, dynamic>;
-    }
-    throw Exception(response['message']?.toString() ?? 'Unknown error');
+    final response = await put(
+      'profile/update',
+      body: profileData,
+      extraHeaders: headers,
+    );
+    final data = extractData(response);
+    return UserProfileModel.fromJson(data);
   }
 }

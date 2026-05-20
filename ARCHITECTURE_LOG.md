@@ -31,7 +31,9 @@ All authentication endpoints follow this structure:
 
 ## ⚙️ State Management & DI
 - **Provider**: Chosen for its simplicity and efficiency in the Flutter ecosystem.
-- **Dependency Injection**: Centralized in [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart). Uses `ProxyProvider` to inject dependencies down the layers.
+- **Dependency Injection**: Centralized in [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart). Uses `ProxyProvider`/`ProxyProvider2` to inject dependencies down the layers following a 4-tier registration pattern: External deps (`Provider<T>`) → Data Sources (`ProxyProvider`/`ProxyProvider2`) → Repositories/UseCases (`ProxyProvider`) → UI Providers (`ChangeNotifierProvider`).
+- **TokenService**: [`TokenService`](lib/global/core/services/token_service.dart) wraps `flutter_secure_storage` under `global/core/services/` to prevent direct imports from the presentation layer. Injected into `AuthProvider`, `EmailVerificationProvider`, and `StudentRemoteDataSource`.
+- **GoogleSignInService**: [`GoogleSignInService`](lib/features/auth/data/services/google_sign_in_service.dart) encapsulates the Google Sign-In SDK in the data layer. Injected into `AuthProvider`, removing the direct `google_sign_in` import from the presentation layer.
 - **Three Focused Providers (Refactored)**: The original monolithic `AuthProvider` (479 lines) was split into three single-responsibility providers:
   1. **`AuthProvider`** ([`lib/features/auth/presentation/providers/auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart)) — Handles login, register, logout, Google sign-in, token refresh, password visibility toggle.
   2. **`EmailVerificationProvider`** ([`lib/features/auth/presentation/providers/email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart)) — Handles email verification and resend with 30-second cooldown timer.
@@ -158,7 +160,7 @@ All authentication endpoints follow this structure:
 
 ## 🛠️ Current Status
 - **Current Feature**: Auth (Login, Registration, Password Reset, Verification, Google Sign-In).
-- **Architecture Health**: Excellent. High modularity maintained across all features. Provider split eliminated God Object anti-pattern. All Clean Architecture boundaries respected.
+- **Architecture Health**: Excellent. High modularity maintained across all features. Provider split eliminated God Object anti-pattern. Global base classes (`BaseRemoteDataSource`, `BaseRepository`) eliminate data-layer duplication. Serialization mappers keep domain layer pure. `TokenService`/`GoogleSignInService` wrappers prevent presentation-layer infrastructure imports. 4-tier DI pattern ensures clean dependency chains. All Clean Architecture boundaries respected.
 
 ## 🏗️ Recent Architectural Decisions
 
@@ -179,11 +181,12 @@ All authentication endpoints follow this structure:
 - **Implementation**: Single static class with `baseUrl`, `googleClientId`, and `requestTimeout` constants
 - **Benefits**: Single source of truth for environment config, easy to switch between dev/staging/production
 
-### Helper Extraction — DRY Data Source & Repository
+### Helper Extraction — DRY Data Source & Repository (Refactored)
 - **Decision**: Extract shared patterns into helper methods
-- **Data Source**: Extracted `_post()` (shared POST request logic with logging, timeout, error handling) and `_extractData()` (parses the `success`/`data` API envelope). All 9 endpoints now use these helpers.
-- **Repository**: Extracted `_safeCall<T>()` wrapping try/catch with `Left(ServerFailure(...))` fallback. All repository methods are now concise one-liners.
-- **Benefits**: Eliminated ~100 lines of duplicated code, consistent error handling, easier to modify request logic globally
+- **Data Source**: Extracted shared HTTP helpers (`get()`, `post()`, `put()`, `extractData()`) into [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart) class under `global/core/data/`. All data sources (Auth, Student) extend this base class.
+- **Repository**: Extracted `safeCall<T>()` into [`BaseRepository`](lib/global/core/data/base_repository.dart) mixin under `global/core/data/`. All repository implementations use `with BaseRepository`.
+- **Why Public Methods**: Dart's `_` prefix makes methods **library-private (file-scoped)**, not class-private. Previous `_post()`/`_safeCall()` could not be used from other files via `extends` or `with`. Renamed to public methods to enable cross-file reuse.
+- **Benefits**: Eliminated ~100 lines of duplicated code, consistent error handling, reusable across features, easier to modify request logic globally
 
 ### Input Validation in Use Cases
 - **Decision**: Add input validation to all 9 use cases
@@ -215,6 +218,64 @@ All authentication endpoints follow this structure:
 - **Motivation**: `AuthProvider` was directly creating `AuthRemoteDataSource(http.Client())` for token refresh, violating Clean Architecture boundaries
 - **Implementation**: Created `RefreshTokenUseCase` that delegates to `AuthRepository.refreshToken()`. Added `refreshToken()` to the `AuthRepository` interface with `RefreshTokenResult` return type.
 - **Benefits**: Full Clean Architecture compliance, testable token refresh flow
+
+### Global Base Classes — Shared RemoteDataSource & Repository
+- **Decision**: Extract shared HTTP and error-handling logic into global base classes under [`global/core/data/`](lib/global/core/data/)
+- **Motivation**: Both `AuthRemoteDataSourceImpl` and `StudentRemoteDataSource` had identical HTTP request patterns (try-catch-log, JSON parsing, timeout, error handling). Similarly, `AuthRepositoryImpl` and `StudentRepositoryImpl` duplicated the same `try { return Right(...); } on Failure catch(e) { return Left(e); } catch(e) { return Left(ServerFailure(...)); }` pattern.
+- **Implementation**:
+  - [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart) — Shared class with public `get()`, `post()`, `put()`, and `extractData()` methods. All data sources extend this base class instead of duplicating HTTP logic.
+  - [`BaseRepository`](lib/global/core/data/base_repository.dart) — Shared mixin with `safeCall<T>()` method. All repository implementations use `with BaseRepository` for consistent error handling.
+- **Critical Dart Discovery**: Dart's `_` prefix makes methods **library-private (file-scoped)**, NOT class-private. Previous `_post()`/`_safeCall()` could not be used from other files via `extends` or `with`. All renamed to public methods (`post()`, `safeCall()`, etc.).
+- **Benefits**: ~100 lines of code eliminated, consistent error handling across features, single point of change for HTTP logic
+
+### Serialization Mappers — Separating Domain from Serialization
+- **Decision**: Extract JSON serialization logic from domain use cases into data-layer mappers
+- **Motivation**: `RegisterUseCase` contained `_paramsToJson()` and `UpdateProfileUseCase` contained `toJson()`, placing serialization concerns (a data-layer responsibility) inside the domain layer, violating Clean Architecture.
+- **Implementation**:
+  - [`register_params_mapper.dart`](lib/features/auth/data/mappers/register_params_mapper.dart) — Contains `registerParamsToJson(RegisterParams)` function. Called by `AuthRepositoryImpl` to serialize before API calls.
+  - [`update_profile_params_mapper.dart`](lib/features/auth/data/mappers/update_profile_params_mapper.dart) — Contains `updateProfileParamsToJson(UpdateProfileParams)` function. Called by `StudentRepositoryImpl` to serialize before API calls.
+- **Repository Signature Change**: `AuthRepository.register()` changed from `register(Map<String, dynamic>)` to `register(RegisterParams params)`. `StudentRepository.updateProfile()` changed from `updateProfile(Map<String, dynamic>)` to `updateProfile(UpdateProfileParams params)`. This means the domain layer now works exclusively with typed objects — raw JSON Maps never leak beyond the data layer.
+- **Benefits**: Domain layer has zero serialization logic, typed parameters throughout, cleaner Clean Architecture boundaries
+
+### GoogleSignInService & TokenService — Eliminating Presentation Layer SDK Imports
+- **Decision**: Wrap `google_sign_in` and `flutter_secure_storage` SDKs in service classes to prevent direct presentation-layer imports
+- **Motivation**: `AuthProvider` directly imported `google_sign_in` and `flutter_secure_storage`, and `RegisterPage` directly imported `SharedPreferences`. This violated Clean Architecture by coupling the presentation layer to infrastructure SDKs.
+- **Implementation**:
+  - [`GoogleSignInService`](lib/features/auth/data/services/google_sign_in_service.dart) — Encapsulates `GoogleSignIn` SDK logic in the auth data layer. `AuthProvider` now injects this service via DI instead of importing `google_sign_in` directly.
+  - [`TokenService`](lib/global/core/services/token_service.dart) — Wraps `SecureStorage` (which wraps `flutter_secure_storage`) under `global/core/services/`. Injected into `AuthProvider`, `EmailVerificationProvider`, and `StudentRemoteDataSource`. Presentation layer no longer imports any secure storage package.
+- **DI Pattern**: `TokenService` and `GoogleSignInService` are registered as simple `Provider<T>()` (external dependencies), while data sources use `ProxyProvider`/`ProxyProvider2` to receive them. This follows the 4-tier registration hierarchy.
+- **Benefits**: Presentation layer has zero infrastructure imports, easier testing (services can be mocked), cleaner architecture boundaries
+
+### Dead Code Removal — UserProfileEntity Cleanup
+- **Decision**: Remove 194 lines of commented-out dead code from [`UserProfileEntity`](lib/features/profile/student/domain/entities/user_profile_entity.dart)
+- **Motivation**: The file contained massive commented-out blocks of old legacy classes (Autogenerated, Data, Profile, Videos, Courses) that were never used. These were ~30% of the file's total content and caused confusion during navigation.
+- **Benefits**: Cleaner entity file, reduced cognitive load, no misleading dead code
+
+### Repository Serialization — Mapper Integration in Data Layer
+- **Decision**: `AuthRepositoryImpl` and `StudentRepositoryImpl` now call mapper functions before passing data to data sources
+- **Implementation**:
+  - `AuthRepositoryImpl.register()` calls `registerParamsToJson(params)` and passes the resulting `Map<String, dynamic>` to `AuthRemoteDataSource.register()`
+  - `StudentRepositoryImpl.updateProfile()` calls `updateProfileParamsToJson(params)` and passes the result to `StudentRemoteDataSource.updateProfile()`
+- **Motivation**: Previously, raw serialization was either in the domain layer or the presentation layer. Now, serialization happens in the data layer where it belongs.
+- **Benefits**: Clear responsibility separation, domain entities remain pure Dart objects without serialization concerns
+
+### 4-Tier Dependency Injection Pattern
+- **Decision**: Adopt a structured 4-tier DI registration hierarchy in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart)
+- **Tiers**:
+  1. **External Dependencies** — Registered with `Provider<T>(() => ...)`. Includes `http.Client`, `TokenService`, `GoogleSignInService`
+  2. **Data Sources** — Registered with `ProxyProvider<T, DataSource>()` or `ProxyProvider2<A, B, DataSource>()`. Receives external deps. Includes `AuthRemoteDataSource`, `StudentRemoteDataSource`
+  3. **Repositories & Use Cases** — Registered with `ProxyProvider<T, Interface>()`. Receives data sources. Includes `AuthRepository`, `StudentRepository`, all use cases
+  4. **UI Providers** — Registered with `ChangeNotifierProvider<T>()`. Receives use cases/services. Includes `AuthProvider`, `EmailVerificationProvider`, `PasswordResetProvider`
+- **ProxyProvider2 Usage**: `StudentRemoteDataSource` needs both `http.Client` and `TokenService`, requiring `ProxyProvider2<http.Client, TokenService, StudentRemoteDataSource>` instead of the standard `ProxyProvider`.
+- **Benefits**: Clear dependency chain, prevents circular dependencies, easy to swap implementations
+
+### AuthRepository Dead Method Removal
+- **Decision**: Remove `getCurrentUser()` from `AuthRepository` interface
+- **Motivation**: The method was declared in the abstract interface but never implemented in `AuthRepositoryImpl` and never called anywhere in the codebase. It was dead code in the contract.
+- **Benefits**: Cleaner interface, no misleading abstract methods
+
+### Completed Tasks Update
+- [x] **Clean Architecture Refactoring**: Extracted shared `BaseRemoteDataSource` and `BaseRepository` to `global/core/data/`. Created `TokenService` wrapper. Created `GoogleSignInService` in data layer. Extracted serialization to `mappers/`. Removed dead code from `UserProfileEntity`. Fixed AuthRepository/StudentRepository to use typed params. Applied 4-tier DI pattern. Removed all presentation-layer infrastructure imports. `flutter analyze` passes with 0 errors, 0 warnings.
 
 ### Smart Email Registration Error Handling
 - **Decision**: Move email already registered errors from toast messages to field-level validation

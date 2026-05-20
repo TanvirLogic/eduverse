@@ -26,7 +26,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | SVG Rendering | `flutter_svg` |
 | Video Playback | `video_player` |
 
-### 4 Focused Providers (Refactored from Monolith)
+### 5 Focused Providers (Refactored from Monolith)
 
 | Provider | File | Responsibilities |
 |----------|------|-----------------|
@@ -34,6 +34,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
 | `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint |
+| `EditProfileProvider` | [`edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Update profile fields (name, username, bio, social links, etc.) via `profile/update` endpoint (PUT) |
 
 ---
 
@@ -45,34 +46,40 @@ lib/
 │   ├── auth/                         # Login, Register, Password Recovery
 │   │   ├── data/
 │   │   │   ├── datasources/          # AuthRemoteDataSource + AuthEndpoints
+│   │   │   ├── mappers/              # registerParamsToJson(), updateProfileParamsToJson()
 │   │   │   ├── models/               # UserModel (fromJson → UserEntity)
-│   │   │   └── repositories/         # AuthRepositoryImpl
+│   │   │   ├── repositories/         # AuthRepositoryImpl
+│   │   │   └── services/             # GoogleSignInService (wraps google_sign_in SDK)
 │   │   ├── domain/
 │   │   │   ├── entities/             # UserEntity (Equatable)
 │   │   │   ├── repositories/         # AuthRepository (abstract)
-│   │   │   └── usecases/             # 10 use cases (Login, Register, etc.)
+│   │   │   └── usecases/             # 11 use cases (Login, Register, GoogleSignIn, etc.)
 │   │   └── presentation/
 │   │       ├── pages/                # login, register, verification, etc.
 │   │       ├── providers/            # AuthProvider, EmailVerificationProvider, PasswordResetProvider
-│   │       └── widgets/              # CustomTextField, AuthButton, etc.
+│   │       └── widgets/              # CustomTextField, AuthButton
 │   ├── home/                         # Home screen
 │   ├── splash/                       # Splash page (auto-login via token refresh)
 │   ├── profile/
 │   │   ├── student/                  # Student profile feature
 │   │   │   ├── data/
-│   │   │   │   ├── datasources/      # StudentRemoteDataSource (profile/me endpoint)
+│   │   │   │   ├── datasources/      # StudentRemoteDataSource (profile/me, profile/update)
 │   │   │   │   ├── models/           # UserProfileModel (parses nested API data.profile)
 │   │   │   │   └── repositories/     # StudentRepositoryImpl, MockStudentRepositoryImpl
 │   │   │   ├── domain/
 │   │   │   │   ├── entities/         # UserProfileEntity, ProfileVideo, ProfileCourse
 │   │   │   │   ├── repositories/     # StudentRepository (abstract)
-│   │   │   │   └── usecases/         # GetProfileUseCase
+│   │   │   │   └── usecases/         # GetProfileUseCase, UpdateProfileUseCase
 │   │   │   └── presentation/
 │   │   │       ├── pages/            # profile_page.dart (StudentProfilePage)
-│   │   │       ├── providers/        # StudentProfileProvider
-│   │   │       └── widgets/          # ProfileHeaderCard, SkillBadgesRow, SocialLinksRow,
+│   │   │       ├── providers/        # StudentProfileProvider, EditProfileProvider
+│   │   │   └── widgets/          # ProfileHeaderCard, SkillBadgesRow, SocialLinksRow,
 │   │   │                             # VideosHorizontalListView, CompletedCoursesVerticalListView,
 │   │   │                             # SectionHeader, ProfileAppBar
+│   │   ├── edit/                     # Profile editing feature (uses student domain)
+│   │   │   └── presentation/
+│   │   │       └── pages/            # profile_editing_page.dart (EditProfilePage)
+│   │   │   └── widgets/              # social_link_form_blocK_ui.dart (SocialLinksFormBlockUi)
 │   │   └── mentor/                   # Mentor profile feature
 │   │       └── presentation/
 │   │           └── pages/            # mentor_profile_page.dart (MentorProfilePage)
@@ -80,10 +87,13 @@ lib/
     └── core/
         ├── config/                   # AppConfig (baseUrl, googleClientId, requestTimeout)
         ├── constants/ images/        # Image asset paths
+        ├── data/                     # Shared base classes
+        │   ├── base_remote_data_source.dart  # BaseRemoteDataSource with post()/get()/put()/extractData()
+        │   └── base_repository.dart          # BaseRepository mixin with safeCall<T>()
         ├── di/                       # ProviderSetup (centralized DI)
         ├── error/                    # Failure (Equatable), ServerFailure, ValidationFailure, CacheFailure
         ├── routes/                   # AppRoutes (named routes + onGenerateRoute)
-        ├── services/                 # AppLogger, ToastService, SecureStorage, AppPreferences
+        ├── services/                 # AppLogger, ToastService, SecureStorage, AppPreferences, TokenService
         ├── theme/                    # AppTheme (light + dark, Urbanist font)
         └── usecase/                  # UseCase<Type, Params> abstract + NoParams
 ```
@@ -101,9 +111,9 @@ UseCase (validates input) e.g. LoginUseCase.call(LoginParams)
   ↓  calls
 Repository Interface     e.g. AuthRepository.login(email, password)
   ↓  implemented by
-Repository Implementation e.g. AuthRepositoryImpl (uses _safeCall<T>())
+Repository Implementation e.g. AuthRepositoryImpl (with BaseRepository mixin → safeCall<T>())
   ↓  calls
-Remote Data Source        e.g. AuthRemoteDataSourceImpl (uses _post())
+Remote Data Source        e.g. AuthRemoteDataSourceImpl (extends BaseRemoteDataSource → post())
   ↓  uses
 http.Client
   ↓
@@ -128,16 +138,21 @@ Provider → notifyListeners() → UI rebuilds
    - Repository interface (abstract class, methods return `Either<Failure, ...>`)
    - Use Cases (one per operation, `implements UseCase<Type, Params>`)
 3. **Data second**:
-   - Model (extends Entity if serialization needed, adds `fromJson`)
-   - Remote Data Source (API calls using `_post()`/`_get()` helper)
-   - Repository Implementation (implements interface, uses `_safeCall<T>()`)
+   - **Model** (extends Entity if serialization needed, adds `fromJson`/`toJson`)
+   - **Mapper** (if use case receives typed Params, create a mapper to convert Params → JSON for API)
+   - **Service** (wrap SDK/platform dependencies — e.g. `GoogleSignInService`, `TokenService` — so presentation never imports them directly)
+   - **Remote Data Source** (extends [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart) → use `post()`/`get()`/`put()` helpers)
+   - **Repository Implementation** (implements interface, uses [`BaseRepository`](lib/global/core/data/base_repository.dart) mixin → `safeCall<T>()`)
 4. **Presentation last**:
-   - Provider (extends `ChangeNotifier`)
+   - Provider (extends `ChangeNotifier`, injects UseCases + any services via constructor)
    - Pages (UI)
    - Widgets (reusable components)
 5. **Register DI** in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart):
-   - UseCase → `ProxyProvider`
-   - UI Provider → `ChangeNotifierProvider` with `Provider.of<>()` inside `create:`
+   - External dependencies → `Provider<T>` (e.g. `http.Client`, `TokenService`, `GoogleSignInService`)
+   - Data Sources → `ProxyProvider` (or `ProxyProvider2` for multi-dependency)
+   - Repositories → `ProxyProvider`
+   - Use Cases → `ProxyProvider`
+   - UI Providers → `ChangeNotifierProvider` with `Provider.of<>()` inside `create:`
 
 ### 4.2 Use Case Pattern — `implements` (NOT `extends`)
 
@@ -177,41 +192,44 @@ class LoginUseCase implements UseCase<UserEntity, LoginParams> {
 }
 ```
 
-### 4.3 Data Source — `_post()` / `_get()` Helpers
+### 4.3 Shared Base Classes
 
-The auth data source uses `_post()` and `_extractData()` helpers shared by all 10 endpoints. The profile data source uses a `_get()` helper for its GET-only endpoint.
+All remote data sources extend [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart) which provides public `post()`, `get()`, `put()`, and `extractData()` methods. This avoids duplicating HTTP logic across features.
+
+#### BaseRemoteDataSource (public helpers)
 
 ```dart
-Future<Map<String, dynamic>> _post(
-  String endpoint, {
-  Map<String, dynamic>? body,                // ← named optional param
-}) async {
-  final url = '${AppConfig.baseUrl}$endpoint';
-  AppLogger.logRequest('POST', url, body: body);  // ← actual method name
-  try {
-    final response = await client
-        .post(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
-          body: body != null ? json.encode(body) : null,
-        )
-        .timeout(AppConfig.requestTimeout);
-    AppLogger.logResponse('POST', url, response.statusCode, response.body);
-    return json.decode(response.body) as Map<String, dynamic>;
-  } catch (e) {
-    AppLogger.logError('POST', url, e.toString());
-    if (e is ServerFailure) rethrow;
-    throw ServerFailure('Connection Error: Please check your internet');
-  }
-}
+class BaseRemoteDataSource {
+  final http.Client client;
+  BaseRemoteDataSource({required this.client});
 
-Map<String, dynamic> _extractData(Map<String, dynamic> responseBody) {
-  if (responseBody['success'] == true) {
-    return responseBody['data'] as Map<String, dynamic>? ?? {};
-  }
-  final message = responseBody['message']?.toString() ?? 'Request failed';
-  // Handle validation errors structure
-  if (responseBody['errors'] != null) {
+  Map<String, String> get defaultHeaders => {
+    'Content-Type': 'application/json',
+  };
+
+  Future<Map<String, dynamic>> get(
+    String endpoint, {
+    Map<String, String>? extraHeaders,
+  }) async { ... }
+
+  Future<Map<String, dynamic>> post(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    Map<String, String>? extraHeaders,
+  }) async { ... }
+
+  Future<Map<String, dynamic>> put(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    Map<String, String>? extraHeaders,
+  }) async { ... }
+
+  Map<String, dynamic> extractData(Map<String, dynamic> responseBody) {
+    if (responseBody['success'] == true) {
+      return responseBody['data'] as Map<String, dynamic>? ?? {};
+    }
+    final message = responseBody['message']?.toString() ?? 'Request failed';
+    if (responseBody['errors'] != null) {
     final errors = responseBody['errors'] as Map<String, dynamic>;
     for (final value in errors.values) {
       if (value is List && value.isNotEmpty) {
@@ -223,37 +241,47 @@ Map<String, dynamic> _extractData(Map<String, dynamic> responseBody) {
 }
 ```
 
-#### Profile `_get()` Helper (GET with Bearer Token)
+#### Bearer Token via TokenService (Profile Data Source)
 
-The [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) uses a `_get()` helper specific to the profile feature. It obtains the Bearer token from [`SecureStorage.getAccessToken()`](lib/global/core/services/secure_storage.dart) — the token is set by the auth flow (login/splash auto-login).
+The [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) extends `BaseRemoteDataSource` and injects [`TokenService`](lib/global/core/services/token_service.dart) for Bearer token auth. Unlike the auth data source (which doesn't need tokens for login/register), the profile data source passes the access token via `extraHeaders`.
 
 ```dart
-Future<Map<String, dynamic>> _get(String endpoint) async {
-  final token = await SecureStorage.getAccessToken();
-  final url = '${AppConfig.baseUrl}$endpoint';
-  AppLogger.logRequest('GET', url);
-  try {
-    final response = await client.get(
-      Uri.parse(url),
-      headers: {
-        'Content-Type': 'application/json',
+class StudentRemoteDataSource extends BaseRemoteDataSource {
+  final TokenService tokenService;
+  StudentRemoteDataSource({
+    required http.Client client,
+    required this.tokenService,
+  }) : super(client: client);
+
+  Future<UserProfileModel> getProfile() async {
+    final token = await tokenService.getAccessToken();
+    final body = await get(
+      '${AppConfig.baseUrl}profile/me',
+      extraHeaders: {
         if (token != null) 'Authorization': 'Bearer $token',
       },
-    ).timeout(AppConfig.requestTimeout);
-    AppLogger.logResponse('GET', url, response.statusCode, response.body);
-    return jsonDecode(response.body) as Map<String, dynamic>;
-  } catch (e) {
-    AppLogger.logError('GET', url, e.toString());
-    if (e is Exception) rethrow;
-    throw Exception('Connection Error: Please check your internet');
+    );
+    return UserProfileModel.fromJson(extractData(body));
+  }
+
+  Future<UserProfileModel> updateProfile(Map<String, dynamic> data) async {
+    final token = await tokenService.getAccessToken();
+    final body = await put(
+      '${AppConfig.baseUrl}profile/update',
+      body: data,
+      extraHeaders: {
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+    );
+    return UserProfileModel.fromJson(extractData(body));
   }
 }
 ```
 
-The profile data source does NOT use `_extractData()` — it directly parses the nested structure in the model's `fromJson`:
-- Extracts `data.profile` sub-object (falls back to entire `data` if no `profile` key)
-- Reads `data.social_platforms`, `data.videos`, `data.courses` from top-level data
-- Passes parsed JSON to [`UserProfileModel.fromJson()`](lib/features/profile/student/data/models/user_profile_model.dart)
+The `extractData()` method from `BaseRemoteDataSource` parses the response envelope:
+- Checks `response['success'] == true && response['data'] != null`
+- Returns `response['data']` — the raw nested JSON
+- The model's `fromJson` then extracts `data.profile` sub-object, `data.social_platforms`, `data.videos`, `data.courses`
 
 ### 4.4 Abstract Data Source Interface
 
@@ -262,7 +290,7 @@ The data source interface (`AuthRemoteDataSource`) declares all method signature
 ```dart
 abstract class AuthRemoteDataSource {
   Future<UserModel> login(String email, String password);
-  Future<UserModel> register(Map<String, dynamic> userData);
+  Future<UserModel> register(Map<String, dynamic> userData);   // raw JSON from mapper
   Future<UserModel> verifyEmail(String email, String code);
   Future<String> resendEmailVerification(String email);
   Future<Map<String, String>> refreshToken(String refreshToken);
@@ -274,27 +302,31 @@ abstract class AuthRemoteDataSource {
 }
 ```
 
-### 4.5 Repository — `_safeCall<T>()` Helper
+### 4.5 Repository — `BaseRepository` mixin with `safeCall<T>()`
 
-`_safeCall` catches `Failure` types separately from generic exceptions:
+All repository implementations use the [`BaseRepository`](lib/global/core/data/base_repository.dart) mixin which provides a public `safeCall<T>()` method. **Crucially, this is a public method (not `_safeCall`) because Dart's `_` prefix makes methods file-scoped, not class-private** — a mixin's private methods cannot be used by classes in other files that apply the mixin.
 
 ```dart
-Future<Either<Failure, T>> _safeCall<T>(Future<T> Function() call) async {
-  try {
-    return Right(await call());
-  } on Failure catch (e) {          // ← catches typed failures first
-    return Left(e);
-  } catch (e) {
-    return Left(ServerFailure(e.toString()));
+mixin BaseRepository {
+  Future<Either<Failure, T>> safeCall<T>(Future<T> Function() call) async {
+    try {
+      return Right(await call());
+    } on Failure catch (e) {          // ← catches typed failures first
+      return Left(e);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
   }
 }
 ```
 
 Every repository method is a one-liner:
 ```dart
-@override
-Future<Either<Failure, UserEntity>> login(String email, String password) =>
-    _safeCall(() => remoteDataSource.login(email, password));
+class AuthRepositoryImpl with BaseRepository implements AuthRepository {
+  @override
+  Future<Either<Failure, UserEntity>> login(String email, String password) =>
+      safeCall(() => remoteDataSource.login(email, password));
+}
 ```
 
 ### 4.6 Model Pattern — Extending Entity
@@ -381,18 +413,44 @@ class MyFeatureProvider extends ChangeNotifier {
 
 ### 4.8 DI Registration Pattern
 
-In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart), use cases are registered with `ProxyProvider` and UI providers with `ChangeNotifierProvider`:
+In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart), dependencies are registered in 4 tiers:
 
+**Tier 1 — External Dependencies** (`Provider<T>`): No dependencies on other providers.
 ```dart
-// ── UseCase registration (ProxyProvider) ──
+Provider<http.Client>(create: (_) => http.Client()),
+Provider<TokenService>(create: (_) => TokenService()),
+Provider<GoogleSignInService>(create: (_) => GoogleSignInService()),
+```
+
+**Tier 2 — Data Sources** (`ProxyProvider` or `ProxyProvider2`): Depend on external deps.
+```dart
+ProxyProvider<http.Client, AuthRemoteDataSource>(
+  update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
+),
+ProxyProvider2<http.Client, TokenService, StudentRemoteDataSource>(
+  update: (_, client, tokenService, __) =>
+      StudentRemoteDataSource(client: client, tokenService: tokenService),
+),
+```
+
+**Tier 3 — Repositories** / **Use Cases** (`ProxyProvider`): Depend on data sources.
+```dart
+ProxyProvider<AuthRemoteDataSource, AuthRepository>(
+  update: (_, remoteDataSource, __) =>
+      AuthRepositoryImpl(remoteDataSource: remoteDataSource),
+),
 ProxyProvider<AuthRepository, LoginUseCase>(
   update: (_, repository, __) => LoginUseCase(repository),
 ),
+```
 
-// ── UI Provider registration (ChangeNotifierProvider + Provider.of<>) ──
+**Tier 4 — UI Providers** (`ChangeNotifierProvider`): Depend on use cases + services.
+```dart
 ChangeNotifierProvider(
   create: (context) => AuthProvider(
     loginUseCase: Provider.of<LoginUseCase>(context, listen: false),
+    googleSignInService: Provider.of<GoogleSignInService>(context, listen: false),
+    tokenService: Provider.of<TokenService>(context, listen: false),
     // ...
   ),
 ),
@@ -460,8 +518,39 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 | Constant | Path | Description |
 |----------|------|-------------|
 | `StudentRemoteDataSource.getProfile()` | `profile/me` | Fetch authenticated student's profile |
+| `StudentRemoteDataSource.updateProfile()` | `profile/update` | Update authenticated student's profile (name, username, profession, bio, social links, etc.) |
 
-**Note**: Profile endpoint is called via `GET /profile/me` in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart). The data source uses a `_get()` helper specific to the profile feature (simpler than auth's `_post()` since it's a GET-only operation). Authentication is handled via Bearer token obtained from [`SecureStorage.getAccessToken()`](lib/global/core/services/secure_storage.dart).
+**Note**: Profile endpoints are called in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) which extends [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart). It uses `get()` (for `profile/me`) and `put()` (for `profile/update`) with Bearer token auth obtained from [`TokenService`](lib/global/core/services/token_service.dart) — the presentation layer never imports `SecureStorage` or `google_sign_in` directly.
+
+#### Profile Update Request Body
+The `profile/update` endpoint accepts a `POST` request with the following JSON body (all fields optional except at least one must be provided):
+
+```json
+{
+  "name": "John Doe",
+  "username": "john_doe",
+  "profession": "Software Engineer",
+  "dob": "2024-05-16",
+  "bio": "I love building things with code",
+  "country": "Bangladesh",
+  "phone": "+8801712345678",
+  "gender": "1",
+  "socialLinks": [
+    { "platform": "github", "url": "https://github.com/johndoe" },
+    { "platform": "facebook", "url": "https://facebook.com/johndoe" }
+  ]
+}
+```
+
+**Request body rules**:
+- All top-level fields (`name`, `username`, `profession`, `dob`, `bio`, `country`, `phone`, `gender`) are optional — only provided fields are included in the payload
+- `socialLinks` is an optional array of objects with `platform` (string) and `url` (string) keys
+- `gender` values: `"1"` for Male, `"0"` for Female
+- `dob` format: `"YYYY-MM-DD"` string
+- Empty optional fields are omitted from the payload entirely (not sent as empty strings)
+
+#### Profile Update Response
+The `profile/update` endpoint returns the **same response shape** as `profile/me` — the full updated profile under `data.profile`:
 
 #### Profile API Response Shape
 The `profile/me` endpoint returns a nested JSON structure:
@@ -684,6 +773,7 @@ class ValidationFailure extends Failure { ... }
 | `AppRoutes.passwordSuccess` | `/password-success` | `PasswordSuccessPage` |
 | `AppRoutes.resetPassword` | `/reset-password` | `SetNewPasswordPage` |
 | `AppRoutes.profilePage` | `/profile` | `StudentProfilePage` |
+| `AppRoutes.editProfilePage` | `/edit-profile` | `EditProfilePage` |
 
 **Note**: [`main.dart`](lib/main.dart) currently has routing commented out and uses `home: StudentProfilePage()` for development. Restore routing when ready:
 ```dart
@@ -846,7 +936,7 @@ Before writing code, verify:
 - [ ] **Input validation?** All use cases validate params before calling repository
 - [ ] **Consumer optimized?** State-dependent widgets use `Consumer<T>`
 - [ ] **AppConfig used?** No hardcoded URLs or timeouts
-- [ ] **Helpers used?** `_post()`/`_extractData()` in data source, `_safeCall<T>()` in repository
+- [ ] **Helpers used?** `_post()`/`_put()`/`_extractData()` in data source, `_safeCall<T>()` in repository
 - [ ] **Equatable?** `Failure` extends `Equatable`
 - [ ] **Toasts centralized?** Provider handles all toasts, not pages
 - [ ] **`implements UseCase`** (not `extends UseCase`)
@@ -877,8 +967,8 @@ Before writing code, verify:
 | [`lib/features/auth/domain/usecases/login_usecase.dart`](lib/features/auth/domain/usecases/login_usecase.dart) | Reference use case with `implements` pattern |
 | [`lib/features/auth/domain/entities/user_entity.dart`](lib/features/auth/domain/entities/user_entity.dart) | Reference entity (Equatable) |
 | [`lib/features/auth/data/models/user_model.dart`](lib/features/auth/data/models/user_model.dart) | Reference model (extends entity, fromJson) |
-| [`lib/features/profile/student/domain/entities/user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart) | `UserProfileEntity` with nested `ProfileVideo`/`ProfileCourse` domain entities; `id` is `int`, nullable fields for phone/dob/gender/avatarUrl/coverUrl/bio/profession/country |
-| [`lib/features/profile/student/data/datasources/student_remote_data_source.dart`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) | Profile GET-only data source with `_get()` helper; calls `profile/me` endpoint with Bearer token from `SecureStorage` |
+| [`lib/features/profile/student/domain/entities/user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart) | `UserProfileEntity` with nested `SocialLink` (platform+url), `ProfileVideo`, `ProfileCourse` domain entities; `id` is `int`, nullable fields for phone/dob/gender/avatarUrl/coverUrl/bio/profession/country; `socialLinks` is `List<SocialLink>` (was `List<String>`) |
+| [`lib/features/profile/student/data/datasources/student_remote_data_source.dart`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) | Profile data source with `_get()` (for `profile/me`), `_post()` (legacy), and `_put()` (for `profile/update`) helpers; all use shared `_headers()` for Bearer token from `SecureStorage` |
 | [`lib/features/profile/student/data/models/user_profile_model.dart`](lib/features/profile/student/data/models/user_profile_model.dart) | Parses nested API response: `data.profile` sub-object + `data.social_platforms`/`data.videos`/`data.courses` arrays |
 | [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `_safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
 | [`lib/features/profile/student/domain/usecases/get_profile_usecase.dart`](lib/features/profile/student/domain/usecases/get_profile_usecase.dart) | Use case for `profile/me`; implements `UseCase<UserProfileEntity, NoParams>` |
@@ -889,9 +979,13 @@ Before writing code, verify:
 | [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Accepts `List<String> platforms` parameter; maps platform names to icons via `_iconFor()`; returns `SizedBox.shrink()` for empty list |
 | [`lib/features/profile/student/presentation/widgets/video_list_section.dart`](lib/features/profile/student/presentation/widgets/video_list_section.dart) | Horizontal video cards; accepts `List<ProfileVideo>` domain entities directly (no separate presentation data class) |
 | [`lib/features/profile/student/presentation/widgets/completed_courses_list.dart`](lib/features/profile/student/presentation/widgets/completed_courses_list.dart) | Vertical list of completed course items; accepts `List<ProfileCourse>` domain entities directly (no separate presentation data class) |
+| [`lib/features/profile/edit/widgets/social_link_form_block_ui.dart`](lib/features/profile/edit/widgets/social_link_form_block_ui.dart) | Reusable social links form block used by `EditProfilePage`; accepts parallel `platformControllers`/`urlControllers` lists plus `onAdd`/`onRemove` callbacks; renders labeled header + dynamic rows + "Add a Social link +" button |
 | [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
 | [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions; shows dynamic name from `context.watch<StudentProfileProvider>().profile?.name` with 'Profile' fallback |
 | [`lib/features/profile/mentor/presentation/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/mentor_profile_page.dart) | Mentor profile page using `ProfileVideo`/`ProfileCourse` entities from `user_profile_entity.dart` |
+| [`lib/features/profile/student/domain/usecases/update_profile_usecase.dart`](lib/features/profile/student/domain/usecases/update_profile_usecase.dart) | Use case for `profile/update`; implements `UseCase<UserProfileEntity, UpdateProfileParams>` with nullable-field params class (`toJson()` omits nulls) and `SocialLinkParam`; validates non-empty name/username |
+| [`lib/features/profile/student/presentation/providers/edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Provider for profile editing; calls `UpdateProfileUseCase` with `UpdateProfileParams`, handles loading/error/success states, shows toasts, exposes `isSuccess` for navigation |
+| [`lib/features/profile/edit/presentation/profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Edit profile UI page with `Consumer<EditProfileProvider>` integration; gender dropdown (`GenderSelectModule`, maps Male→"1"/Female→"0"); dynamic social link rows with add/remove via `_SocialLinkEntry` controllers; pre-fills from `StudentProfileProvider.profile` in `didChangeDependencies`; loading spinner on save button; auto-navigates back on success |
 
 ---
 
@@ -903,4 +997,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-19*
+*Last updated: 2026-05-20*

@@ -46,26 +46,7 @@ class RegisterUseCase implements UseCase<UserEntity, RegisterParams> {
     if (params.username.isEmpty)
       return Left(ValidationFailure('Username is required'));
 
-    // Convert to JSON in the data layer via a helper
-    final userData = _paramsToJson(params);
-    return await repository.register(userData);
-  }
-
-  /// Convert params to JSON map (data-layer concern, kept here for simplicity).
-  /// In a larger app, move this to a separate mapper in the data layer.
-  Map<String, dynamic> _paramsToJson(RegisterParams params) {
-    final data = <String, dynamic>{
-      'name': params.name,
-      'username': params.username,
-      'email': params.email,
-      'dob': params.dob,
-      'password': params.password,
-      'gender': params.gender,
-      'role': params.role,
-    };
-    if (params.phone != null && params.phone!.isNotEmpty) {
-      data['phone'] = params.phone;
-    }
-    return data;
+    // Delegate serialization to the data layer via the repository
+    return await repository.register(params);
   }
 }

@@ -19,11 +19,15 @@ import '../../../features/profile/student/data/datasources/student_remote_data_s
 import '../../../features/profile/student/data/repositories/student_repository_impl.dart';
 import '../../../features/profile/student/domain/repositories/student_repository.dart';
 import '../../../features/profile/student/domain/usecases/get_profile_usecase.dart';
+import '../../../features/profile/student/domain/usecases/update_profile_usecase.dart';
 import '../../../features/profile/student/presentation/providers/student_profile_provider.dart';
+import '../../../features/profile/student/presentation/providers/edit_profile_provider.dart';
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/auth/presentation/providers/email_verification_provider.dart';
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
 import '../services/app_preferences.dart';
+import '../services/token_service.dart';
+import '../../../features/auth/data/services/google_sign_in_service.dart';
 
 /// Centralized provider setup for Dependency Injection and State Management.
 class ProviderSetup {
@@ -37,14 +41,17 @@ class ProviderSetup {
 
   static final List<SingleChildWidget> _externalDependencies = [
     Provider<http.Client>(create: (_) => http.Client()),
+    Provider<TokenService>(create: (_) => TokenService()),
+    Provider<GoogleSignInService>(create: (_) => GoogleSignInService()),
   ];
 
   static final List<SingleChildWidget> _dataSources = [
     ProxyProvider<http.Client, AuthRemoteDataSource>(
       update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
     ),
-    ProxyProvider<http.Client, StudentRemoteDataSource>(
-      update: (_, client, __) => StudentRemoteDataSource(client: client),
+    ProxyProvider2<http.Client, TokenService, StudentRemoteDataSource>(
+      update: (_, client, tokenService, __) =>
+          StudentRemoteDataSource(client: client, tokenService: tokenService),
     ),
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
@@ -96,6 +103,9 @@ class ProviderSetup {
     ProxyProvider<StudentRepository, GetProfileUseCase>(
       update: (_, repository, __) => GetProfileUseCase(repository),
     ),
+    ProxyProvider<StudentRepository, UpdateProfileUseCase>(
+      update: (_, repository, __) => UpdateProfileUseCase(repository),
+    ),
   ];
 
   static final List<SingleChildWidget> _uiProviders = [
@@ -113,6 +123,11 @@ class ProviderSetup {
           context,
           listen: false,
         ),
+        googleSignInService: Provider.of<GoogleSignInService>(
+          context,
+          listen: false,
+        ),
+        tokenService: Provider.of<TokenService>(context, listen: false),
         appPreferences: Provider.of<AppPreferences>(context, listen: false),
       ),
     ),
@@ -125,6 +140,7 @@ class ProviderSetup {
         ),
         resendEmailVerificationUseCase:
             Provider.of<ResendEmailVerificationUseCase>(context, listen: false),
+        tokenService: Provider.of<TokenService>(context, listen: false),
       ),
     ),
     // ── PasswordResetProvider: forgot password, verify OTP, reset password ──
@@ -147,6 +163,15 @@ class ProviderSetup {
     ChangeNotifierProvider(
       create: (context) => StudentProfileProvider(
         getProfileUseCase: Provider.of<GetProfileUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── EditProfileProvider: update name, username, bio, social links, etc. ──
+    ChangeNotifierProvider(
+      create: (context) => EditProfileProvider(
+        updateProfileUseCase: Provider.of<UpdateProfileUseCase>(
           context,
           listen: false,
         ),

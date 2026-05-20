@@ -60,7 +60,6 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               onPressed: () {
                 Navigator.pushNamed(context, AppRoutes.editProfilePage);
-                debugPrint("Tapped");
               },
             ),
           ),

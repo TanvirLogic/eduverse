@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:edtech/features/profile/student/domain/entities/user_profile_entity.dart';
 import 'package:edtech/features/profile/student/domain/repositories/student_repository.dart';
 import 'package:edtech/features/profile/student/domain/usecases/get_profile_usecase.dart';
+import 'package:edtech/features/profile/student/domain/usecases/update_profile_usecase.dart';
 import 'package:edtech/global/core/error/failures.dart';
 import 'package:edtech/global/core/usecase/usecase.dart';
 
@@ -15,7 +16,10 @@ const testProfile = UserProfileEntity(
   bio:
       'A passionate UI/UX Designer passionate about creating intuitive digital experiences.',
   avatarUrl: '',
-  socialLinks: ['github', 'linkedin'],
+  socialLinks: [
+    SocialLink(platform: 'github', url: 'https://github.com/arif'),
+    SocialLink(platform: 'linkedin', url: 'https://linkedin.com/in/arif'),
+  ],
   socialPlatforms: ['github', 'linkedin', 'twitter'],
   videos: [],
   courses: [],
@@ -38,6 +42,13 @@ class MockGetProfileUseCase implements GetProfileUseCase {
 class MockStudentRepository implements StudentRepository {
   @override
   Future<Either<Failure, UserProfileEntity>> getProfile() async {
+    return Right(testProfile);
+  }
+
+  @override
+  Future<Either<Failure, UserProfileEntity>> updateProfile(
+    UpdateProfileParams params,
+  ) async {
     return Right(testProfile);
   }
 }

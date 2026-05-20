@@ -58,12 +58,12 @@ class UserProfileModel extends UserProfileEntity {
             .toList() ??
         <ProfileCourse>[];
 
-    // ── Parse social links from profile ──
+    // ── Parse social links from profile (now a list of {platform, url} objects) ──
     final socialLinksList =
         (profile['socialLinks'] as List<dynamic>?)
-            ?.map((e) => e.toString())
+            ?.map((e) => SocialLink.fromJson(e as Map<String, dynamic>))
             .toList() ??
-        <String>[];
+        <SocialLink>[];
 
     // ── Parse DOB ──
     DateTime? parsedDob;

@@ -1,7 +1,6 @@
-import 'package:edtech/global/core/services/app_preferences.dart';
 import 'package:flutter/material.dart';
 import '../../../../global/core/services/logger_service.dart';
-import '../../../../global/core/services/secure_storage.dart';
+import '../../../../global/core/services/token_service.dart';
 import '../../../../global/core/services/toast_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/usecases/login_usecase.dart';
@@ -9,8 +8,8 @@ import '../../domain/usecases/logout_usecase.dart';
 import '../../domain/usecases/register_usecase.dart';
 import '../../domain/usecases/sign_in_with_google_usecase.dart';
 import '../../domain/usecases/refresh_token_usecase.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:edtech/global/core/config/app_config.dart';
+import '../../data/services/google_sign_in_service.dart';
+import 'package:edtech/global/core/services/app_preferences.dart';
 
 /// Handles authentication: login, register, logout, Google sign-in, token refresh.
 class AuthProvider extends ChangeNotifier {
@@ -19,6 +18,8 @@ class AuthProvider extends ChangeNotifier {
   final LogoutUseCase logoutUseCase;
   final SignInWithGoogleUseCase signInWithGoogleUseCase;
   final RefreshTokenUseCase refreshTokenUseCase;
+  final GoogleSignInService googleSignInService;
+  final TokenService tokenService;
   final AppPreferences appPreferences;
 
   // --- State ---
@@ -45,6 +46,8 @@ class AuthProvider extends ChangeNotifier {
     required this.logoutUseCase,
     required this.signInWithGoogleUseCase,
     required this.refreshTokenUseCase,
+    required this.googleSignInService,
+    required this.tokenService,
     required this.appPreferences,
   });
 
@@ -134,40 +137,27 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final googleSignIn = GoogleSignIn(
-        clientId: AppConfig.googleClientId,
-        scopes: ['email', 'profile'],
-      );
-
-      final googleUser = await googleSignIn.signIn();
-      if (googleUser == null) {
+      final idToken = await googleSignInService.signIn();
+      if (idToken == null) {
         _isGoogleLoading = false;
         notifyListeners();
         return;
       }
 
-      final googleAuth = await googleUser.authentication;
-      if (googleAuth.idToken == null) {
-        _errorMessage = "Could not retrieve Google ID Token";
-        ToastService.showError(_errorMessage!);
-        _isGoogleLoading = false;
-        notifyListeners();
-        return;
-      }
       // ============================================================
       // GOOGLE SIGN-IN: search terminal for "GOOGLE idToken" or
       // "Google Sign-In" to jump to the idToken value
       // ============================================================
       AppLogger.i(
-        'Google Sign-In: idToken received (length=${googleAuth.idToken!.length})',
+        'Google Sign-In: idToken received (length=${idToken.length})',
       );
-      AppLogger.d('idToken: ${googleAuth.idToken}');
+      AppLogger.d('idToken: $idToken');
       debugPrint('═══════════════════════════════════════════════════════');
-      debugPrint('  🔑 GOOGLE idToken: ${googleAuth.idToken}');
+      debugPrint('  🔑 GOOGLE idToken: $idToken');
       debugPrint('═══════════════════════════════════════════════════════');
 
       final result = await signInWithGoogleUseCase(
-        SignInWithGoogleParams(idToken: googleAuth.idToken!, role: role),
+        SignInWithGoogleParams(idToken: idToken, role: role),
       );
 
       result.fold(
@@ -191,8 +181,6 @@ class AuthProvider extends ChangeNotifier {
       debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
       debugPrint('▓▓ GOOGLE SIGN-IN ERROR (search this): ${e.toString()}');
       debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
-      // Show the actual error so you can debug (e.g. missing default_web_client_id,
-      // SHA-1 mismatch, network issue, etc.)
       ToastService.showError(_errorMessage!);
     }
 
@@ -203,7 +191,7 @@ class AuthProvider extends ChangeNotifier {
   // ── Token Refresh ─────────────────────────────────────────────────────
 
   Future<bool> tryRefreshToken() async {
-    final oldRefreshToken = await SecureStorage.getRefreshToken();
+    final oldRefreshToken = await tokenService.getRefreshToken();
     if (oldRefreshToken == null) return false;
 
     final result = await refreshTokenUseCase(
@@ -212,11 +200,11 @@ class AuthProvider extends ChangeNotifier {
 
     return result.fold(
       (failure) {
-        SecureStorage.clearTokens();
+        tokenService.clearTokens();
         return false;
       },
       (tokens) async {
-        await SecureStorage.saveTokens(
+        await tokenService.saveTokens(
           accessToken: tokens.accessToken,
           refreshToken: tokens.newRefreshToken,
         );
@@ -251,7 +239,7 @@ class AuthProvider extends ChangeNotifier {
 
     // Attempt to invalidate the token on the server side.
     // Regardless of success or failure, always clear local tokens.
-    final refreshToken = await SecureStorage.getRefreshToken();
+    final refreshToken = await tokenService.getRefreshToken();
     if (refreshToken != null) {
       final result = await logoutUseCase(refreshToken);
       result.fold(
@@ -266,7 +254,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     // Always clear local tokens and user state, even if the API call fails
-    await SecureStorage.clearTokens();
+    await tokenService.clearTokens();
     _user = null;
 
     _isLoginLoading = false;
@@ -277,7 +265,7 @@ class AuthProvider extends ChangeNotifier {
 
   void _saveTokens(UserEntity user) {
     if (user.token != null && user.refreshToken != null) {
-      SecureStorage.saveTokens(
+      tokenService.saveTokens(
         accessToken: user.token!,
         refreshToken: user.refreshToken!,
       );

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../global/core/services/secure_storage.dart';
+import '../../../../global/core/services/token_service.dart';
 import '../../../../global/core/services/toast_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/usecases/verify_email_usecase.dart';
@@ -10,10 +10,12 @@ import '../../domain/usecases/resend_email_verification_usecase.dart';
 class EmailVerificationProvider extends ChangeNotifier {
   final VerifyEmailUseCase verifyEmailUseCase;
   final ResendEmailVerificationUseCase resendEmailVerificationUseCase;
+  final TokenService tokenService;
 
   EmailVerificationProvider({
     required this.verifyEmailUseCase,
     required this.resendEmailVerificationUseCase,
+    required this.tokenService,
   });
 
   bool _isLoading = false;
@@ -56,7 +58,7 @@ class EmailVerificationProvider extends ChangeNotifier {
         _verifiedUser = user;
         // Save tokens so user is automatically logged in after verification
         if (user.token != null && user.refreshToken != null) {
-          await SecureStorage.saveTokens(
+          await tokenService.saveTokens(
             accessToken: user.token!,
             refreshToken: user.refreshToken!,
           );

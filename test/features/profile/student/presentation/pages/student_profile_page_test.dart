@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:edtech/features/profile/student/domain/entities/user_profile_entity.dart';
 import 'package:edtech/features/profile/student/domain/repositories/student_repository.dart';
 import 'package:edtech/features/profile/student/domain/usecases/get_profile_usecase.dart';
+import 'package:edtech/features/profile/student/domain/usecases/update_profile_usecase.dart';
 import 'package:edtech/features/profile/student/presentation/pages/profile_page.dart';
 import 'package:edtech/features/profile/student/presentation/providers/student_profile_provider.dart';
 import 'package:edtech/global/core/error/failures.dart';
@@ -25,7 +26,10 @@ const _testProfile = UserProfileEntity(
   role: 'STUDENT',
   bio: 'A passionate UI/UX Designer.',
   avatarUrl: '',
-  socialLinks: ['github', 'linkedin'],
+  socialLinks: [
+    SocialLink(platform: 'github', url: 'https://github.com/arif'),
+    SocialLink(platform: 'linkedin', url: 'https://linkedin.com/in/arif'),
+  ],
   socialPlatforms: ['github', 'linkedin', 'twitter'],
   videos: [],
   courses: [],
@@ -70,6 +74,13 @@ class _ControlledGetProfileUseCase implements GetProfileUseCase {
 class _StubRepository implements StudentRepository {
   @override
   Future<Either<Failure, UserProfileEntity>> getProfile() async {
+    return Right(_testProfile);
+  }
+
+  @override
+  Future<Either<Failure, UserProfileEntity>> updateProfile(
+    UpdateProfileParams params,
+  ) async {
     return Right(_testProfile);
   }
 }
@@ -192,12 +203,12 @@ void main() {
       final record = await pumpPage(tester);
       final useCase = record.useCase;
 
-      useCase.completeWithFailure('Network error');
+      useCase.completeWithFailure('Server error');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.byIcon(Icons.cloud_off), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Server error'), findsOneWidget);
     });
   });
 }

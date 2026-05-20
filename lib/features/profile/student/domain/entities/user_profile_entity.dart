@@ -1,3 +1,20 @@
+/// A single social link entry with platform and URL.
+class SocialLink {
+  final String platform;
+  final String url;
+
+  const SocialLink({required this.platform, required this.url});
+
+  factory SocialLink.fromJson(Map<String, dynamic> json) {
+    return SocialLink(
+      platform: json['platform']?.toString() ?? '',
+      url: json['url']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {'platform': platform, 'url': url};
+}
+
 /// A single video item from the profile API response.
 class ProfileVideo {
   final String image;
@@ -36,7 +53,7 @@ class UserProfileEntity {
   final String? bio;
   final String? profession;
   final String? country;
-  final List<String> socialLinks;
+  final List<SocialLink> socialLinks;
   final List<String> socialPlatforms;
   final List<ProfileVideo> videos;
   final List<ProfileCourse> courses;

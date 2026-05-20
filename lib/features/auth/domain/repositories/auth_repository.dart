@@ -1,11 +1,12 @@
 import 'package:dartz/dartz.dart';
 import '../../../../global/core/error/failures.dart';
 import '../entities/user_entity.dart';
+import '../usecases/register_usecase.dart';
 
 /// Contract for Authentication Repository
 abstract class AuthRepository {
   Future<Either<Failure, UserEntity>> login(String email, String password);
-  Future<Either<Failure, UserEntity>> register(Map<String, dynamic> userData);
+  Future<Either<Failure, UserEntity>> register(RegisterParams params);
   Future<Either<Failure, UserEntity>> verifyEmail(String email, String code);
   Future<Either<Failure, String>> resendEmailVerification(String email);
   Future<Either<Failure, void>> logout(String refreshToken);
@@ -20,7 +21,6 @@ abstract class AuthRepository {
     String idToken,
     String role,
   );
-  Future<Either<Failure, UserEntity>> getCurrentUser();
 
   /// Refresh access/refresh tokens using the current refresh token.
   Future<Either<Failure, RefreshTokenResult>> refreshToken(String refreshToken);
