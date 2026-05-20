@@ -1,4 +1,5 @@
 // Entry point of the Eduverse application. Initializes providers, theme, and routing.
+import 'package:edtech/features/profile/mentor/presentation/mentor_profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

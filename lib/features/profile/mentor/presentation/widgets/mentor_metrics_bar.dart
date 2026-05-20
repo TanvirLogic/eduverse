@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../../../../../global/core/constants/images/images.dart';
+
+/// Metrics bar showing video count, course count, and location.
+class MentorMetricsBar extends StatelessWidget {
+  final int videoCount;
+  final int courseCount;
+  final String? location;
+
+  const MentorMetricsBar({
+    super.key,
+    required this.videoCount,
+    required this.courseCount,
+    this.location,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SvgPicture.asset(
+          Images.video_icon,
+          width: 16,
+          height: 16,
+          colorFilter: const ColorFilter.mode(
+            Color(0xFF2563EB),
+            BlendMode.srcIn,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$videoCount Video',
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF1F2937),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(width: 14),
+        SvgPicture.asset(
+          Images.book_icon,
+          width: 14,
+          height: 14,
+          colorFilter: const ColorFilter.mode(
+            Color(0xFF2563EB),
+            BlendMode.srcIn,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$courseCount Course',
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF1F2937),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (location != null && location!.isNotEmpty) ...[
+          const SizedBox(width: 14),
+          const Icon(
+            Icons.location_on_outlined,
+            size: 16,
+            color: Color(0xFF2563EB),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            location!,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF1F2937),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

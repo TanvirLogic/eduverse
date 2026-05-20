@@ -15,6 +15,11 @@ import '../../../features/auth/domain/usecases/register_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
 import '../../../features/auth/domain/usecases/sign_in_with_google_usecase.dart';
 import '../../../features/auth/domain/usecases/refresh_token_usecase.dart';
+import '../../../features/profile/mentor/data/datasources/mentor_remote_data_source.dart';
+import '../../../features/profile/mentor/data/repositories/mentor_repository_impl.dart';
+import '../../../features/profile/mentor/domain/repositories/mentor_repository.dart';
+import '../../../features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart';
+import '../../../features/profile/mentor/presentation/providers/mentor_profile_provider.dart';
 import '../../../features/profile/student/data/datasources/student_remote_data_source.dart';
 import '../../../features/profile/student/data/repositories/student_repository_impl.dart';
 import '../../../features/profile/student/domain/repositories/student_repository.dart';
@@ -85,6 +90,11 @@ class ProviderSetup {
       update: (_, client, __) => StudentRemoteDataSource(client: client),
     ),
 
+    // Mentor data source — also receives AuthHttpClient
+    ProxyProvider<http.Client, MentorRemoteDataSource>(
+      update: (_, client, __) => MentorRemoteDataSource(client: client),
+    ),
+
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
     ),
@@ -98,6 +108,10 @@ class ProviderSetup {
     ProxyProvider<StudentRemoteDataSource, StudentRepository>(
       update: (_, remoteDataSource, __) =>
           StudentRepositoryImpl(remoteDataSource: remoteDataSource),
+    ),
+    ProxyProvider<MentorRemoteDataSource, MentorRepository>(
+      update: (_, remoteDataSource, __) =>
+          MentorRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
   ];
 
@@ -137,6 +151,9 @@ class ProviderSetup {
     ),
     ProxyProvider<StudentRepository, UpdateProfileUseCase>(
       update: (_, repository, __) => UpdateProfileUseCase(repository),
+    ),
+    ProxyProvider<MentorRepository, GetMentorProfileUseCase>(
+      update: (_, repository, __) => GetMentorProfileUseCase(repository),
     ),
   ];
 
@@ -195,6 +212,15 @@ class ProviderSetup {
     ChangeNotifierProvider(
       create: (context) => StudentProfileProvider(
         getProfileUseCase: Provider.of<GetProfileUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── MentorProfileProvider: fetch mentor profile data ──
+    ChangeNotifierProvider(
+      create: (context) => MentorProfileProvider(
+        getMentorProfileUseCase: Provider.of<GetMentorProfileUseCase>(
           context,
           listen: false,
         ),

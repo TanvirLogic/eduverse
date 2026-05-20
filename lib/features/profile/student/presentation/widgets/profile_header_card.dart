@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../../global/core/constants/images/images.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
 /// Displays the student's avatar, username, role, stats (videos/courses), and bio.
@@ -9,18 +11,18 @@ class ProfileHeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Stack(
           children: [
             Container(
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
               ),
               child: CircleAvatar(
-                radius: 42,
+                radius: 32,
                 backgroundColor: const Color(0xFFF3F4F6),
                 backgroundImage:
                     (student.avatarUrl != null && student.avatarUrl!.isNotEmpty)
@@ -28,89 +30,77 @@ class ProfileHeaderCard extends StatelessWidget {
                     : null,
               ),
             ),
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.all(5),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 4,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF1E293B),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.edit_outlined,
-                    color: Colors.white,
-                    size: 12,
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                student.username,
-                style: const TextStyle(
-                  color: Color(0xFF2563EB),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  letterSpacing: -0.3,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      student.username,
+                      style: const TextStyle(
+                        color: Color(0xFF2563EB),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        letterSpacing: -0.3,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  // Image.asset(Images.verified_icon, width: 16, height: 16),
+                ],
               ),
               const SizedBox(height: 2),
               Wrap(
-                spacing: 6,
-                runSpacing: 4,
+                spacing: 4,
+                runSpacing: 2,
                 children: [
                   Text(
                     student.role,
                     style: const TextStyle(
                       color: Color(0xFF4B5563),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const Icon(
-                    Icons.videocam_outlined,
-                    size: 14,
-                    color: Color(0xFF2563EB),
+                  SvgPicture.asset(
+                    Images.video_icon,
+                    width: 14,
+                    height: 14,
+                    colorFilter: const ColorFilter.mode(
+                      Color(0xFF2563EB),
+                      BlendMode.srcIn,
+                    ),
                   ),
                   Text(
                     '${student.videoCount} Video',
                     style: const TextStyle(
                       color: Color(0xFF1F2937),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const Icon(
-                    Icons.menu_book_outlined,
-                    size: 13,
-                    color: Color(0xFF2563EB),
+                  SvgPicture.asset(
+                    Images.book_icon,
+                    width: 14,
+                    height: 14,
+                    colorFilter: const ColorFilter.mode(
+                      Color(0xFF2563EB),
+                      BlendMode.srcIn,
+                    ),
                   ),
                   Text(
                     '${student.courseCount} Course',
                     style: const TextStyle(
                       color: Color(0xFF1F2937),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],

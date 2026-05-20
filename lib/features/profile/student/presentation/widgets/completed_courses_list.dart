@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../../global/core/constants/images/images.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
 /// Vertical list of completed courses from the API.
@@ -69,11 +70,18 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                         width: 0.5,
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check, size: 12, color: Color(0xFF2E7D32)),
-                        SizedBox(width: 4),
-                        Text(
+                        Image.asset(
+                          Images.verified_icon,
+                          width: 14,
+                          height: 14,
+                          color: const Color(0xFF2E7D32),
+                          colorBlendMode: BlendMode.srcIn,
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
                           'Complete',
                           style: TextStyle(
                             color: Color(0xFF2E7D32),

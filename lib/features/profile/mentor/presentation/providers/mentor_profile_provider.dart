@@ -1,0 +1,69 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../../../global/core/services/toast_service.dart';
+import '../../../../../global/core/usecase/usecase.dart';
+import '../../../student/domain/entities/user_profile_entity.dart';
+import '../../domain/usecases/get_mentor_profile_usecase.dart';
+
+class MentorProfileProvider extends ChangeNotifier {
+  final GetMentorProfileUseCase getMentorProfileUseCase;
+
+  MentorProfileProvider({required this.getMentorProfileUseCase});
+
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+
+  UserProfileEntity? _profile;
+  UserProfileEntity? get profile => _profile;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  // ── @visibleForTesting helpers ──
+
+  @visibleForTesting
+  void setLoading() {
+    _isLoading = true;
+    _profile = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setError(String message) {
+    _isLoading = false;
+    _profile = null;
+    _errorMessage = message;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setProfile(UserProfileEntity userProfile) {
+    _isLoading = false;
+    _profile = userProfile;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> fetchProfile() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await getMentorProfileUseCase(NoParams());
+
+    result.fold(
+      (failure) {
+        _isLoading = false;
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+        notifyListeners();
+      },
+      (data) {
+        _isLoading = false;
+        _profile = data;
+        notifyListeners();
+      },
+    );
+  }
+}

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Displays a row of social link icon buttons from the profile's [socialPlatforms].
+/// Displays a horizontally scrollable row of social link icon buttons from the profile's [socialPlatforms].
 class SocialLinksRow extends StatelessWidget {
   final List<String> platforms;
 
@@ -33,24 +33,30 @@ class SocialLinksRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (platforms.isEmpty) return const SizedBox.shrink();
 
-    return Row(
-      children: platforms
-          .map(
-            (platform) => Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.all(10),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF9FAFB),
-                shape: BoxShape.circle,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: platforms
+            .map(
+              (platform) => Container(
+                margin: EdgeInsets.only(
+                  right: platforms.last == platform ? 0 : 12,
+                ),
+                padding: const EdgeInsets.all(10),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF9FAFB),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _iconFor(platform),
+                  size: 18,
+                  color: const Color(0xFF4B5563),
+                ),
               ),
-              child: Icon(
-                _iconFor(platform),
-                size: 18,
-                color: const Color(0xFF4B5563),
-              ),
-            ),
-          )
-          .toList(),
+            )
+            .toList(),
+      ),
     );
   }
 }
