@@ -66,52 +66,42 @@ class ProfileHeaderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Wrap(
-                spacing: 4,
-                runSpacing: 2,
+              Row(
+                spacing: 8,
                 children: [
-                  SingleChildScrollView(
-                    scrollDirection: .horizontal,
-                    child: Expanded(
-                      child: Row(
-                        spacing: 5,
-                        children: [
-                          SvgPicture.asset(
-                            Images.video_icon,
-                            width: 14,
-                            height: 14,
-                            colorFilter: const ColorFilter.mode(
-                              Color(0xFF2563EB),
-                              BlendMode.srcIn,
-                            ),
-                          ),
-                          Text(
-                            '${student.videoCount} Video',
-                            style: const TextStyle(
-                              color: Color(0xFF1F2937),
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SvgPicture.asset(
-                            Images.book_icon,
-                            width: 14,
-                            height: 14,
-                            colorFilter: const ColorFilter.mode(
-                              Color(0xFF2563EB),
-                              BlendMode.srcIn,
-                            ),
-                          ),
-                          Text(
-                            '${student.courseCount} Course',
-                            style: const TextStyle(
-                              color: Color(0xFF1F2937),
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
+                  SvgPicture.asset(
+                    Images.video_icon,
+                    width: 14,
+                    height: 14,
+                    colorFilter: const ColorFilter.mode(
+                      Color(0xFF2563EB),
+                      BlendMode.srcIn,
+                    ),
+                  ),
+                  Text(
+                    '${student.videoCount} Video',
+                    style: const TextStyle(
+                      color: Color(0xFF1F2937),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  SvgPicture.asset(
+                    Images.book_icon,
+                    width: 14,
+                    height: 14,
+                    colorFilter: const ColorFilter.mode(
+                      Color(0xFF2563EB),
+                      BlendMode.srcIn,
+                    ),
+                  ),
+                  Text(
+                    '${student.courseCount} Course',
+                    style: const TextStyle(
+                      color: Color(0xFF1F2937),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
