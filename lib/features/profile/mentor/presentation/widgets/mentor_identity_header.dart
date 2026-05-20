@@ -41,7 +41,7 @@ class MentorIdentityHeader extends StatelessWidget {
           style: const TextStyle(
             color: Color(0xFF4B5563),
             fontSize: 14,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ],

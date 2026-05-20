@@ -1,7 +1,10 @@
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/auth_button.dart';
 import '../widgets/custom_text_field.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -261,6 +264,13 @@ class _RegistrationFormState extends State<_RegistrationForm> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () async {
+                // Cache the email for login page using the correct key
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString(
+                  'registered_email',
+                  widget.emailController.text.trim(),
+                );
+
                 Navigator.pushNamed(
                   context,
                   AppRoutes.login,
@@ -292,10 +302,360 @@ class _RegistrationFormState extends State<_RegistrationForm> {
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
               size: 20,
+              color: const Color(0xFF9CA3AF),
             ),
           ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Password is required';
+            }
+            if (value.length < 8) {
+              return 'Password should be at least 8 characters';
+            }
+            if (!value.contains(RegExp(r'[A-Z]'))) {
+              return 'Add at least one uppercase letter';
+            }
+            if (!value.contains(RegExp(r'[0-9]'))) {
+              return 'Add at least one number';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 20),
+        const _InputLabel(label: "Gender", isRequired: true),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: widget.selectedGender,
+
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xFF1F2937)
+                : Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
+          decoration: InputDecoration(
+            hintText: "Select your gender",
+
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(
+                color: Color(0xFF2563EB),
+                width: 1.5,
+              ),
+            ),
+            filled: true,
+            fillColor: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xFFF9FAFB)
+                : const Color(0xFF1F2937),
+          ),
+          dropdownColor: Theme.of(context).brightness == Brightness.light
+              ? Colors.white
+              : const Color(0xFF1F2937),
+          icon: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: Color(0xFF9CA3AF),
+          ),
+          items: ['Male', 'Female']
+              .map(
+                (e) => DropdownMenuItem(
+                  value: e,
+                  child: Row(
+                    children: [
+                      Icon(
+                        e == 'Male' ? Icons.male : Icons.female,
+                        size: 18,
+                        color: const Color(0xFF9CA3AF),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(e),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: widget.onGenderChanged,
+        ),
+        const SizedBox(height: 20),
+        CustomTextField(
+          label: "Age",
+          hint: "Select your Date of Birth",
+          isRequired: true,
+          controller: widget.ageController,
+          readOnly: true, // Prevent manual typing
+          prefixIcon: const Icon(Icons.calendar_today_outlined, size: 20),
+          onTap: () async {
+            showModalBottomSheet(
+              context: context,
+              backgroundColor: Colors.white,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              builder: (BuildContext context) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                return Container(
+                  height: 450,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1F2937) : Colors.white,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.grey[700] : Colors.grey[300],
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        "Select Date of Birth",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: isDark
+                              ? Colors.white
+                              : Theme.of(context).primaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: isDark
+                                ? ColorScheme.dark(
+                                    primary: Theme.of(context).primaryColor,
+                                    onPrimary: Colors.white,
+                                    surface: const Color(0xFF1F2937),
+                                    onSurface: Colors.white,
+                                  )
+                                : ColorScheme.light(
+                                    primary: Theme.of(context).primaryColor,
+                                    onPrimary: Colors.white,
+                                    onSurface: Colors.black,
+                                  ),
+                            textTheme: Theme.of(context).textTheme.apply(
+                              bodyColor: isDark ? Colors.white : Colors.black,
+                              displayColor: isDark
+                                  ? Colors.white
+                                  : Colors.black,
+                            ),
+                          ),
+                          child: CalendarDatePicker(
+                            initialDate: widget.ageController.text.isNotEmpty
+                                ? DateTime.parse(widget.ageController.text)
+                                : DateTime.now().subtract(
+                                    const Duration(days: 365 * 18),
+                                  ),
+                            firstDate: DateTime(1900),
+                            lastDate: DateTime.now(),
+                            onDateChanged: (DateTime picked) {
+                              final formattedDate =
+                                  "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                              widget.ageController.text = formattedDate;
+                              Navigator.pop(context);
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Date of Birth is required';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 20),
+        const _InputLabel(label: "Role Select", isRequired: true),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _RoleCard(
+                label: "Student",
+                isSelected: widget.selectedRole == 'Student',
+                onTap: () => widget.onRoleChanged('Student'),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _RoleCard(
+                label: "Mentor",
+                isSelected: widget.selectedRole == 'Mentor',
+                onTap: () => widget.onRoleChanged('Mentor'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 32),
+        AuthButton(
+          text: "Register",
+          isLoading: authProvider.isLoading,
+          onPressed: () async {
+            setState(() => _emailError = null);
+            if (widget.formKey.currentState!.validate()) {
+              if (widget.selectedGender == null) {
+                ToastService.showError('Please select your gender');
+                return;
+              }
+
+              // Explicit mapping for clarity
+              final genderInt = (widget.selectedGender == 'Female') ? 1 : 0;
+
+              // Role is already in the correct format (STUDENT, MENTOR)
+              final roleEnum = widget.selectedRole.toUpperCase();
+
+              await authProvider.register(
+                name: widget.nameController.text.trim(),
+                username: widget.usernameController.text.trim(),
+                email: widget.emailController.text.trim(),
+                dob: widget
+                    .ageController
+                    .text, // Use the selected date from controller
+                password: widget.passwordController.text,
+                phone: widget.phoneController.text.trim().isEmpty
+                    ? null
+                    : widget.phoneController.text
+                          .trim(), // Pass null if empty to omit from payload
+                gender: genderInt,
+                role: roleEnum,
+              );
+
+              if (context.mounted) {
+                if (authProvider.errorMessage == null) {
+                  Navigator.pushNamed(
+                    context,
+                    AppRoutes.verification,
+                    arguments: {
+                      'type': 'registration',
+                      'email': widget.emailController.text
+                          .trim(), // Pass email for the entire flow
+                    },
+                  );
+                } else {
+                  // Check if error is about email already registered
+                  final errorMsg = authProvider.errorMessage!.toLowerCase();
+                  if (errorMsg.contains('email') &&
+                      (errorMsg.contains('exists') ||
+                          errorMsg.contains('registered') ||
+                          errorMsg.contains('already'))) {
+                    setState(
+                      () => _emailError = 'This email is already registered',
+                    );
+                    // Focus on the email field
+                    FocusScope.of(context).requestFocus(_emailFocusNode);
+                    // Trigger form revalidation to show the error under the email field
+                    widget.formKey.currentState!.validate();
+                  } else {
+                    ToastService.showError(authProvider.errorMessage!);
+                  }
+                }
+              }
+            }
+          },
         ),
       ],
+    );
+  }
+}
+
+class _RoleCard extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _RoleCard({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        decoration: BoxDecoration(
+          color: isLight ? const Color(0xFFF9FAFB) : const Color(0xFF1F2937),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: isSelected
+                  ? const Color(0xFF2563EB)
+                  : const Color(0xFF9CA3AF),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected
+                    ? (isLight ? const Color(0xFF374151) : Colors.white)
+                    : const Color(0xFF9CA3AF),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InputLabel extends StatelessWidget {
+  final String label;
+  final bool isRequired;
+
+  const _InputLabel({required this.label, this.isRequired = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          color: Theme.of(context).brightness == Brightness.light
+              ? const Color(0xFF374151)
+              : const Color(0xFFE5E7EB),
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+        children: isRequired
+            ? [
+                const TextSpan(
+                  text: ' *',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ]
+            : [],
+      ),
     );
   }
 }
@@ -305,15 +665,21 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: () => Navigator.pop(context),
-      icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-      style: IconButton.styleFrom(
-        padding: const EdgeInsets.all(8),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Theme.of(context).dividerColor),
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    return Container(
+      decoration: BoxDecoration(
+        color: isLight ? const Color(0xFFF9FAFB) : const Color(0xFF1F2937),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isLight ? const Color(0xFFE5E7EB) : const Color(0xFF374151),
         ),
+      ),
+      child: IconButton(
+        icon: Icon(
+          Icons.keyboard_arrow_left,
+          color: isLight ? const Color(0xFF374151) : Colors.white,
+        ),
+        onPressed: () => Navigator.pop(context),
       ),
     );
   }
@@ -327,57 +693,22 @@ class _FooterSection extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
+        const Text(
           "Already have an account? ",
-          style: TextStyle(
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF6B7280)
-                : Colors.grey.shade400,
-            fontSize: 14,
-          ),
+          style: TextStyle(color: Color(0xFF6B7280)),
         ),
-        TextButton(
-          onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
+        GestureDetector(
+          onTap: () => Navigator.pop(context),
           child: const Text(
             "Log in",
             style: TextStyle(
               color: Color(0xFF2563EB),
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              decoration: TextDecoration.underline,
             ),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _InputLabel extends StatelessWidget {
-  final String label;
-  final bool isRequired;
-
-  const _InputLabel({required this.label, this.isRequired = true});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: Theme.of(context).brightness == Brightness.light
-                  ? const Color(0xFF374151)
-                  : Colors.grey.shade300,
-            ),
-          ),
-          if (isRequired)
-            const Text(' *', style: TextStyle(color: Colors.red, fontSize: 14)),
-        ],
-      ),
     );
   }
 }

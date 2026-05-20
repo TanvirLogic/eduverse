@@ -36,7 +36,7 @@ class MentorMetricsBar extends StatelessWidget {
           style: const TextStyle(
             fontSize: 13,
             color: Color(0xFF1F2937),
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(width: 14),
@@ -55,7 +55,7 @@ class MentorMetricsBar extends StatelessWidget {
           style: const TextStyle(
             fontSize: 13,
             color: Color(0xFF1F2937),
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.bold,
           ),
         ),
         if (location != null && location!.isNotEmpty) ...[

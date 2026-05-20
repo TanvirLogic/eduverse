@@ -63,7 +63,7 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) {
         if (authProvider.user?.token != null) {
           // Success toast handled by AuthProvider
-          Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
+          Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
         } else if (authProvider.errorMessage == 'EMAIL_NOT_VERIFIED') {
           // Info toast handled by VerificationPage/AuthProvider
           Navigator.pushNamed(

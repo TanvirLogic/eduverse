@@ -1,15 +1,16 @@
+import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../student/domain/entities/user_profile_entity.dart';
-import '../../student/presentation/widgets/completed_courses_list.dart';
-import '../../student/presentation/widgets/section_header.dart';
-import '../../student/presentation/widgets/skill_badges_row.dart';
-import '../../student/presentation/widgets/social_links_row.dart';
-import '../../student/presentation/widgets/video_list_section.dart';
-import 'providers/mentor_profile_provider.dart';
-import 'widgets/mentor_hero_banner.dart';
-import 'widgets/mentor_identity_header.dart';
-import 'widgets/mentor_metrics_bar.dart';
+import '../../../student/domain/entities/user_profile_entity.dart';
+import '../../../student/presentation/widgets/completed_courses_list.dart';
+import '../../../student/presentation/widgets/section_header.dart';
+import '../../../student/presentation/widgets/skill_badges_row.dart';
+import '../../../student/presentation/widgets/social_links_row.dart';
+import '../../../student/presentation/widgets/video_list_section.dart';
+import '../providers/mentor_profile_provider.dart';
+import '../widgets/mentor_hero_banner.dart';
+import '../widgets/mentor_identity_header.dart';
+import '../widgets/mentor_metrics_bar.dart';
 
 /// Mentor profile page that reads from [MentorProfileProvider] (same
 /// `profile/me` endpoint as the student profile).
@@ -106,7 +107,9 @@ class _MentorProfileBody extends StatelessWidget {
               coverUrl: profile.coverUrl,
               avatarUrl: profile.avatarUrl,
               onBack: () => Navigator.maybePop(context),
-              onEdit: () {},
+              onEdit: () {
+                Navigator.pushNamed(context, AppRoutes.editProfilePage);
+              },
             ),
 
             // Content below banner
