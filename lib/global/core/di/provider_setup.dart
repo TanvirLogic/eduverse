@@ -26,6 +26,7 @@ import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/auth/presentation/providers/email_verification_provider.dart';
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
 import '../services/app_preferences.dart';
+import '../services/auth_http_client.dart';
 import '../services/token_service.dart';
 import '../../../features/auth/data/services/google_sign_in_service.dart';
 
@@ -39,20 +40,51 @@ class ProviderSetup {
     ..._uiProviders,
   ];
 
+  // ── External Dependencies ─────────────────────────────────────────────
+  //
+  // Dependency chain:
+  //   Provider<http.Client> (raw)   → used by AuthHttpClient wrapper
+  //                                 → used by AuthRemoteDataSourceImpl
+  //   AuthHttpClient wraps raw client → aliased as http.Client for all
+  //                                     other data sources
   static final List<SingleChildWidget> _externalDependencies = [
+    // 1. Raw HTTP client — for auth endpoints (no 401 interception)
     Provider<http.Client>(create: (_) => http.Client()),
+
     Provider<TokenService>(create: (_) => TokenService()),
+
+    // 2. Auth-wrapped HTTP client (401 interceptor) — for all other data
+    //    sources.  Auth endpoints are detected and bypassed internally.
+    ProxyProvider2<http.Client, TokenService, AuthHttpClient>(
+      update: (_, rawClient, tokenService, __) =>
+          AuthHttpClient(inner: rawClient, tokenService: tokenService),
+    ),
+
     Provider<GoogleSignInService>(create: (_) => GoogleSignInService()),
   ];
 
+  // ── Data Sources ──────────────────────────────────────────────────────
+  //
+  // IMPORTANT: AuthRemoteDataSource **must** be registered first so it
+  // resolves to the raw http.Client (the one registered in
+  // _externalDependencies).  After that we override http.Client with
+  // AuthHttpClient so all other data sources get the wrapped client.
   static final List<SingleChildWidget> _dataSources = [
+    // Auth data source — receives the raw http.Client (no interception)
     ProxyProvider<http.Client, AuthRemoteDataSource>(
       update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
     ),
-    ProxyProvider2<http.Client, TokenService, StudentRemoteDataSource>(
-      update: (_, client, tokenService, __) =>
-          StudentRemoteDataSource(client: client, tokenService: tokenService),
+
+    // Override http.Client → AuthHttpClient for all subsequent data sources
+    ProxyProvider<AuthHttpClient, http.Client>(
+      update: (_, authClient, __) => authClient,
     ),
+
+    // Student data source — receives AuthHttpClient (wrapped with 401 interception)
+    ProxyProvider<http.Client, StudentRemoteDataSource>(
+      update: (_, client, __) => StudentRemoteDataSource(client: client),
+    ),
+
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
     ),

@@ -48,6 +48,16 @@ class StudentProfileProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Update the cached profile with fresh data after a successful edit.
+  ///
+  /// Called by [EditProfilePage] after the save API call completes, so that
+  /// the next time the edit page is opened it pre-fills from the updated data
+  /// (including removed social links).
+  void refreshProfile(UserProfileEntity updatedProfile) {
+    _profile = updatedProfile;
+    notifyListeners();
+  }
+
   Future<void> fetchProfile() async {
     _isLoading = true;
     _errorMessage = null;

@@ -14,3 +14,13 @@ IMPORTANT: After implementing, update AI_CODING_GUIDE.md with:
 4. Any new routes added (update section 8 route map)
 5. Any new patterns introduced (update section 4 or section 9 pitfalls)
 6. Any new key files (update section 12 key files reference)
+
+
+
+Read AI_CODING_GUIDE.md first.
+
+Implement a [feature name] feature.
+
+API: POST /path
+Request: { "field": "value" }
+Response: { "success": true, "data": { ... } }

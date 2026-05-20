@@ -16,7 +16,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Architecture | Feature-First Clean Architecture |
 | State Management | Provider (`ChangeNotifierProvider` + `ProxyProvider`) |
 | Functional Errors | `dartz` (`Either<Failure, Type>`) |
-| Networking | `http` package |
+| Networking | `http` package + `AuthHttpClient` (401 interceptor wrapper) |
 | Secure Storage | `flutter_secure_storage` |
 | Persistent Storage | `shared_preferences` |
 | Logging | `logger` (PrettyPrinter) |
@@ -93,7 +93,7 @@ lib/
         ├── di/                       # ProviderSetup (centralized DI)
         ├── error/                    # Failure (Equatable), ServerFailure, ValidationFailure, CacheFailure
         ├── routes/                   # AppRoutes (named routes + onGenerateRoute)
-        ├── services/                 # AppLogger, ToastService, SecureStorage, AppPreferences, TokenService
+        ├── services/                 # AppLogger, ToastService, SecureStorage, AppPreferences, TokenService, AuthHttpClient
         ├── theme/                    # AppTheme (light + dark, Urbanist font)
         └── usecase/                  # UseCase<Type, Params> abstract + NoParams
 ```
@@ -241,42 +241,36 @@ class BaseRemoteDataSource {
 }
 ```
 
-#### Bearer Token via TokenService (Profile Data Source)
+#### Bearer Token via AuthHttpClient (Automatic, Transparent)
 
-The [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) extends `BaseRemoteDataSource` and injects [`TokenService`](lib/global/core/services/token_service.dart) for Bearer token auth. Unlike the auth data source (which doesn't need tokens for login/register), the profile data source passes the access token via `extraHeaders`.
+Bearer token injection is now handled **transparently** by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) — a custom `http.Client` wrapper registered in DI. Data sources no longer need to import `TokenService` or manually add `Authorization` headers.
+
+The [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) is simplified — it only takes `http.Client`:
 
 ```dart
 class StudentRemoteDataSource extends BaseRemoteDataSource {
-  final TokenService tokenService;
-  StudentRemoteDataSource({
-    required http.Client client,
-    required this.tokenService,
-  }) : super(client: client);
+  StudentRemoteDataSource({required http.Client client})
+    : super(client: client);
 
   Future<UserProfileModel> getProfile() async {
-    final token = await tokenService.getAccessToken();
-    final body = await get(
-      '${AppConfig.baseUrl}profile/me',
-      extraHeaders: {
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-    );
-    return UserProfileModel.fromJson(extractData(body));
+    final response = await get('profile/me');
+    final data = extractData(response);
+    return UserProfileModel.fromJson(data);
   }
 
-  Future<UserProfileModel> updateProfile(Map<String, dynamic> data) async {
-    final token = await tokenService.getAccessToken();
-    final body = await put(
-      '${AppConfig.baseUrl}profile/update',
-      body: data,
-      extraHeaders: {
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-    );
-    return UserProfileModel.fromJson(extractData(body));
+  Future<UserProfileModel> updateProfile(
+    Map<String, dynamic> profileData,
+  ) async {
+    final response = await put('profile/update', body: profileData);
+    final data = extractData(response);
+    return UserProfileModel.fromJson(data);
   }
 }
 ```
+
+**How it works**: `AuthHttpClient` attaches the Bearer token to every outgoing request (except auth endpoints), intercepts 401 responses, automatically refreshes the token, and retries the request. This keeps data sources purely focused on data mapping, not authentication plumbing.
+
+> **Auth endpoints** (`auth/login`, `auth/register`, `auth/refresh`, etc.) are detected by [`_isAuthEndpoint()`](lib/global/core/services/auth_http_client.dart:35) and passed through directly to the raw inner client — no token attachment and no 401 interception.
 
 The `extractData()` method from `BaseRemoteDataSource` parses the response envelope:
 - Checks `response['success'] == true && response['data'] != null`
@@ -417,19 +411,35 @@ In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart), dependencies
 
 **Tier 1 — External Dependencies** (`Provider<T>`): No dependencies on other providers.
 ```dart
+// 1. Raw HTTP client — for auth endpoints (no 401 interception)
 Provider<http.Client>(create: (_) => http.Client()),
+
 Provider<TokenService>(create: (_) => TokenService()),
+
+// 2. Auth-wrapped HTTP client (401 interceptor) — for all other data sources
+ProxyProvider2<http.Client, TokenService, AuthHttpClient>(
+  update: (_, rawClient, tokenService, __) =>
+      AuthHttpClient(inner: rawClient, tokenService: tokenService),
+),
+
 Provider<GoogleSignInService>(create: (_) => GoogleSignInService()),
 ```
 
-**Tier 2 — Data Sources** (`ProxyProvider` or `ProxyProvider2`): Depend on external deps.
+**Tier 2 — Data Sources** (`ProxyProvider`): Depend on external deps. Note the **two-client strategy** — `AuthRemoteDataSourceImpl` gets the raw `http.Client`, then `http.Client` is overridden with `AuthHttpClient` for all subsequent data sources.
 ```dart
+// Auth data source — receives the raw http.Client (no 401 interception)
 ProxyProvider<http.Client, AuthRemoteDataSource>(
   update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
 ),
-ProxyProvider2<http.Client, TokenService, StudentRemoteDataSource>(
-  update: (_, client, tokenService, __) =>
-      StudentRemoteDataSource(client: client, tokenService: tokenService),
+
+// Override: http.Client → AuthHttpClient alias for all subsequent data sources
+ProxyProvider<AuthHttpClient, http.Client>(
+  update: (_, authClient, __) => authClient,
+),
+
+// Student data source — receives AuthHttpClient (wrapped with 401 interception)
+ProxyProvider<http.Client, StudentRemoteDataSource>(
+  update: (_, client, __) => StudentRemoteDataSource(client: client),
 ),
 ```
 
@@ -490,6 +500,90 @@ Widget build(BuildContext context) {
 ```
 
 Example from the actual codebase: [`login_page.dart`](lib/features/auth/presentation/pages/login_page.dart) wraps the password field (depends on `isPasswordObscure`) and login button (depends on `isLoginLoading`) in separate `Consumer<AuthProvider>` widgets.
+
+### 4.10 Edit-Then-Sync Pattern — Syncing Provider State After Edits
+
+When an edit page saves data via a dedicated edit provider (e.g. `EditProfileProvider`), the **cached profile in the read-only provider (e.g. `StudentProfileProvider`) must be refreshed** so subsequent re-entry of the edit page shows the latest data — including removed items.
+
+```dart
+// In the edit page, after save succeeds:
+await provider.updateProfile(params);
+
+if (provider.isSuccess && mounted) {
+  // Sync the updated profile back to the cached provider
+  if (provider.updatedProfile != null) {
+    context
+        .read<StudentProfileProvider>()
+        .refreshProfile(provider.updatedProfile!);
+  }
+  Navigator.maybePop(context);
+}
+```
+
+The cached provider exposes a simple public method for this:
+
+```dart
+void refreshProfile(UserProfileEntity updatedProfile) {
+  _profile = updatedProfile;
+  notifyListeners();
+}
+```
+
+**Why this matters**: Without this sync, the old cache persists. Reopening the edit page calls `_initControllers()` which reads from the stale `StudentProfileProvider.profile`, showing social links that were already removed.
+
+### 4.11 Auth Interceptor Pattern — `AuthHttpClient`
+
+[`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) is a custom `http.Client` implementation that wraps a raw inner client with automatic Bearer token injection, 401 interception, token refresh, and request retry. It is used for **all API calls except auth endpoints** (login, register, refresh, etc.).
+
+```dart
+class AuthHttpClient implements http.Client {
+  final http.Client _inner;
+  final TokenService _tokenService;
+  bool _isRefreshing = false;
+  final List<_PendingRequest> _pending = [];
+
+  AuthHttpClient({
+    required http.Client inner,
+    required TokenService tokenService,
+  }) : _inner = inner, _tokenService = tokenService;
+
+  static const String _authPrefix = 'auth/';
+```
+
+#### Key Behaviors
+
+| Behavior | Implementation |
+|----------|---------------|
+| **Auth endpoint bypass** | [`_isAuthEndpoint()`](lib/global/core/services/auth_http_client.dart:35) strips the base URL path and checks if the relative path starts with `auth/`. If yes, the request passes through directly to `_inner` — no token, no 401 handling. |
+| **Automatic Bearer token** | Before every non-auth request, [`send()`](lib/global/core/services/auth_http_client.dart:57) reads the access token from `TokenService` and attaches `Authorization: Bearer <token>`. |
+| **401 interception** | If the response status is 401, [`_refreshAndRetry()`](lib/global/core/services/auth_http_client.dart:86) is called — reads the refresh token from storage, calls `auth/refresh`, saves the new token pair, and retries the original request once. |
+| **Concurrency coalescing** | If multiple requests hit 401 simultaneously, only the first triggers a refresh. Subsequent 401s queue via a [`Completer<bool>`](lib/global/core/services/auth_http_client.dart:108) and are resolved when the refresh completes. |
+| **Force logout on refresh failure** | If the refresh API itself returns 401, tokens are cleared via `_tokenService.clearTokens()` and a [`SessionExpiredFailure`](lib/global/core/error/failures.dart:35) is thrown — forcing the UI to navigate to login. |
+
+#### Core Send Flow
+
+```
+request.send()  →  isAuthEndpoint?  →  YES → _inner.send() (skip)
+                                      →  NO  → attach Bearer token → _inner.send()
+                                                ↓
+                                          status 200? → return response
+                                                ↓ (401)
+                                          isRefreshing? → NO → _refreshToken()
+                                                           ↓
+                                                    success? → YES → retry request
+                                                              ↓ (NO)
+                                                    clearTokens() + throw SessionExpiredFailure()
+```
+
+#### DI Setup
+
+`AuthHttpClient` is registered in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart) using a **two-client strategy**:
+
+1. **Raw `http.Client`** — registered first via `Provider<http.Client>`. Used by `AuthRemoteDataSourceImpl` (no 401 interception needed for auth endpoints).
+2. **`AuthHttpClient`** — wraps the raw client via `ProxyProvider2<http.Client, TokenService, AuthHttpClient>`.
+3. **Override alias** — `ProxyProvider<AuthHttpClient, http.Client>` maps `AuthHttpClient → http.Client` so all subsequent data sources (like `StudentRemoteDataSource`) automatically receive the wrapped client.
+
+> **Important**: `AuthHttpClient` uses `implements http.Client` (not `extends`) because `http.Client` only provides factory constructors, making subclassing impossible.
 
 ---
 
@@ -755,7 +849,13 @@ abstract class Failure extends Equatable {
 class ServerFailure extends Failure { ... }
 class CacheFailure extends Failure { ... }
 class ValidationFailure extends Failure { ... }
+class SessionExpiredFailure extends Failure {
+  const SessionExpiredFailure([String message = 'Session expired'])
+    : super(message);
+}
 ```
+
+**`SessionExpiredFailure`** is thrown by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) when the refresh token itself returns 401 (meaning the session is irrecoverably expired). It bubbles up through `BaseRepository.safeCall<T>()` as a typed `Failure` that providers can catch distinctly from a generic `ServerFailure`.
 
 ---
 
@@ -796,12 +896,15 @@ home: const StudentProfilePage(),  // ← replace with:
 | Not using `_safeCall<T>()` in repository | Duplicated try-catch blocks | Every repository method is a one-liner using `_safeCall` |
 | Not using `_post()`/`_extractData()` in data source | Duplicated HTTP logic | Every endpoint uses these helpers |
 | Making `Failure` without `Equatable` | Cannot compare failures by value | `Failure` extends `Equatable` with `message` as props |
-| Using `UserEntity` as a generic state bag | Misusing domain entities for temporary state (e.g., storing OTP in `user.id`) | Create dedicated state fields in the Provider |
+| Not syncing provider state after successful edit | After `EditProfileProvider` saves changes, `StudentProfileProvider._profile` still holds stale data; re-entering the edit page shows old social links that were removed | Call `StudentProfileProvider.refreshProfile(updatedProfile)` after save completes, before navigating back |
+| Not using stable `ValueKey` for dynamic lists | `Dismissible` elements may not rebuild correctly when items are removed | Use `ValueKey` or `ObjectKey` that reflects the current length or content of the list in the parent `SocialLinksFormBlockUi` or the `Dismissible` itself |
 | Sending empty `phone` field to API | Server may reject empty string for optional fields | Omit the `phone` key from payload entirely when empty |
 | Starting timer before API response | Optimistic UI creates jarring timer reversal on failure | Start timer only AFTER successful API response (honest timer pattern) |
 | Inline data models + widgets in `profile_page.dart` | Violates Clean Architecture separation of concerns — mixes domain models and presentation logic in one file | Extract inline data classes to `domain/entities/` and widgets to separate files under `presentation/widgets/` |
 | `StatelessWidget` profile page that doesn't fetch data | Profile data is never loaded from the API; page shows empty or hardcoded state | Use `StatefulWidget` with `initState` → `addPostFrameCallback` → `provider.fetchProfile()` |
 | Hardcoding profile mock data in the page itself | Mock data is not easily replaceable with real API data during integration | Keep mock data only as temporary lists in the page body, and rely on the Provider's data from the API |
+| Not using stable `ValueKey` for dynamic lists | `Dismissible` elements may not rebuild correctly when items are removed | Use `ValueKey` or `ObjectKey` in the parent widget for the list to ensure correct state re-binding |
+| Not handling 401 mid-session (raw `http.Client` without interceptor) | Expired tokens cause silent 401 failures — data sources manually handle Bearer tokens inconsistently, and there's no automatic refresh | Use `AuthHttpClient` (injected via DI) which automatically attaches Bearer tokens, intercepts 401s, refreshes the session, and retries the request; non-auth endpoints never handle tokens manually |
 
 ---
 
@@ -948,8 +1051,9 @@ Before writing code, verify:
 | File | Purpose |
 |------|---------|
 | [`lib/global/core/config/app_config.dart`](lib/global/core/config/app_config.dart) | Centralized config: `baseUrl`, `googleClientId`, `requestTimeout` |
-| [`lib/global/core/error/failures.dart`](lib/global/core/error/failures.dart) | `Failure` (Equatable), `ServerFailure`, `ValidationFailure`, `CacheFailure` |
-| [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All DI registrations (use cases + providers); uses `ProxyProvider` for repos/use cases, `ChangeNotifierProvider` for UI providers |
+| [`lib/global/core/error/failures.dart`](lib/global/core/error/failures.dart) | `Failure` (Equatable), `ServerFailure`, `ValidationFailure`, `CacheFailure`, `SessionExpiredFailure` |
+| [`lib/global/core/services/auth_http_client.dart`](lib/global/core/services/auth_http_client.dart) | `AuthHttpClient` — custom `http.Client` wrapper with automatic Bearer token injection, 401 interception, token refresh/retry, and force logout on refresh failure; bypasses auth endpoints |
+| [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All DI registrations (use cases + providers); uses `ProxyProvider` for repos/use cases, `ChangeNotifierProvider` for UI providers; two-client strategy (raw `http.Client` for auth, `AuthHttpClient` alias for others) |
 | [`lib/global/core/usecase/usecase.dart`](lib/global/core/usecase/usecase.dart) | Base `UseCase<Type, Params>` (use `implements`, NOT `extends`) |
 | [`lib/global/core/services/logger_service.dart`](lib/global/core/services/logger_service.dart) | `AppLogger` — `logRequest()`, `logResponse()`, `logError()` |
 | [`lib/global/core/services/toast_service.dart`](lib/global/core/services/toast_service.dart) | `ToastService` for user-facing notifications |
@@ -968,11 +1072,11 @@ Before writing code, verify:
 | [`lib/features/auth/domain/entities/user_entity.dart`](lib/features/auth/domain/entities/user_entity.dart) | Reference entity (Equatable) |
 | [`lib/features/auth/data/models/user_model.dart`](lib/features/auth/data/models/user_model.dart) | Reference model (extends entity, fromJson) |
 | [`lib/features/profile/student/domain/entities/user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart) | `UserProfileEntity` with nested `SocialLink` (platform+url), `ProfileVideo`, `ProfileCourse` domain entities; `id` is `int`, nullable fields for phone/dob/gender/avatarUrl/coverUrl/bio/profession/country; `socialLinks` is `List<SocialLink>` (was `List<String>`) |
-| [`lib/features/profile/student/data/datasources/student_remote_data_source.dart`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) | Profile data source with `_get()` (for `profile/me`), `_post()` (legacy), and `_put()` (for `profile/update`) helpers; all use shared `_headers()` for Bearer token from `SecureStorage` |
+| [`lib/features/profile/student/data/datasources/student_remote_data_source.dart`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) | Profile data source with `get()` (for `profile/me`) and `put()` (for `profile/update`) helpers; no manual token logic — Bearer auth is handled transparently by `AuthHttpClient` |
 | [`lib/features/profile/student/data/models/user_profile_model.dart`](lib/features/profile/student/data/models/user_profile_model.dart) | Parses nested API response: `data.profile` sub-object + `data.social_platforms`/`data.videos`/`data.courses` arrays |
 | [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `_safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
 | [`lib/features/profile/student/domain/usecases/get_profile_usecase.dart`](lib/features/profile/student/domain/usecases/get_profile_usecase.dart) | Use case for `profile/me`; implements `UseCase<UserProfileEntity, NoParams>` |
-| [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature; exposes `profile` getter with `videos`/`courses`/`socialPlatforms` pass-throughs |
+| [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature; exposes `profile` getter with `videos`/`courses`/`socialPlatforms` pass-throughs; provides `refreshProfile()` for edit-then-sync pattern |
 | [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly |
 | [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar (nullable `avatarUrl`), username, role, stats, and nullable bio with conditional rendering |
 | [`lib/features/profile/student/presentation/widgets/skill_badges_row.dart`](lib/features/profile/student/presentation/widgets/skill_badges_row.dart) | Horizontal skill badge chips |
@@ -997,4 +1101,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-20*
+*Last updated: 2026-05-20 (AuthHttpClient interceptor + SessionExpiredFailure)*

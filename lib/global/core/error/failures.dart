@@ -24,3 +24,10 @@ class ValidationFailure extends Failure {
   const ValidationFailure([String message = 'Validation Error'])
     : super(message);
 }
+
+/// Failure indicating the session has expired and the user needs to
+/// log in again.  Thrown by [AuthHttpClient] when token refresh fails.
+class SessionExpiredFailure extends Failure {
+  const SessionExpiredFailure([String message = 'Session expired'])
+    : super(message);
+}

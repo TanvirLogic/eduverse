@@ -1,25 +1,19 @@
 import 'package:http/http.dart' as http;
 
 import '../../../../../global/core/data/base_remote_data_source.dart';
-import '../../../../../global/core/services/token_service.dart';
 import '../models/user_profile_model.dart';
 
+/// Data source for student profile operations.
+///
+/// Authentication (Bearer token) is handled transparently by
+/// [AuthHttpClient] — no manual token logic is needed here.
 class StudentRemoteDataSource extends BaseRemoteDataSource {
-  final TokenService _tokenService;
-
-  StudentRemoteDataSource({
-    required http.Client client,
-    required TokenService tokenService,
-  }) : _tokenService = tokenService,
-       super(client: client);
+  StudentRemoteDataSource({required http.Client client})
+    : super(client: client);
 
   /// Fetches the authenticated student profile.
   Future<UserProfileModel> getProfile() async {
-    final token = await _tokenService.getAccessToken();
-    final headers = <String, String>{'Content-Type': 'application/json'};
-    if (token != null) headers['Authorization'] = 'Bearer $token';
-
-    final response = await get('profile/me', extraHeaders: headers);
+    final response = await get('profile/me');
     final data = extractData(response);
     return UserProfileModel.fromJson(data);
   }
@@ -28,15 +22,7 @@ class StudentRemoteDataSource extends BaseRemoteDataSource {
   Future<UserProfileModel> updateProfile(
     Map<String, dynamic> profileData,
   ) async {
-    final token = await _tokenService.getAccessToken();
-    final headers = <String, String>{'Content-Type': 'application/json'};
-    if (token != null) headers['Authorization'] = 'Bearer $token';
-
-    final response = await put(
-      'profile/update',
-      body: profileData,
-      extraHeaders: headers,
-    );
+    final response = await put('profile/update', body: profileData);
     final data = extractData(response);
     return UserProfileModel.fromJson(data);
   }

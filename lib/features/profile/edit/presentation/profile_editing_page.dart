@@ -138,6 +138,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     await provider.updateProfile(params);
 
     if (provider.isSuccess && mounted) {
+      // Sync the updated profile back to StudentProfileProvider so the next
+      // time this edit page is opened it pre-fills from fresh data (including
+      // any removed social links).
+      if (provider.updatedProfile != null) {
+        context.read<StudentProfileProvider>().refreshProfile(
+          provider.updatedProfile!,
+        );
+      }
       Navigator.maybePop(context);
     }
   }
@@ -216,6 +224,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 const SizedBox(height: 20),
                 // ── Dynamic Social Links (via SocialLinksFormBlockUi) ──
                 SocialLinksFormBlockUi(
+                  key: ValueKey(_socialLinks.length),
                   platformControllers: _socialLinks
                       .map((e) => e.platformController)
                       .toList(),

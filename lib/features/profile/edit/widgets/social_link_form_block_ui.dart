@@ -75,9 +75,10 @@ class SocialLinksFormBlockUi extends StatelessWidget {
         // ── Dynamic list of social link rows ──
         ...List.generate(platformControllers.length, (index) {
           return Padding(
+            key: ValueKey('social_link_padding_$index'),
             padding: const EdgeInsets.only(bottom: 12),
             child: _SocialLinkFormRow(
-              key: ValueKey('social_link_$index'),
+              key: ObjectKey(platformControllers[index]),
               platformController: platformControllers[index],
               urlController: urlControllers[index],
               socialPlatforms: socialPlatforms,
@@ -85,7 +86,6 @@ class SocialLinksFormBlockUi extends StatelessWidget {
             ),
           );
         }),
-
         // ── "Add a Social link +" button ──
         UnconstrainedBox(
           alignment: Alignment.centerLeft,
@@ -125,7 +125,7 @@ class SocialLinksFormBlockUi extends StatelessWidget {
 // INTERNAL SOCIAL LINK ROW WIDGET
 // =============================================================================
 
-class _SocialLinkFormRow extends StatelessWidget {
+class _SocialLinkFormRow extends StatefulWidget {
   final TextEditingController platformController;
   final TextEditingController urlController;
   final List<String> socialPlatforms;
@@ -140,9 +140,14 @@ class _SocialLinkFormRow extends StatelessWidget {
   });
 
   @override
+  State<_SocialLinkFormRow> createState() => _SocialLinkFormRowState();
+}
+
+class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
+  @override
   Widget build(BuildContext context) {
     return Dismissible(
-      key: key ?? const ValueKey('dismissible_row'),
+      key: widget.key ?? const ValueKey('dismissible_row'),
       direction: DismissDirection.horizontal,
       background: Container(
         decoration: BoxDecoration(
@@ -191,7 +196,7 @@ class _SocialLinkFormRow extends StatelessWidget {
         );
         return confirmed ?? false;
       },
-      onDismissed: (_) => onRemove(),
+      onDismissed: (_) => widget.onRemove(),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -201,7 +206,7 @@ class _SocialLinkFormRow extends StatelessWidget {
             child: SizedBox(
               height: 52,
               child: TextFormField(
-                controller: urlController,
+                controller: widget.urlController,
                 style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
                 decoration: InputDecoration(
                   hintText: "Paste your Profile Link",
@@ -239,9 +244,11 @@ class _SocialLinkFormRow extends StatelessWidget {
             child: SizedBox(
               height: 52,
               child: DropdownButtonFormField<String>(
-                initialValue:
-                    socialPlatforms.contains(platformController.text.trim())
-                    ? platformController.text.trim()
+                value:
+                    widget.socialPlatforms.contains(
+                      widget.platformController.text.trim(),
+                    )
+                    ? widget.platformController.text.trim()
                     : null,
                 isExpanded: true,
                 hint: const Text(
@@ -252,7 +259,7 @@ class _SocialLinkFormRow extends StatelessWidget {
                     fontWeight: FontWeight.w400,
                   ),
                 ),
-                items: socialPlatforms.map((platform) {
+                items: widget.socialPlatforms.map((platform) {
                   return DropdownMenuItem<String>(
                     value: platform,
                     child: Text(
@@ -266,7 +273,7 @@ class _SocialLinkFormRow extends StatelessWidget {
                 }).toList(),
                 onChanged: (value) {
                   if (value != null) {
-                    platformController.text = value;
+                    widget.platformController.text = value;
                   }
                 },
                 style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
