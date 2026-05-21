@@ -1,5 +1,8 @@
+import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../avatar/presentation/providers/avatar_upload_provider.dart';
+import '../../../avatar/presentation/providers/cover_upload_provider.dart';
 import '../../../student/domain/entities/user_profile_entity.dart';
 import '../../../student/presentation/widgets/completed_courses_list.dart';
 import '../../../student/presentation/widgets/section_header.dart';
@@ -26,6 +29,26 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
     // Fetch profile data on page load
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<MentorProfileProvider>().fetchProfile();
+
+      // ── Set up avatar upload success callback ──
+      context.read<AvatarUploadProvider>().onUploadSuccess = (newAvatarUrl) {
+        final currentProfile = context.read<MentorProfileProvider>().profile;
+        if (currentProfile != null) {
+          final updatedProfile = currentProfile.copyWith(
+            avatarUrl: newAvatarUrl,
+          );
+          context.read<MentorProfileProvider>().refreshProfile(updatedProfile);
+        }
+      };
+
+      // ── Set up cover upload success callback ──
+      context.read<CoverUploadProvider>().onUploadSuccess = (newCoverUrl) {
+        final currentProfile = context.read<MentorProfileProvider>().profile;
+        if (currentProfile != null) {
+          final updatedProfile = currentProfile.copyWith(coverUrl: newCoverUrl);
+          context.read<MentorProfileProvider>().refreshProfile(updatedProfile);
+        }
+      };
     });
   }
 
@@ -101,11 +124,22 @@ class _MentorProfileBody extends StatelessWidget {
         physics: const BouncingScrollPhysics(),
         child: Column(
           children: [
-            const MentorHeroBanner(),
+            MentorHeroBanner(
+              coverUrl: profile.coverUrl,
+              avatarUrl: profile.avatarUrl,
+              onAvatarTap: () => context
+                  .read<AvatarUploadProvider>()
+                  .uploadAvatarFromGallery(),
+              onCoverTap: () =>
+                  context.read<CoverUploadProvider>().uploadCoverFromGallery(),
+              onEdit: () =>
+                  Navigator.pushNamed(context, AppRoutes.editProfilePage),
+            ),
+            SizedBox(height: 30),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const SizedBox(height: 20),
                   MentorIdentityHeader(
@@ -124,22 +158,33 @@ class _MentorProfileBody extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 16),
+                  const SectionHeader(title: 'About Him/Her'),
+                  Text('${profile.bio}'),
+                  const SizedBox(height: 16),
                   const SectionHeader(title: 'Skill Badges'),
                   const SkillBadgesRow(),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
                   const SectionHeader(title: 'Social Links'),
                   SocialLinksRow(platforms: profile.socialPlatforms),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
                   const SectionHeader(title: 'Videos', showSeeAll: true),
                   VideosHorizontalListView(videos: profile.videos),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
                   const SectionHeader(
                     title: 'Completed Courses',
                     showSeeAll: true,
                   ),
                   CompletedCoursesVerticalListView(courses: profile.courses),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                 ],
               ),
             ),

@@ -26,7 +26,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | SVG Rendering | `flutter_svg` |
 | Video Playback | `video_player` |
 
-### 5 Focused Providers (Refactored from Monolith)
+### 8 Focused Providers (Refactored from Monolith)
 
 | Provider | File | Responsibilities |
 |----------|------|-----------------|
@@ -34,9 +34,11 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
 | `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint |
-| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student) |
+| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student); exposes `refreshProfile()` for edit-then-sync |
 | `EditProfileProvider` | [`edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Update profile fields (name, username, bio, social links, etc.) via `profile/update` endpoint (PUT) |
 | `EditProfilePage` | [`profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Reads profile data from **both** `StudentProfileProvider` and `MentorProfileProvider` (fallback chain) to pre-fill form fields — works regardless of which profile page navigated to it |
+| `AvatarUploadProvider` | [`avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | Complete avatar upload flow: pick image from gallery → get presigned S3 URL → upload bytes to S3 → confirm upload; uses `onUploadSuccess` callback pattern for syncing updated avatar URL back to profile providers |
+| `CoverUploadProvider` | [`cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | Complete cover photo upload flow (same 4-step pattern as avatar but with larger dimensions `maxWidth: 1200, maxHeight: 400`); uses `GetCoverUploadUrlUseCase` / `ConfirmCoverUploadUseCase`; `onUploadSuccess` callback for syncing updated cover URL back to profile providers |
 
 ---
 
@@ -63,6 +65,16 @@ lib/
 │   ├── home/                         # Home screen
 │   ├── splash/                       # Splash page (auto-login via token refresh)
 │   ├── profile/
+│   │   ├── avatar/                   # Shared avatar & cover upload feature (used by both student & mentor)
+│   │   │   ├── data/
+│   │   │   │   ├── datasources/      # AvatarRemoteDataSource (profile/avatar/upload-url, profile/avatar/confirm, profile/cover/upload-url, profile/cover/confirm)
+│   │   │   │   ├── models/           # AvatarUploadUrlModel (uploadUrl + fileUrl)
+│   │   │   │   └── repositories/     # AvatarRepositoryImpl
+│   │   │   ├── domain/
+│   │   │   │   ├── repositories/     # AvatarRepository (abstract — includes cover methods: getCoverUploadUrl, confirmCoverUpload)
+│   │   │   │   └── usecases/         # GetAvatarUploadUrlUseCase, ConfirmAvatarUploadUseCase, GetCoverUploadUrlUseCase, ConfirmCoverUploadUseCase
+│   │   │   └── presentation/
+│   │   │       └── providers/        # AvatarUploadProvider, CoverUploadProvider (gallery pick → presigned URL → S3 upload → confirm)
 │   │   ├── student/                  # Student profile feature
 │   │   │   ├── data/
 │   │   │   │   ├── datasources/      # StudentRemoteDataSource (profile/me, profile/update)
@@ -652,6 +664,228 @@ Future<String> getUserRole() async {
 }
 ```
 
+### 4.13 Avatar Upload Flow Pattern (4-Step Orchestration)
+
+The avatar upload feature follows a unique **4-step flow** that involves both our API and direct S3 upload. It is implemented as a **shared feature** under [`lib/features/profile/avatar/`](lib/features/profile/avatar/) used by both [`StudentProfilePage`](lib/features/profile/student/presentation/pages/profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart).
+
+#### Flow Diagram
+
+```
+User taps avatar         Student Profile Page / Mentor Profile Page
+        │
+        ▼
+AvatarUploadProvider.uploadAvatarFromGallery()
+        │
+  1.    ▼
+  ImagePicker.pickImage(gallery, maxWidth: 512, maxHeight: 512, quality: 85)
+        │  if cancelled → return silently
+        ▼
+  2.  GetAvatarUploadUrlUseCase(filename, contentType)
+        │  POST profile/avatar/upload-url
+        ▼
+  Returns {uploadUrl, fileUrl}
+        │
+  3.    ▼
+  http.Client().put(bytes, uploadUrl, Content-Type header)
+        │  if non-200 → show error, return
+        ▼
+  4.  ConfirmAvatarUploadUseCase(fileUrl)
+        │  PUT profile/avatar/confirm
+        ▼
+  onUploadSuccess?.call(fileUrl)  →  profile.copyWith(avatarUrl: fileUrl)
+                                    →  refreshProfile(updatedProfile)
+                                    →  UI rebuilds with new avatar
+```
+
+#### Key Architecture Decisions
+
+| Decision | Rationale |
+|----------|-----------|
+| **Shared avatar feature** | Both student and mentor pages need avatar upload. Placing it in `lib/features/profile/avatar/` avoids duplicating the data source, repository, use cases, and provider. |
+| **`onUploadSuccess` callback** | The `AvatarUploadProvider` doesn't know which profile provider is active. The callback pattern lets each page wire its own profile refresh: `StudentProfileProvider.refreshProfile()` or `MentorProfileProvider.refreshProfile()`. |
+| **`Map<String, dynamic>` return from getUploadUrl** | The presigned URL response is a simple `{uploadUrl, fileUrl}` key-value pair that doesn't map to a meaningful domain concept — returning a raw map avoids an unnecessary domain entity. |
+| **`ImagePicker` in provider** | Using `ImagePicker` directly in the provider (with default constructor fallback) avoids registering it in DI, keeping the dependency simple. |
+| **`_inferContentType()` mapping** | Maps file extensions to MIME types: `.jpg`/`.jpeg` → `image/jpeg`, `.png` → `image/png`, `.webp` → `image/webp`, `.gif` → `image/gif`, `.bmp` → `image/bmp`. Defaults to `image/jpeg` for unknown extensions. |
+
+#### edit-then-sync for Avatar Upload
+
+After avatar upload completes, the cached profile provider must be updated so the UI reflects the new avatar immediately — following the same pattern from [§4.10](#410-edit-then-sync-pattern--syncing-provider-state-after-edits):
+
+```dart
+// In profile_page.dart initState → addPostFrameCallback:
+context.read<AvatarUploadProvider>().onUploadSuccess = (newAvatarUrl) {
+  final currentProfile = context.read<StudentProfileProvider>().profile;
+  if (currentProfile != null) {
+    final updatedProfile = currentProfile.copyWith(avatarUrl: newAvatarUrl);
+    context.read<StudentProfileProvider>().refreshProfile(updatedProfile);
+  }
+};
+```
+
+The same pattern applies to [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) using `MentorProfileProvider` instead.
+
+#### Avatar Remote Data Source
+
+```dart
+class AvatarRemoteDataSource extends BaseRemoteDataSource {
+  AvatarRemoteDataSource({required http.Client client}) : super(client: client);
+
+  Future<AvatarUploadUrlModel> getUploadUrl(String filename, String contentType) async {
+    final response = await post('profile/avatar/upload-url', body: {
+      'filename': filename,
+      'contentType': contentType,
+    });
+    final data = extractData(response);
+    return AvatarUploadUrlModel.fromJson(data);
+  }
+
+  Future<void> confirmUpload(String fileUrl) async {
+    final response = await put('profile/avatar/confirm', body: {
+      'fileUrl': fileUrl,
+    });
+    extractData(response);
+  }
+}
+```
+
+#### AvatarUploadUrlModel
+
+```dart
+class AvatarUploadUrlModel {
+  final String uploadUrl;   // presigned S3 URL for direct PUT
+  final String fileUrl;     // permanent S3 object path for confirm endpoint
+  const AvatarUploadUrlModel({required this.uploadUrl, required this.fileUrl});
+  factory AvatarUploadUrlModel.fromJson(Map<String, dynamic> json) => AvatarUploadUrlModel(
+    uploadUrl: json['uploadUrl']?.toString() ?? '',
+    fileUrl: json['fileUrl']?.toString() ?? '',
+  );
+  Map<String, dynamic> toJson() => {'uploadUrl': uploadUrl, 'fileUrl': fileUrl};
+}
+```
+
+#### AvatarUploadProvider (Core Method)
+
+```dart
+Future<void> uploadAvatarFromGallery() async {
+  final pickedFile = await _imagePicker.pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 512,
+    maxHeight: 512,
+    imageQuality: 85,
+  );
+  if (pickedFile == null) return;  // user cancelled
+
+  _isLoading = true;
+  _errorMessage = null;
+  notifyListeners();
+
+  try {
+    final bytes = await pickedFile.readAsBytes();
+    final filename = pickedFile.name;
+    final contentType = _inferContentType(filename);
+
+    // Step 2: Get presigned URL
+    final uploadResult = await getAvatarUploadUrlUseCase(
+      GetAvatarUploadUrlParams(filename: filename, contentType: contentType),
+    );
+
+    await uploadResult.fold((failure) async {
+      _isLoading = false;
+      _errorMessage = failure.message;
+      ToastService.showError(failure.message);
+      notifyListeners();
+    }, (data) async {
+      final uploadUrl = data['uploadUrl']?.toString() ?? '';
+      final fileUrl = data['fileUrl']?.toString() ?? '';
+
+      // Step 3: Upload bytes directly to S3
+      final s3Response = await http.Client().put(
+        Uri.parse(uploadUrl),
+        headers: {'Content-Type': contentType},
+        body: bytes,
+      );
+      if (s3Response.statusCode != 200) {
+        _isLoading = false;
+        _errorMessage = 'Failed to upload image to server';
+        ToastService.showError('Failed to upload image to server');
+        notifyListeners();
+        return;
+      }
+
+      // Step 4: Confirm upload
+      final confirmResult = await confirmAvatarUploadUseCase(
+        ConfirmAvatarUploadParams(fileUrl: fileUrl),
+      );
+      confirmResult.fold((failure) {
+        _isLoading = false;
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+        notifyListeners();
+      }, (_) {
+        _isLoading = false;
+        _uploadedAvatarUrl = fileUrl;
+        onUploadSuccess?.call(fileUrl);
+        ToastService.showSuccess('Profile photo updated');
+        notifyListeners();
+      });
+    });
+  } catch (e) {
+    _isLoading = false;
+    _errorMessage = e.toString();
+    ToastService.showError(e.toString());
+    notifyListeners();
+  }
+}
+```
+
+#### DI Registration for Avatar Feature
+
+Registered in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart) following the 4-tier pattern:
+
+```dart
+// Data Sources
+ProxyProvider<http.Client, AvatarRemoteDataSource>(
+  update: (_, client, __) => AvatarRemoteDataSource(client: client),
+),
+
+// Repositories
+ProxyProvider<AvatarRemoteDataSource, AvatarRepository>(
+  update: (_, remoteDataSource, __) =>
+      AvatarRepositoryImpl(remoteDataSource: remoteDataSource),
+),
+
+// Use Cases
+ProxyProvider<AvatarRepository, GetAvatarUploadUrlUseCase>(
+  update: (_, repository, __) => GetAvatarUploadUrlUseCase(repository),
+),
+ProxyProvider<AvatarRepository, ConfirmAvatarUploadUseCase>(
+  update: (_, repository, __) => ConfirmAvatarUploadUseCase(repository),
+),
+
+// UI Provider
+ChangeNotifierProvider(
+  create: (context) => AvatarUploadProvider(
+    getAvatarUploadUrlUseCase: Provider.of<GetAvatarUploadUrlUseCase>(context, listen: false),
+    confirmAvatarUploadUseCase: Provider.of<ConfirmAvatarUploadUseCase>(context, listen: false),
+  ),
+),
+```
+
+#### Widget Integration
+
+Both profile pages add `onAvatarTap` to their avatar display widgets:
+
+- [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) — accepts `final VoidCallback? onAvatarTap;` wraps the avatar `Stack` in `GestureDetector(onTap: onAvatarTap)`
+- [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) — accepts `final VoidCallback? onAvatarTap;` wraps the camera icon in `GestureDetector(onTap: onAvatarTap)`
+
+```dart
+// In either profile page:
+ProfileHeaderCard(
+  student: profile,
+  onAvatarTap: () => context.read<AvatarUploadProvider>().uploadAvatarFromGallery(),
+);
+```
+
 ---
 
 ## 5. Auth Endpoints Reference
@@ -676,11 +910,15 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 
 ### Profile Endpoints Reference
 
-| Constant | Path | Description |
+| Constant / Method | Path | Description |
 |----------|------|-------------|
 | `StudentRemoteDataSource.getProfile()` | `profile/me` | Fetch authenticated student's profile |
 | `MentorRemoteDataSource.getProfile()` | `profile/me` | Fetch authenticated mentor's profile (same shared endpoint) |
 | `StudentRemoteDataSource.updateProfile()` | `profile/update` | Update authenticated student's profile (name, username, profession, bio, social links, etc.) |
+| `AvatarRemoteDataSource.getUploadUrl()` | `profile/avatar/upload-url` | Request presigned S3 upload URL — body: `{"filename": "profile.jpg", "contentType": "image/jpeg"}` → returns `{uploadUrl, fileUrl}` |
+| `AvatarRemoteDataSource.confirmUpload()` | `profile/avatar/confirm` | Confirm avatar upload — PUT with body `{"fileUrl": "https://.../avatars/abc.jpg"}` → finalizes avatar on server |
+| `AvatarRemoteDataSource.getCoverUploadUrl()` | `profile/cover/upload-url` | Request presigned S3 upload URL for cover photo — body: `{"filename": "cover.jpg", "contentType": "image/jpeg"}` → returns `{uploadUrl, fileUrl}` (reuses `AvatarUploadUrlModel`) |
+| `AvatarRemoteDataSource.confirmCoverUpload()` | `profile/cover/confirm` | Confirm cover photo upload — PUT with body `{"fileUrl": "https://.../covers/abc.jpg"}` → finalizes cover on server |
 
 **Note**: Profile endpoints are called in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) / [`MentorRemoteDataSource`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) which extend [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart). They use `get()` (for `profile/me`) and `put()` (for `profile/update`) with Bearer token auth handled transparently by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) — the data sources never import `SecureStorage` or `TokenService` directly. Both student and mentor reuse the same [`UserProfileModel`](lib/features/profile/student/data/models/user_profile_model.dart) parsing.
 
@@ -789,6 +1027,183 @@ class ProfileCourse {
 - `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
 - `socialPlatforms` comes from the top-level `data` array.
 - `socialLinks` comes from the `profile` sub-object.
+
+**Key points**:
+- Videos and courses are domain entities (`ProfileVideo`/`ProfileCourse`) in [`user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart), not presentation-only data classes.
+- `id` is `int` (API returns integer, not string).
+- `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
+- `socialPlatforms` comes from the top-level `data` array.
+- `socialLinks` comes from the `profile` sub-object.
+
+#### Avatar Upload Endpoint — `profile/avatar/upload-url`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `profile/avatar/upload-url` | Bearer token (via AuthHttpClient) | Request a presigned S3 URL for direct avatar image upload |
+
+**Request Body**:
+```json
+{
+  "filename": "profile.jpg",
+  "contentType": "image/jpeg"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `filename` | string | Yes | Original filename with extension (used by server to derive S3 key) |
+| `contentType` | string | Yes | MIME type of the image (e.g. `image/jpeg`, `image/png`, `image/webp`) |
+
+**201 Success Response** (endpoint returns HTTP 201 on success):
+```json
+{
+  "success": true,
+  "statusCode": 201,
+  "message": "Upload URL generated",
+  "data": {
+    "uploadUrl": "https://eduverse-uploads.s3.ap-south-1.amazonaws.com/avatars/abc123.jpg?X-Amz-Algorithm=...",
+    "key": "avatars/abc123.jpg",
+    "fileUrl": "https://d3ptrmo399jwse.cloudfront.net/avatars/abc123.jpg"
+  },
+  "errors": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `uploadUrl` | string | Presigned S3 URL (PUT) — used to upload the raw image bytes directly |
+| `key` | string | S3 object key (informational, not consumed by the client) |
+| `fileUrl` | string | Permanent CDN URL — passed to the `confirm` endpoint after upload succeeds, and used as the new `avatarUrl` in the profile |
+
+**401 Response**: Returns `401 Unauthorized` if Bearer token is missing or expired. AuthHttpClient handles this automatically with token refresh and retry.
+
+---
+
+#### Avatar Upload Endpoint — `profile/avatar/confirm`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `PUT` | `profile/avatar/confirm` | Bearer token (via AuthHttpClient) | Confirm that avatar bytes have been uploaded to S3 and finalize on server |
+
+**Request Body**:
+```json
+{
+  "fileUrl": "https://eduverse-uploads.s3.ap-south-1.amazonaws.com/avatars/abc123.jpg"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fileUrl` | string | Yes | The `fileUrl` returned from the `upload-url` endpoint after successful S3 PUT |
+
+**200 Success Response**:
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Avatar updated successfully",
+  "data": {}
+}
+```
+
+#### Complete Avatar Upload Flow (4-Step)
+
+```
+1. PICK IMAGE      → ImagePicker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 85)
+2. GET PRESIGNED URL → POST profile/avatar/upload-url {filename, contentType}
+                        → returns {uploadUrl, fileUrl}
+3. UPLOAD TO S3      → HTTP PUT bytes to uploadUrl with Content-Type header
+                        → expect HTTP 200
+4. CONFIRM            → PUT profile/avatar/confirm {fileUrl}
+                        → server finalizes avatarUrl on user profile
+```
+
+All 4 steps are orchestrated by [`AvatarUploadProvider.uploadAvatarFromGallery()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart).
+
+---
+
+#### Cover Photo Upload Endpoint — `profile/cover/upload-url`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `profile/cover/upload-url` | Bearer token (via AuthHttpClient) | Request a presigned S3 URL for direct cover photo image upload |
+
+**Request Body**:
+```json
+{
+  "filename": "cover.jpg",
+  "contentType": "image/jpeg"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `filename` | string | Yes | Original filename with extension (used by server to derive S3 key) |
+| `contentType` | string | Yes | MIME type of the image (e.g. `image/jpeg`, `image/png`, `image/webp`) |
+
+**201 Success Response**:
+```json
+{
+  "success": true,
+  "statusCode": 201,
+  "message": "Upload URL generated",
+  "data": {
+    "uploadUrl": "https://eduverse-uploads.s3.ap-south-1.amazonaws.com/covers/abc123.jpg?X-Amz-Algorithm=...",
+    "key": "covers/abc123.jpg",
+    "fileUrl": "https://d3ptrmo399jwse.cloudfront.net/covers/abc123.jpg"
+  },
+  "errors": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `uploadUrl` | string | Presigned S3 URL (PUT) — used to upload the raw image bytes directly |
+| `key` | string | S3 object key (informational, not consumed by the client) |
+| `fileUrl` | string | Permanent CDN URL — passed to the `confirm` endpoint after upload succeeds, and used as the new `coverUrl` in the profile |
+
+---
+
+#### Cover Photo Upload Endpoint — `profile/cover/confirm`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `PUT` | `profile/cover/confirm` | Bearer token (via AuthHttpClient) | Confirm that cover photo bytes have been uploaded to S3 and finalize on server |
+
+**Request Body**:
+```json
+{
+  "fileUrl": "https://eduverse-uploads.s3.ap-south-1.amazonaws.com/covers/abc123.jpg"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fileUrl` | string | Yes | The `fileUrl` returned from the `upload-url` endpoint after successful S3 PUT |
+
+**200 Success Response**:
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Cover photo updated successfully",
+  "data": {}
+}
+```
+
+#### Complete Cover Photo Upload Flow (4-Step)
+
+```
+1. PICK IMAGE      → ImagePicker.pickImage(source: ImageSource.gallery, maxWidth: 1200, maxHeight: 400, imageQuality: 85)
+2. GET PRESIGNED URL → POST profile/cover/upload-url {filename, contentType}
+                         → returns {uploadUrl, fileUrl}
+3. UPLOAD TO S3      → HTTP PUT bytes to uploadUrl with Content-Type header
+                         → expect HTTP 200
+4. CONFIRM            → PUT profile/cover/confirm {fileUrl}
+                         → server finalizes coverUrl on user profile
+```
+
+All 4 steps are orchestrated by [`CoverUploadProvider.uploadCoverFromGallery()`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart). The flow is identical to avatar upload but uses larger image dimensions (`maxWidth: 1200, maxHeight: 400`) suitable for the 195px-tall cover banner in `MentorHeroBanner`.
 
 ---
 
@@ -1159,13 +1574,13 @@ Before writing code, verify:
 | [`lib/features/profile/edit/widgets/social_link_form_block_ui.dart`](lib/features/profile/edit/widgets/social_link_form_block_ui.dart) | Reusable social links form block used by `EditProfilePage`; accepts parallel `platformControllers`/`urlControllers` lists plus `onAdd`/`onRemove` callbacks; renders labeled header + dynamic rows + "Add a Social link +" button |
 | [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
 | [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions; shows dynamic name from `context.watch<StudentProfileProvider>().profile?.name` with 'Profile' fallback |
-| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets |
+| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; wires both `AvatarUploadProvider` (avatar upload) and `CoverUploadProvider` (cover photo upload) via `onUploadSuccess` callbacks; shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets |
 | [`lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) | MentorRemoteDataSource — extends BaseRemoteDataSource, calls `get('profile/me')` and parses via `UserProfileModel.fromJson()` (shared model with student) |
 | [`lib/features/profile/mentor/domain/repositories/mentor_repository.dart`](lib/features/profile/mentor/domain/repositories/mentor_repository.dart) | MentorRepository (abstract) — declares `getProfile()` returning `Either<Failure, UserProfileEntity>` |
 | [`lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart`](lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart) | MentorRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `MentorRemoteDataSource.getProfile()` |
 | [`lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart`](lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart) | GetMentorProfileUseCase — implements `UseCase<UserProfileEntity, NoParams>`; no validation needed (no params) |
 | [`lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | MentorProfileProvider — ChangeNotifier with `fetchProfile()`, exposes `profile` getter with pass-throughs for `videos`/`courses`/`socialLinks` |
-| [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; shares `Images` constants with student |
+| [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; accepts `onCoverTap` (wraps cover Container in GestureDetector) and `onAvatarTap` callbacks; shares `Images` constants with student |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart`](lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart) | MentorIdentityHeader — name, username, profession, bio, and stats row |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart`](lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart) | MentorMetricsBar — video count with `video_icon.svg` and course count with `book_icon.svg` using SvgPicture.asset + ColorFilter |
 | [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence + role persistence: `saveUserRole()`, `getUserRole()`, `clearUserRole()` methods added for role-based routing |
@@ -1175,6 +1590,16 @@ Before writing code, verify:
 | [`lib/features/profile/student/domain/usecases/update_profile_usecase.dart`](lib/features/profile/student/domain/usecases/update_profile_usecase.dart) | Use case for `profile/update`; implements `UseCase<UserProfileEntity, UpdateProfileParams>` with nullable-field params class (`toJson()` omits nulls) and `SocialLinkParam`; validates non-empty name/username |
 | [`lib/features/profile/student/presentation/providers/edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Provider for profile editing; calls `UpdateProfileUseCase` with `UpdateProfileParams`, handles loading/error/success states, shows toasts, exposes `isSuccess` for navigation |
 | [`lib/features/profile/edit/presentation/profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Edit profile UI page with `Consumer<EditProfileProvider>` integration; gender dropdown (`GenderSelectModule`, maps Male→"1"/Female→"0"); dynamic social link rows with add/remove via `_SocialLinkEntry` controllers; pre-fills from `StudentProfileProvider.profile` in `didChangeDependencies`; loading spinner on save button; auto-navigates back on success |
+| [`lib/features/profile/avatar/data/datasources/avatar_remote_data_source.dart`](lib/features/profile/avatar/data/datasources/avatar_remote_data_source.dart) | Shared avatar & cover data source — `getUploadUrl()`/`getCoverUploadUrl()` post to `profile/avatar/upload-url`/`profile/cover/upload-url`, `confirmUpload()`/`confirmCoverUpload()` put to `profile/avatar/confirm`/`profile/cover/confirm`; both reuse `AvatarUploadUrlModel.fromJson()` |
+| [`lib/features/profile/avatar/data/models/avatar_upload_url_model.dart`](lib/features/profile/avatar/data/models/avatar_upload_url_model.dart) | Model for presigned URL response — `uploadUrl` (S3 PUT URL), `fileUrl` (permanent S3 object path); `fromJson`/`toJson` factories; reused for both avatar and cover upload endpoints |
+| [`lib/features/profile/avatar/domain/repositories/avatar_repository.dart`](lib/features/profile/avatar/domain/repositories/avatar_repository.dart) | Abstract avatar repository — `getUploadUrl()`/`getCoverUploadUrl()` return `Either<Failure, Map<String, dynamic>>`, `confirmUpload()`/`confirmCoverUpload()` return `Either<Failure, void>` |
+| [`lib/features/profile/avatar/data/repositories/avatar_repository_impl.dart`](lib/features/profile/avatar/data/repositories/avatar_repository_impl.dart) | AvatarRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `AvatarRemoteDataSource`; getUploadUrl/getCoverUploadUrl return model.toJson(), confirmUpload/confirmCoverUpload delegate directly |
+| [`lib/features/profile/avatar/domain/usecases/get_avatar_upload_url_usecase.dart`](lib/features/profile/avatar/domain/usecases/get_avatar_upload_url_usecase.dart) | Use case for `profile/avatar/upload-url` — implements `UseCase<Map<String, dynamic>, GetAvatarUploadUrlParams>`; validates non-empty filename and contentType |
+| [`lib/features/profile/avatar/domain/usecases/confirm_avatar_upload_usecase.dart`](lib/features/profile/avatar/domain/usecases/confirm_avatar_upload_usecase.dart) | Use case for `profile/avatar/confirm` — implements `UseCase<void, ConfirmAvatarUploadParams>`; validates non-empty fileUrl and valid URL format via `Uri.tryParse()` |
+| [`lib/features/profile/avatar/domain/usecases/get_cover_upload_url_usecase.dart`](lib/features/profile/avatar/domain/usecases/get_cover_upload_url_usecase.dart) | Use case for `profile/cover/upload-url` — implements `UseCase<Map<String, dynamic>, GetCoverUploadUrlParams>`; validates non-empty filename and contentType |
+| [`lib/features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart`](lib/features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart) | Use case for `profile/cover/confirm` — implements `UseCase<void, ConfirmCoverUploadParams>`; validates non-empty fileUrl and valid URL format via `Uri.tryParse()` |
+| [`lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | AvatarUploadProvider — orchestrates the 4-step avatar upload flow: pick from gallery → get presigned URL → upload bytes to S3 → confirm; uses `onUploadSuccess` callback pattern for syncing updated avatar to profile providers; infers MIME types from file extensions |
+| [`lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | CoverUploadProvider — orchestrates the 4-step cover photo upload flow (same pattern as avatar but `maxWidth: 1200, maxHeight: 400`); uses `GetCoverUploadUrlUseCase`/`ConfirmCoverUploadUseCase`; `onUploadSuccess` callback for syncing updated cover URL to profile providers |
 
 ---
 
@@ -1186,4 +1611,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-20 (Mentor profile feature, role-based routing)*
+*Last updated: 2026-05-21 (Cover photo upload feature — reuses avatar 4-step pattern with `GetCoverUploadUrlUseCase`/`ConfirmCoverUploadUseCase`, separate `CoverUploadProvider`, larger image dimensions `1200×400`)*

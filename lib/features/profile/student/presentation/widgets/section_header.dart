@@ -27,15 +27,6 @@ class SectionHeader extends StatelessWidget {
               letterSpacing: -0.2,
             ),
           ),
-          if (showSeeAll)
-            const Text(
-              'See All',
-              style: TextStyle(
-                color: Color(0xFF2563EB),
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
         ],
       ),
     );

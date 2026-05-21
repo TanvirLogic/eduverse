@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../providers/student_profile_provider.dart';
 import '../widgets/completed_courses_list.dart';
@@ -28,6 +29,17 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     // Fetch profile data on page load
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<StudentProfileProvider>().fetchProfile();
+
+      // ── Set up avatar upload success callback ──
+      context.read<AvatarUploadProvider>().onUploadSuccess = (newAvatarUrl) {
+        final currentProfile = context.read<StudentProfileProvider>().profile;
+        if (currentProfile != null) {
+          final updatedProfile = currentProfile.copyWith(
+            avatarUrl: newAvatarUrl,
+          );
+          context.read<StudentProfileProvider>().refreshProfile(updatedProfile);
+        }
+      };
     });
   }
 
@@ -105,7 +117,11 @@ class _ProfileBody extends StatelessWidget {
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(left: 24, right: 24, top: 8, bottom: 24),
         children: [
-          ProfileHeaderCard(student: profile),
+          ProfileHeaderCard(
+            student: profile,
+            onAvatarTap: () =>
+                context.read<AvatarUploadProvider>().uploadAvatarFromGallery(),
+          ),
           const SizedBox(height: 28),
           const SectionHeader(title: 'Skill Badges'),
           const SkillBadgesRow(),

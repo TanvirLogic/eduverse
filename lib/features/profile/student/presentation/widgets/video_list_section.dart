@@ -130,7 +130,7 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
           return Padding(
             padding: EdgeInsets.only(right: isLast ? 0 : 12),
             child: SizedBox(
-              width: isActive ? 220 : 180,
+              width: isActive ? 180 : 180,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -201,7 +201,7 @@ class _VideoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: isActive ? 140 : 110,
+      height: isActive ? 110 : 110,
       child: isActive ? _buildActivePlayer() : _buildPlaceholder(),
     );
   }

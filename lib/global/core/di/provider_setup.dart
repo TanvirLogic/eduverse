@@ -15,6 +15,15 @@ import '../../../features/auth/domain/usecases/register_usecase.dart';
 import '../../../features/auth/domain/usecases/verify_email_usecase.dart';
 import '../../../features/auth/domain/usecases/sign_in_with_google_usecase.dart';
 import '../../../features/auth/domain/usecases/refresh_token_usecase.dart';
+import '../../../features/profile/avatar/data/datasources/avatar_remote_data_source.dart';
+import '../../../features/profile/avatar/data/repositories/avatar_repository_impl.dart';
+import '../../../features/profile/avatar/domain/repositories/avatar_repository.dart';
+import '../../../features/profile/avatar/domain/usecases/confirm_avatar_upload_usecase.dart';
+import '../../../features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart';
+import '../../../features/profile/avatar/domain/usecases/get_avatar_upload_url_usecase.dart';
+import '../../../features/profile/avatar/domain/usecases/get_cover_upload_url_usecase.dart';
+import '../../../features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
+import '../../../features/profile/avatar/presentation/providers/cover_upload_provider.dart';
 import '../../../features/profile/mentor/data/datasources/mentor_remote_data_source.dart';
 import '../../../features/profile/mentor/data/repositories/mentor_repository_impl.dart';
 import '../../../features/profile/mentor/domain/repositories/mentor_repository.dart';
@@ -95,6 +104,11 @@ class ProviderSetup {
       update: (_, client, __) => MentorRemoteDataSource(client: client),
     ),
 
+    // Avatar data source — also receives AuthHttpClient
+    ProxyProvider<http.Client, AvatarRemoteDataSource>(
+      update: (_, client, __) => AvatarRemoteDataSource(client: client),
+    ),
+
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
     ),
@@ -112,6 +126,10 @@ class ProviderSetup {
     ProxyProvider<MentorRemoteDataSource, MentorRepository>(
       update: (_, remoteDataSource, __) =>
           MentorRepositoryImpl(remoteDataSource: remoteDataSource),
+    ),
+    ProxyProvider<AvatarRemoteDataSource, AvatarRepository>(
+      update: (_, remoteDataSource, __) =>
+          AvatarRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
   ];
 
@@ -154,6 +172,19 @@ class ProviderSetup {
     ),
     ProxyProvider<MentorRepository, GetMentorProfileUseCase>(
       update: (_, repository, __) => GetMentorProfileUseCase(repository),
+    ),
+    // ── Avatar upload use cases ──
+    ProxyProvider<AvatarRepository, GetAvatarUploadUrlUseCase>(
+      update: (_, repository, __) => GetAvatarUploadUrlUseCase(repository),
+    ),
+    ProxyProvider<AvatarRepository, ConfirmAvatarUploadUseCase>(
+      update: (_, repository, __) => ConfirmAvatarUploadUseCase(repository),
+    ),
+    ProxyProvider<AvatarRepository, GetCoverUploadUrlUseCase>(
+      update: (_, repository, __) => GetCoverUploadUrlUseCase(repository),
+    ),
+    ProxyProvider<AvatarRepository, ConfirmCoverUploadUseCase>(
+      update: (_, repository, __) => ConfirmCoverUploadUseCase(repository),
     ),
   ];
 
@@ -230,6 +261,32 @@ class ProviderSetup {
     ChangeNotifierProvider(
       create: (context) => EditProfileProvider(
         updateProfileUseCase: Provider.of<UpdateProfileUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── AvatarUploadProvider: pick image, upload to S3, confirm ──
+    ChangeNotifierProvider(
+      create: (context) => AvatarUploadProvider(
+        getAvatarUploadUrlUseCase: Provider.of<GetAvatarUploadUrlUseCase>(
+          context,
+          listen: false,
+        ),
+        confirmAvatarUploadUseCase: Provider.of<ConfirmAvatarUploadUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── CoverUploadProvider: pick cover image, upload to S3, confirm ──
+    ChangeNotifierProvider(
+      create: (context) => CoverUploadProvider(
+        getCoverUploadUrlUseCase: Provider.of<GetCoverUploadUrlUseCase>(
+          context,
+          listen: false,
+        ),
+        confirmCoverUploadUseCase: Provider.of<ConfirmCoverUploadUseCase>(
           context,
           listen: false,
         ),

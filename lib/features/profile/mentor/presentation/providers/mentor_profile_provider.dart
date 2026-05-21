@@ -69,6 +69,12 @@ class MentorProfileProvider extends ChangeNotifier {
     );
   }
 
+  /// Update the cached profile with fresh data after a successful edit.
+  void refreshProfile(UserProfileEntity updatedProfile) {
+    _profile = updatedProfile;
+    notifyListeners();
+  }
+
   /// Returns a copy of [profile] with dummy video entries for testing.
   UserProfileEntity _withDummyVideos(UserProfileEntity profile) {
     const dummyVideos = [

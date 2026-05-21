@@ -4,33 +4,41 @@ import '../../../../../../global/core/constants/images/images.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
 /// Displays the student's avatar, username, role, stats (videos/courses), and bio.
+///
+/// Pass [onAvatarTap] to allow the user to change their profile photo.
 class ProfileHeaderCard extends StatelessWidget {
   final UserProfileEntity student;
-  const ProfileHeaderCard({super.key, required this.student});
+  final VoidCallback? onAvatarTap;
+
+  const ProfileHeaderCard({super.key, required this.student, this.onAvatarTap});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Stack(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        GestureDetector(
+          onTap: onAvatarTap,
+          child: Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+                ),
+                child: CircleAvatar(
+                  radius: 40,
+                  backgroundColor: const Color(0xFFF3F4F6),
+                  backgroundImage:
+                      (student.avatarUrl != null &&
+                          student.avatarUrl!.isNotEmpty)
+                      ? NetworkImage(student.avatarUrl!)
+                      : null,
+                ),
               ),
-              child: CircleAvatar(
-                radius: 40,
-                backgroundColor: const Color(0xFFF3F4F6),
-                backgroundImage:
-                    (student.avatarUrl != null && student.avatarUrl!.isNotEmpty)
-                    ? NetworkImage(student.avatarUrl!)
-                    : null,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -58,7 +66,7 @@ class ProfileHeaderCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                student.profession!,
+                student.profession ?? '',
                 style: const TextStyle(
                   color: Color(0xFF4B5563),
                   fontSize: 12,

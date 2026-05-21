@@ -78,6 +78,47 @@ class UserProfileEntity {
     required this.courses,
   });
 
+  /// Returns a copy of this entity with the given fields replaced.
+  UserProfileEntity copyWith({
+    int? id,
+    String? name,
+    String? username,
+    String? email,
+    String? phone,
+    DateTime? dob,
+    int? gender,
+    String? role,
+    String? avatarUrl,
+    String? coverUrl,
+    String? bio,
+    String? profession,
+    String? country,
+    List<SocialLink>? socialLinks,
+    List<String>? socialPlatforms,
+    List<ProfileVideo>? videos,
+    List<ProfileCourse>? courses,
+  }) {
+    return UserProfileEntity(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      username: username ?? this.username,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
+      dob: dob ?? this.dob,
+      gender: gender ?? this.gender,
+      role: role ?? this.role,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      coverUrl: coverUrl ?? this.coverUrl,
+      bio: bio ?? this.bio,
+      profession: profession ?? this.profession,
+      country: country ?? this.country,
+      socialLinks: socialLinks ?? this.socialLinks,
+      socialPlatforms: socialPlatforms ?? this.socialPlatforms,
+      videos: videos ?? this.videos,
+      courses: courses ?? this.courses,
+    );
+  }
+
   /// Convenience: number of videos in the profile.
   int get videoCount => videos.length;
 
