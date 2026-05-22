@@ -25,6 +25,8 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Auth | `google_sign_in` |
 | SVG Rendering | `flutter_svg` |
 | Video Playback | `video_player` |
+| URL Launching | `url_launcher` |
+| Image Picker | `image_picker` |
 
 ### 8 Focused Providers (Refactored from Monolith)
 
@@ -686,7 +688,10 @@ AvatarUploadProvider.uploadAvatarFromGallery()
   Returns {uploadUrl, fileUrl}
         │
   3.    ▼
-  http.Client().put(bytes, uploadUrl, Content-Type header)
+  _streamUpload(url, bytes, contentType)
+        │  HTTP PUT via StreamedRequest (chunked, 8KB chunks)
+        │  _uploadProgress updated per chunk → notifyListeners()
+        │  Progress overlay shown on avatar: spinner + "%" text
         │  if non-200 → show error, return
         ▼
   4.  ConfirmAvatarUploadUseCase(fileUrl)
@@ -706,6 +711,7 @@ AvatarUploadProvider.uploadAvatarFromGallery()
 | **`Map<String, dynamic>` return from getUploadUrl** | The presigned URL response is a simple `{uploadUrl, fileUrl}` key-value pair that doesn't map to a meaningful domain concept — returning a raw map avoids an unnecessary domain entity. |
 | **`ImagePicker` in provider** | Using `ImagePicker` directly in the provider (with default constructor fallback) avoids registering it in DI, keeping the dependency simple. |
 | **`_inferContentType()` mapping** | Maps file extensions to MIME types: `.jpg`/`.jpeg` → `image/jpeg`, `.png` → `image/png`, `.webp` → `image/webp`, `.gif` → `image/gif`, `.bmp` → `image/bmp`. Defaults to `image/jpeg` for unknown extensions. |
+| **Streamed S3 upload with progress** | Step 3 now uses [`_streamUpload()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart:145) — a chunked `StreamedRequest` (8KB chunks) that updates `_uploadProgress` (0.0→1.0) after each chunk and calls `notifyListeners()`. This enables real-time progress UI via `Consumer<AvatarUploadProvider>` reading `uploadProgress` / `isUploading`. Both [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) and [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) show a dark overlay with spinner + percentage during the upload phase. |
 
 #### edit-then-sync for Avatar Upload
 
@@ -766,20 +772,34 @@ class AvatarUploadUrlModel {
 #### AvatarUploadProvider (Core Method)
 
 ```dart
-Future<void> uploadAvatarFromGallery() async {
-  final pickedFile = await _imagePicker.pickImage(
-    source: ImageSource.gallery,
-    maxWidth: 512,
-    maxHeight: 512,
-    imageQuality: 85,
-  );
-  if (pickedFile == null) return;  // user cancelled
+/// Upload progress from 0.0 to 1.0 during the S3 upload phase.
+double _uploadProgress = 0.0;
+double get uploadProgress => _uploadProgress;
 
+/// Whether currently in the S3 upload phase (bytes being sent to S3).
+bool get isUploading => _isLoading && _uploadProgress > 0.0;
+
+Future<void> uploadAvatarFromGallery() async {
   _isLoading = true;
   _errorMessage = null;
+  _uploadedAvatarUrl = null;
+  _uploadProgress = 0.0;
   notifyListeners();
 
   try {
+    // Step 1: Pick image from gallery
+    final XFile? pickedFile = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 85,
+    );
+    if (pickedFile == null) {
+      _isLoading = false;
+      notifyListeners();
+      return;
+    }
+
     final bytes = await pickedFile.readAsBytes();
     final filename = pickedFile.name;
     final contentType = _inferContentType(filename);
@@ -795,19 +815,21 @@ Future<void> uploadAvatarFromGallery() async {
       ToastService.showError(failure.message);
       notifyListeners();
     }, (data) async {
-      final uploadUrl = data['uploadUrl']?.toString() ?? '';
-      final fileUrl = data['fileUrl']?.toString() ?? '';
+      final uploadUrl = data['uploadUrl'] as String;
+      final fileUrl = data['fileUrl'] as String;
 
-      // Step 3: Upload bytes directly to S3
-      final s3Response = await http.Client().put(
-        Uri.parse(uploadUrl),
-        headers: {'Content-Type': contentType},
-        body: bytes,
-      );
-      if (s3Response.statusCode != 200) {
+      // Step 3: Stream upload to S3 with progress tracking
+      try {
+        await _streamUpload(
+          url: uploadUrl,
+          bytes: bytes,
+          contentType: contentType,
+        );
+      } catch (e) {
         _isLoading = false;
-        _errorMessage = 'Failed to upload image to server';
-        ToastService.showError('Failed to upload image to server');
+        _uploadProgress = 0.0;
+        _errorMessage = 'Failed to upload image to storage';
+        ToastService.showError('Failed to upload image to storage');
         notifyListeners();
         return;
       }
@@ -818,27 +840,127 @@ Future<void> uploadAvatarFromGallery() async {
       );
       confirmResult.fold((failure) {
         _isLoading = false;
+        _uploadProgress = 0.0;
         _errorMessage = failure.message;
         ToastService.showError(failure.message);
         notifyListeners();
       }, (_) {
         _isLoading = false;
+        _uploadProgress = 0.0;
         _uploadedAvatarUrl = fileUrl;
         onUploadSuccess?.call(fileUrl);
-        ToastService.showSuccess('Profile photo updated');
+        ToastService.showSuccess('Avatar updated successfully');
         notifyListeners();
       });
     });
   } catch (e) {
     _isLoading = false;
+    _uploadProgress = 0.0;
     _errorMessage = e.toString();
-    ToastService.showError(e.toString());
+    ToastService.showError('Failed to upload avatar: $e');
     notifyListeners();
+  }
+}
+
+/// Streams [bytes] to [url] via chunked HTTP PUT, reporting progress.
+Future<void> _streamUpload({
+  required String url,
+  required List<int> bytes,
+  required String contentType,
+}) async {
+  final totalBytes = bytes.length;
+  const chunkSize = 8192;
+  final request = http.StreamedRequest('PUT', Uri.parse(url));
+  request.headers['Content-Type'] = contentType;
+  request.contentLength = totalBytes;
+  final responseFuture = request.send();
+
+  int offset = 0;
+  while (offset < totalBytes) {
+    final end = (offset + chunkSize).clamp(0, totalBytes);
+    request.sink.add(bytes.sublist(offset, end));
+    offset = end;
+    _uploadProgress = offset / totalBytes;
+    notifyListeners();
+    await Future.delayed(const Duration(milliseconds: 16));
+  }
+  await request.sink.close();
+
+  final streamedResponse = await responseFuture;
+  if (streamedResponse.statusCode != 200) {
+    throw HttpException(
+      'S3 upload failed with status ${streamedResponse.statusCode}',
+      uri: Uri.parse(url),
+    );
   }
 }
 ```
 
-#### DI Registration for Avatar Feature
+### 4.14 Pull-to-Refresh Pattern
+
+Both [`StudentProfilePage`](lib/features/profile/student/presentation/pages/profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) wrap their content in a `RefreshIndicator` to allow pull-to-refresh:
+
+```dart
+RefreshIndicator(
+  color: const Color(0xFF2563EB),
+  onRefresh: () => context.read<StudentProfileProvider>().fetchProfile(),
+  child: SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    child: Column(/* ... */),
+  ),
+),
+```
+
+Key details:
+- Uses `AlwaysScrollableScrollPhysics` (not `BouncingScrollPhysics`) so the scroll physics allow overscroll even when content is smaller than the viewport — critical for pull-to-refresh to work on sparsely populated profiles.
+- `MentorProfilePage` uses `MentorProfileProvider.fetchProfile()` similarly.
+- The page wraps content in `Scaffold → RefreshIndicator → SingleChildScrollView / ListView`.
+
+### 4.15 Upload Progress UI Pattern
+
+During the S3 upload phase (step 3 of the 4-step flow), both [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) and [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) show a real-time progress overlay:
+
+```dart
+Consumer<AvatarUploadProvider>(
+  builder: (context, uploadProvider, _) {
+    final isUploading = uploadProvider.isUploading;
+    final progress = uploadProvider.uploadProgress;
+    return GestureDetector(
+      onTap: isUploading ? null : onAvatarTap,   // block interaction during upload
+      child: Stack(
+        children: [
+          // Normal avatar content (CircleAvatar, camera icon, etc.)
+          // ...
+          if (isUploading)
+            Positioned.fill(
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.45),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                      Text('${(progress * 100).toInt()}%'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  },
+),
+```
+
+Key details:
+- `isUploading` (getter: `_isLoading && _uploadProgress > 0.0`) distinguishes the S3 phase from the API-call phases (steps 2, 4) — only the S3 phase shows progress.
+- Taps are blocked via `onTap: isUploading ? null : onAvatarTap` to prevent re-triggering upload while one is in progress.
+- The same pattern applies to `Consumer<CoverUploadProvider>` in `MentorHeroBanner` for cover photo progress (with larger overlay covering the 195px banner).
+- The `_streamUpload()` method in both providers uses 8KB chunks with `Future.delayed(16ms)` to yield to the event loop, enabling smooth UI updates.
+
+---
+
 
 Registered in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart) following the 4-tier pattern:
 
@@ -939,6 +1061,9 @@ The `profile/update` endpoint accepts a `POST` request with the following JSON b
     { "platform": "github", "url": "https://github.com/johndoe" },
     { "platform": "facebook", "url": "https://facebook.com/johndoe" }
   ]
+```
+
+**Note**: Each social link is now a `{platform, url}` object (not a bare string). In the entity layer, this is represented as `SocialLink(platform, url)`. The `UserProfileModel.fromJson()` parses `socialLinks` using `SocialLink.fromJson(e as Map<String, dynamic>)`. The `SocialLinksRow` widget accepts `List<SocialLink>` and launches each URL on tap via `url_launcher`. The `setState` pattern in the edit page also uses `SocialLink(platform, url)` to build the list of added links.
 }
 ```
 
@@ -999,13 +1124,23 @@ class UserProfileEntity {
   final String? bio;                   // nullable
   final String? profession;            // nullable
   final String? country;               // nullable
-  final List<String> socialLinks;      // from profile sub-object
+  final List<SocialLink> socialLinks;  // from profile sub-object — `SocialLink` has `platform` + `url` strings
   final List<String> socialPlatforms;  // from top-level data
-  final List<ProfileVideo> videos;     // {image, title}
-  final List<ProfileCourse> courses;   // {image, title, by, progress}
 
   int get videoCount => videos.length;  // computed
   int get courseCount => courses.length; // computed
+}
+
+/// A single social link entry with platform name and URL.
+class SocialLink {
+  final String platform;
+  final String url;
+  const SocialLink({required this.platform, required this.url});
+  factory SocialLink.fromJson(Map<String, dynamic> json) => SocialLink(
+    platform: json['platform']?.toString() ?? '',
+    url: json['url']?.toString() ?? '',
+  );
+  Map<String, dynamic> toJson() => {'platform': platform, 'url': url};
 }
 
 class ProfileVideo {
@@ -1026,14 +1161,16 @@ class ProfileCourse {
 - `id` is `int` (API returns integer, not string).
 - `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
 - `socialPlatforms` comes from the top-level `data` array.
-- `socialLinks` comes from the `profile` sub-object.
+- `socialLinks` comes from the `profile` sub-object. Each entry is a `SocialLink` domain entity (`{platform, url}`), not a bare string. `SocialLink` has `fromJson()`/`toJson()` serialization.
+- `SocialLinksRow` now accepts `List<SocialLink> socialLinks` instead of `List<String> platforms`. Tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`).
 
 **Key points**:
 - Videos and courses are domain entities (`ProfileVideo`/`ProfileCourse`) in [`user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart), not presentation-only data classes.
 - `id` is `int` (API returns integer, not string).
 - `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
 - `socialPlatforms` comes from the top-level `data` array.
-- `socialLinks` comes from the `profile` sub-object.
+- `socialLinks` comes from the `profile` sub-object. Each entry is a `SocialLink` domain entity (`{platform, url}`), not a bare string. `SocialLink` has `fromJson()`/`toJson()` serialization.
+- `SocialLinksRow` now accepts `List<SocialLink> socialLinks` instead of `List<String> platforms`. Tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`).
 
 #### Avatar Upload Endpoint — `profile/avatar/upload-url`
 
@@ -1197,13 +1334,14 @@ All 4 steps are orchestrated by [`AvatarUploadProvider.uploadAvatarFromGallery()
 1. PICK IMAGE      → ImagePicker.pickImage(source: ImageSource.gallery, maxWidth: 1200, maxHeight: 400, imageQuality: 85)
 2. GET PRESIGNED URL → POST profile/cover/upload-url {filename, contentType}
                          → returns {uploadUrl, fileUrl}
-3. UPLOAD TO S3      → HTTP PUT bytes to uploadUrl with Content-Type header
-                         → expect HTTP 200
+3. UPLOAD TO S3      → _streamUpload() via StreamedRequest (8KB chunks)
+                         → _uploadProgress updated per chunk → notifyListeners()
+                         → Progress overlay: dark container + spinner + "%" text
 4. CONFIRM            → PUT profile/cover/confirm {fileUrl}
                          → server finalizes coverUrl on user profile
 ```
 
-All 4 steps are orchestrated by [`CoverUploadProvider.uploadCoverFromGallery()`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart). The flow is identical to avatar upload but uses larger image dimensions (`maxWidth: 1200, maxHeight: 400`) suitable for the 195px-tall cover banner in `MentorHeroBanner`.
+All 4 steps are orchestrated by [`CoverUploadProvider.uploadCoverFromGallery()`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart). The flow is identical to avatar upload but uses larger image dimensions (`maxWidth: 1200, maxHeight: 400`) suitable for the 195px-tall cover banner in `MentorHeroBanner`. The cover's upload progress is visible via a `Consumer<CoverUploadProvider>` in [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) which renders a dark overlay with spinner and percentage during the S3 upload phase.
 
 ---
 
@@ -1565,22 +1703,22 @@ Before writing code, verify:
 | [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `_safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
 | [`lib/features/profile/student/domain/usecases/get_profile_usecase.dart`](lib/features/profile/student/domain/usecases/get_profile_usecase.dart) | Use case for `profile/me`; implements `UseCase<UserProfileEntity, NoParams>` |
 | [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature; exposes `profile` getter with `videos`/`courses`/`socialPlatforms` pass-throughs; provides `refreshProfile()` for edit-then-sync pattern |
-| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly |
-| [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar (nullable `avatarUrl`), username, role, stats, and nullable bio with conditional rendering |
+| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh |
+| [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar (nullable `avatarUrl`), username, role, stats, and nullable bio with conditional rendering; wraps avatar in `Consumer<AvatarUploadProvider>` for upload progress overlay (spinner + percentage); blocks tap during upload |
 | [`lib/features/profile/student/presentation/widgets/skill_badges_row.dart`](lib/features/profile/student/presentation/widgets/skill_badges_row.dart) | Horizontal skill badge chips |
-| [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Accepts `List<String> platforms` parameter; maps platform names to icons via `_iconFor()`; returns `SizedBox.shrink()` for empty list |
+| [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Accepts `List<SocialLink> socialLinks` parameter (was `List<String> platforms`); each `SocialLink` has `platform` (name) + `url`; maps platform names to icons via `_iconFor()`; tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`); returns `SizedBox.shrink()` for empty list |
 | [`lib/features/profile/student/presentation/widgets/video_list_section.dart`](lib/features/profile/student/presentation/widgets/video_list_section.dart) | Horizontal video cards; accepts `List<ProfileVideo>` domain entities directly (no separate presentation data class) |
 | [`lib/features/profile/student/presentation/widgets/completed_courses_list.dart`](lib/features/profile/student/presentation/widgets/completed_courses_list.dart) | Vertical list of completed course items; accepts `List<ProfileCourse>` domain entities directly (no separate presentation data class) |
 | [`lib/features/profile/edit/widgets/social_link_form_block_ui.dart`](lib/features/profile/edit/widgets/social_link_form_block_ui.dart) | Reusable social links form block used by `EditProfilePage`; accepts parallel `platformControllers`/`urlControllers` lists plus `onAdd`/`onRemove` callbacks; renders labeled header + dynamic rows + "Add a Social link +" button |
 | [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
 | [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions; shows dynamic name from `context.watch<StudentProfileProvider>().profile?.name` with 'Profile' fallback |
-| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; wires both `AvatarUploadProvider` (avatar upload) and `CoverUploadProvider` (cover photo upload) via `onUploadSuccess` callbacks; shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets |
+| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; wires both `AvatarUploadProvider` (avatar upload) and `CoverUploadProvider` (cover photo upload) via `onUploadSuccess` callbacks; shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh |
 | [`lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) | MentorRemoteDataSource — extends BaseRemoteDataSource, calls `get('profile/me')` and parses via `UserProfileModel.fromJson()` (shared model with student) |
 | [`lib/features/profile/mentor/domain/repositories/mentor_repository.dart`](lib/features/profile/mentor/domain/repositories/mentor_repository.dart) | MentorRepository (abstract) — declares `getProfile()` returning `Either<Failure, UserProfileEntity>` |
 | [`lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart`](lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart) | MentorRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `MentorRemoteDataSource.getProfile()` |
 | [`lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart`](lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart) | GetMentorProfileUseCase — implements `UseCase<UserProfileEntity, NoParams>`; no validation needed (no params) |
 | [`lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | MentorProfileProvider — ChangeNotifier with `fetchProfile()`, exposes `profile` getter with pass-throughs for `videos`/`courses`/`socialLinks` |
-| [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; accepts `onCoverTap` (wraps cover Container in GestureDetector) and `onAvatarTap` callbacks; shares `Images` constants with student |
+| [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; accepts `onCoverTap` (wraps cover Container in GestureDetector) and `onAvatarTap` callbacks; wraps cover in `Consumer<CoverUploadProvider>` and avatar in `Consumer<AvatarUploadProvider>` for upload progress overlays (dark overlay + spinner + percentage); blocks taps during upload; shares `Images` constants with student |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart`](lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart) | MentorIdentityHeader — name, username, profession, bio, and stats row |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart`](lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart) | MentorMetricsBar — video count with `video_icon.svg` and course count with `book_icon.svg` using SvgPicture.asset + ColorFilter |
 | [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence + role persistence: `saveUserRole()`, `getUserRole()`, `clearUserRole()` methods added for role-based routing |
@@ -1611,4 +1749,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-21 (Cover photo upload feature — reuses avatar 4-step pattern with `GetCoverUploadUrlUseCase`/`ConfirmCoverUploadUseCase`, separate `CoverUploadProvider`, larger image dimensions `1200×400`)*
+*Last updated: 2026-05-22 (Streamed S3 upload with progress tracking for avatar & cover; `SocialLink` entity changed from `String` to `{platform, url}` pair; tap-to-launch URLs via `url_launcher`; pull-to-refresh on profile pages; upload progress overlay UI in `ProfileHeaderCard` & `MentorHeroBanner`)*
