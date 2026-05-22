@@ -113,29 +113,38 @@ class _ProfileBody extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: const ProfileAppBar(),
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.only(left: 24, right: 24, top: 8, bottom: 24),
-        children: [
-          ProfileHeaderCard(
-            student: profile,
-            onAvatarTap: () =>
-                context.read<AvatarUploadProvider>().uploadAvatarFromGallery(),
+      body: RefreshIndicator(
+        color: const Color(0xFF2563EB),
+        onRefresh: () => context.read<StudentProfileProvider>().fetchProfile(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 8,
+            bottom: 24,
           ),
-          const SizedBox(height: 28),
-          const SectionHeader(title: 'Skill Badges'),
-          const SkillBadgesRow(),
-          const SizedBox(height: 28),
-          const SectionHeader(title: 'Social Links'),
-          SocialLinksRow(platforms: profile.socialPlatforms),
-          const SizedBox(height: 28),
-          const SectionHeader(title: 'Videos', showSeeAll: true),
-          VideosHorizontalListView(videos: profile.videos),
-          const SizedBox(height: 28),
-          const SectionHeader(title: 'Completed Courses', showSeeAll: true),
-          CompletedCoursesVerticalListView(courses: profile.courses),
-          const SizedBox(height: 24),
-        ],
+          children: [
+            ProfileHeaderCard(
+              student: profile,
+              onAvatarTap: () =>
+                  context.read<AvatarUploadProvider>().uploadAvatarFromGallery(),
+            ),
+            const SizedBox(height: 28),
+            const SectionHeader(title: 'Skill Badges'),
+            const SkillBadgesRow(),
+            const SizedBox(height: 28),
+            const SectionHeader(title: 'Social Links'),
+            SocialLinksRow(socialLinks: profile.socialLinks),
+            const SizedBox(height: 28),
+            const SectionHeader(title: 'Videos', showSeeAll: true),
+            VideosHorizontalListView(videos: profile.videos),
+            const SizedBox(height: 28),
+            const SectionHeader(title: 'Completed Courses', showSeeAll: true),
+            CompletedCoursesVerticalListView(courses: profile.courses),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }

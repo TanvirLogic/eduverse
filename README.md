@@ -1,79 +1,164 @@
-# EdTech Mobile Application - Production Grade
+# Eduverse - Modern EdTech Mobile Application
 
-Eduverse is a modern EdTech platform built with Flutter, focusing on scalability and clean code.
+Eduverse is a production-grade EdTech platform built with Flutter, featuring a complete authentication ecosystem, user/mentor profiles with avatar upload, and a Clean Architecture foundation backed by a Node.js REST API.
 
 ## Architecture: Feature-First Clean Architecture
 
-The project follows a strict **Clean Architecture** pattern, separated into three layers per feature:
+Feature-first Clean Architecture with three layers per feature, plus a shared global core.
 
-1.  **Presentation Layer:** Widgets, UI logic, and `Provider` for state management.
-2.  **Domain Layer:** Business logic (Entities, UseCases, and Repository Interfaces).
-3.  **Data Layer:** Data retrieval (Models, DataSources, and Repository Implementations).
+```
+lib/
+├── features/
+│   ├── auth/              # Login, register, password recovery, Google Sign-In
+│   ├── splash/            # Auto-login via token refresh
+│   └── profile/
+│       ├── student/       # Student profile view & edit
+│       ├── mentor/        # Mentor profile view
+│       ├── edit/          # Shared edit profile form
+│       └── avatar/        # Avatar/cover photo upload (presigned S3)
+└── global/core/
+    ├── config/            # AppConfig (baseUrl, googleClientId, timeout)
+    ├── constants/         # Image asset paths
+    ├── data/              # BaseRepository, BaseRemoteDataSource mixins
+    ├── di/                # ProviderSetup (centralized DI with ProxyProvider)
+    ├── error/             # Failure classes (Equatable)
+    ├── routes/            # AppRoutes (12 named routes + onGenerateRoute)
+    ├── services/          # AppLogger, ToastService, SecureStorage, AppPreferences,
+    │                      # AuthHttpClient (401 interceptor), TokenService
+    ├── theme/             # AppTheme (light + dark, Urbanist font)
+    └── usecase/           # UseCase<Type, Params> interface
+```
 
 ### Tech Stack
-- **Framework:** Flutter
-- **State Management:** Provider (3 focused providers with `ProxyProvider` for DI)
-- **Functional Programming:** Dartz (Either type)
-- **Data Handling:** Equatable, HTTP, Shared Preferences, flutter_secure_storage
-- **Logging:** logger package for API request/response visibility
-- **UI Notifications:** fluttertoast for centralized toast messages
-- **Authentication:** google_sign_in for Google OAuth
 
-## Key Features
+| Technology | Usage |
+|------------|-------|
+| Flutter / Dart SDK ^3.11.1 | Framework |
+| Provider (ChangeNotifier + ProxyProvider) | State Management & DI |
+| dartz (Either<Failure, Type>) | Functional error handling |
+| http | REST API client |
+| flutter_secure_storage | Token persistence |
+| shared_preferences | Email caching & preferences |
+| google_sign_in | Google OAuth |
+| flutter_svg | SVG icon rendering |
+| google_fonts (Urbanist w500/w700) | Typography |
+| image_picker | Avatar/cover image selection |
+| video_player | Inline video playback |
+| logger | API request/response logging |
+| fluttertoast | Centralized toast notifications |
+| equatable | Value equality for entities & failures |
 
-### Authentication
-- **Login:** Full validation and API integration with automatic unverified user redirect. Uses `Consumer<AuthProvider>` for targeted widget rebuilds.
-- **Registration:** Comprehensive form (Name, Username, Email, Phone (optional), DOB, Gender, Role) with backend integration. Phone field is truly optional (omitted from payload if empty).
-- **Password Recovery:** Complete flow from Email verification to resetting password. Managed by `PasswordResetProvider`.
-- **Email Verification:** OTP-based verification with resend functionality and 30-second cooldown. Managed by `EmailVerificationProvider`. Timer starts only after successful API response.
-- **Email Auto-Fill:** Registered email is automatically pre-filled on the login page using SharedPreferences.
-- **Google Sign-In:** Native Google authentication with role selection (STUDENT/MENTOR).
-- **Splash Screen:** Branded entry point with automatic routing logic and token refresh via `RefreshTokenUseCase`.
+## Features
 
-### UI/UX
-- **Responsive Layouts:** Uses `SingleChildScrollView` to support various screen sizes.
-- **Custom Components:** Reusable `CustomTextField` and `AuthButton` for design consistency.
-- **Theme Support:** Pre-configured Light and Dark themes with Urbanist font (weight 500).
-- **Centralized Toasts:** All success/error notifications managed by providers for consistent UX.
-- **Enhanced Form UX:** Focus management, auto-validation, smart error display, and intelligent name formatting.
+### Authentication (10 API Endpoints)
 
-### Technical Features
-- **Clean Architecture:** Feature-first structure with Data, Domain, and Presentation layers.
-- **State Management:** Provider with `ProxyProvider` for dependency injection. Three focused providers (AuthProvider, EmailVerificationProvider, PasswordResetProvider) eliminate God Object anti-pattern.
-- **Secure Storage:** flutter_secure_storage for token persistence.
-- **API Logging:** Comprehensive request/response logging via AppLogger.
-- **Error Handling:** User-friendly error messages with technical logging for developers. `Failure` extends `Equatable` for value equality.
-- **Input Validation:** All use cases validate inputs before API calls, returning `ValidationFailure` for invalid data.
-- **DRY Helpers:** `_post()` and `_extractData()` in data source, `_safeCall<T>()` in repository eliminate code duplication.
-- **Centralized Config:** `AppConfig` manages base URL, Google client ID, and request timeout in one place.
-- **Rebuild Optimization:** `Consumer<Provider>` for targeted widget rebuilds instead of full-form rebuilds.
+Complete auth lifecycle managed by **3 focused providers**:
 
-## Project Structure
-```text
-lib/
-├── features/       # Feature-based modules (auth, home, splash)
-│   └── [feature]/
-│       ├── data/         # Models, DataSources, Repositories
-│       ├── domain/       # Entities, UseCases, Repo Interfaces
-│       └── presentation/ # Pages, Providers, Widgets
-└── global/         # Shared core logic, routing, config, and theme
+| Provider | Responsibilities |
+|----------|-----------------|
+| `AuthProvider` | Login, Register, Logout, Google Sign-In, Token Refresh, role persistence |
+| `EmailVerificationProvider` | Verify email OTP, resend code, 30s honest cooldown timer |
+| `PasswordResetProvider` | Forgot password, verify reset OTP, reset password, 30s timer |
+
+| Endpoint | Description |
+|----------|-------------|
+| `POST auth/login` | Authenticate user, returns tokens + role |
+| `POST auth/register` | Create account (phone optional, omitted from payload when empty) |
+| `POST auth/verify-email` | Activate account with 6-digit OTP, returns tokens |
+| `POST auth/resend-email-verification` | Resend OTP with 30s cooldown |
+| `POST auth/refresh` | Swap refresh token for new pair |
+| `POST auth/logout` | Server-side session invalidation |
+| `POST auth/forgot-password` | Request password reset code |
+| `POST auth/verify-reset-otp` | Validate password reset OTP |
+| `POST auth/reset-password` | Set new password |
+| `POST auth/google` | Google Sign-In with role (STUDENT/MENTOR) |
+
+**Key behaviors:**
+- **Login auto-fill:** Dual-layer strategy — SharedPreferences cache + route arguments
+- **Unverified redirect:** 401 on login → auto-redirect to verification page
+- **Smart registration errors:** Email-already-exists → field-level validation with auto-focus + conditional login button
+- **Name auto-capitalization:** Real-time formatting with cursor preservation
+- **Auto-login:** Splash screen silently refreshes tokens on startup
+- **Role-based routing:** STUDENT → `/profile`, MENTOR → `/mentor-profile`
+- **AuthHttpClient:** Automatic 401 interception with coalesced concurrent token refresh
+
+### Student Profile
+
+- **Page:** `/profile` — full profile view
+- **API:** `GET profile/me`, `PUT profile/update`
+- **Displays:** Avatar (tappable for upload), cover photo, username, profession, bio, video/course stats, skill badges (hardcoded), social links, video list with inline playback, completed courses
+- **Edit:** `/edit-profile` form with all fields, dynamic social links (swipe-to-delete), bio character counter, calendar DOB picker
+
+### Mentor Profile
+
+- **Page:** `/mentor-profile` — hero banner layout
+- **API:** `GET profile/me` (shared endpoint)
+- **Displays:** Cover photo with gradient overlay + tappable camera, floating avatar, name/username/role, metrics bar (videos, courses, location), reuses student widgets for skills, social links, videos, courses
+- **No update API** — mentor profile is read-only
+
+### Avatar & Cover Upload
+
+4-step upload flow via presigned S3 URLs:
+1. Pick image (512×512 avatar / 1200×400 cover) via `image_picker`
+2. Get presigned upload URL from `POST profile/avatar/upload-url`
+3. Upload file directly to S3 via `PUT`
+4. Confirm upload via `PUT profile/avatar/confirm`
+
+### Splash Screen
+
+- Shows app icon for 3 seconds
+- Calls `AuthProvider.tryRefreshToken()` for auto-login
+- Routes based on persisted role: MENTOR → `/mentor-profile`, STUDENT → `/profile`, no session → `/login`
+
+## Routes
+
+| Route | Page | Arguments |
+|-------|------|-----------|
+| `/` | SplashPage | — |
+| `/login` | LoginPage | — |
+| `/register` | RegisterPage | — |
+| `/forgot-password` | ForgotPasswordPage | — |
+| `/verification` | VerificationPage | `{email}` |
+| `/reset-verification` | ResetVerificationPage | — |
+| `/reset-password` | SetNewPasswordPage | — |
+| `/password-success` | PasswordSuccessPage | `{title, subtitle, buttonText, email}` |
+| `/profile` | StudentProfilePage | — |
+| `/mentor-profile` | MentorProfilePage | — |
+| `/edit-profile` | EditProfilePage | — |
+
+## Dependency Injection (14 Use Cases, 8 UI Providers)
+
+Layered `ProxyProvider` chain in `ProviderSetup`:
+
 ```
+http.Client
+  → AuthHttpClient (401 interceptor)
+  → AuthRemoteDataSource, StudentRemoteDataSource, MentorRemoteDataSource, AvatarRemoteDataSource
+  → AuthRepository, StudentRepository, MentorRepository, AvatarRepository
+  → 14 Use Cases
+  → 8 UI Providers (AuthProvider, EmailVerificationProvider, PasswordResetProvider,
+       StudentProfileProvider, MentorProfileProvider, EditProfileProvider,
+       AvatarUploadProvider, CoverUploadProvider)
+```
+
+## API Configuration
+
+- **Base URL:** `http://108.181.195.154:3000/api/v1/` (`AppConfig.baseUrl`)
+- **Timeout:** 30 seconds (`AppConfig.requestTimeout`)
+- **Response format:** Standardized JSON envelope — `{success, statusCode, message, data, errors}`
 
 ## Getting Started
 
-1.  Clone the repository.
-2.  Run `flutter pub get`.
-3.  Run `flutter run`.
+1. `flutter pub get`
+2. `flutter run`
 
-## API Configuration
-- **Base URL:** `http://108.181.195.154:3000/api/v1/` (configured in `AppConfig.baseUrl`)
-- **Timeout:** 30 seconds for all endpoints (configured via `AppConfig.requestTimeout`)
-- **Note:** Do not change the base URL without explicit user request.
+## Testing
+
+- Widget tests for `StudentProfilePage` (loading, error, data states)
+- Test fixtures in `test/fixtures/profile_fixtures.dart`
 
 ## Documentation
-- `ARCHITECTURE_LOG.md`: Detailed technical evolution, architectural decisions, and roadmap.
-- `project.md`: Quick reference for project structure, components, and coding standards.
-- `full_app_readme.md`: Comprehensive overview of the application architecture and features.
 
----
-*Maintained by the AI Senior Flutter Engineer & UI Developer team.*
+- `AI_CODING_GUIDE.md` — Architecture patterns & conventions for feature implementation
+- `ARCHITECTURE_LOG.md` — Technical evolution, decisions, and roadmap
+- `project.md` — Quick reference for project structure

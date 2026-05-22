@@ -118,11 +118,15 @@ class _MentorProfileBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: RefreshIndicator(
+          color: const Color(0xFF2563EB),
+          onRefresh: () =>
+              context.read<MentorProfileProvider>().fetchProfile(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
           children: [
             MentorHeroBanner(
               coverUrl: profile.coverUrl,
@@ -174,7 +178,7 @@ class _MentorProfileBody extends StatelessWidget {
                   const SkillBadgesRow(),
                   const SizedBox(height: 16),
                   const SectionHeader(title: 'Social Links'),
-                  SocialLinksRow(platforms: profile.socialPlatforms),
+                  SocialLinksRow(socialLinks: profile.socialLinks),
                   const SizedBox(height: 16),
                   const SectionHeader(title: 'Videos', showSeeAll: true),
                   VideosHorizontalListView(videos: profile.videos),
@@ -190,6 +194,7 @@ class _MentorProfileBody extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

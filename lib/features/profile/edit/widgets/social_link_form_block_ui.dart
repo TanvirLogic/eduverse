@@ -253,7 +253,8 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 isExpanded: true,
                 hint: const Text(
                   "Platform",
-                  style: TextStyle(
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     color: Color(0xFF9CA3AF),
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
@@ -264,6 +265,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                     value: platform,
                     child: Text(
                       platform,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF1F2937),

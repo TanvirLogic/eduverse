@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 import '../../../../../../global/core/constants/images/images.dart';
+import '../../../../../features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
 /// Displays the student's avatar, username, role, stats (videos/courses), and bio.
@@ -17,28 +19,71 @@ class ProfileHeaderCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        GestureDetector(
-          onTap: onAvatarTap,
-          child: Stack(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
-                ),
-                child: CircleAvatar(
-                  radius: 40,
-                  backgroundColor: const Color(0xFFF3F4F6),
-                  backgroundImage:
-                      (student.avatarUrl != null &&
-                          student.avatarUrl!.isNotEmpty)
-                      ? NetworkImage(student.avatarUrl!)
-                      : null,
-                ),
+        Consumer<AvatarUploadProvider>(
+          builder: (context, uploadProvider, _) {
+            final isUploading = uploadProvider.isUploading;
+            final progress = uploadProvider.uploadProgress;
+
+            return GestureDetector(
+              onTap: isUploading ? null : onAvatarTap,
+              child: Stack(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFE5E7EB),
+                        width: 1,
+                      ),
+                    ),
+                    child: CircleAvatar(
+                      radius: 40,
+                      backgroundColor: const Color(0xFFF3F4F6),
+                      backgroundImage:
+                          (student.avatarUrl != null &&
+                                  student.avatarUrl!.isNotEmpty)
+                              ? NetworkImage(student.avatarUrl!)
+                              : null,
+                    ),
+                  ),
+                  if (isUploading)
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${(progress * 100).toInt()}%',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
         const SizedBox(width: 14),
         Expanded(

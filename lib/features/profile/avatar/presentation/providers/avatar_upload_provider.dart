@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -14,7 +14,7 @@ import '../../domain/usecases/get_avatar_upload_url_usecase.dart';
 /// Handles the complete upload flow:
 /// 1. Pick image from gallery
 /// 2. Get presigned URL from API
-/// 3. Upload bytes to S3 via HTTP PUT
+/// 3. Upload bytes to S3 via HTTP PUT (streamed with progress tracking)
 /// 4. Confirm upload with API
 ///
 /// After a successful upload, callers should use [onUploadSuccess] callback
@@ -39,6 +39,13 @@ class AvatarUploadProvider extends ChangeNotifier {
   String? _uploadedAvatarUrl;
   String? get uploadedAvatarUrl => _uploadedAvatarUrl;
 
+  /// Upload progress from 0.0 to 1.0 during the S3 upload phase.
+  double _uploadProgress = 0.0;
+  double get uploadProgress => _uploadProgress;
+
+  /// Whether currently in the S3 upload phase (bytes being sent to S3).
+  bool get isUploading => _isLoading && _uploadProgress > 0.0;
+
   /// Callback invoked when the full upload+confirm flow completes successfully.
   /// Receives the new avatar URL so the caller can update its cached profile.
   void Function(String newAvatarUrl)? onUploadSuccess;
@@ -48,6 +55,7 @@ class AvatarUploadProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _uploadedAvatarUrl = null;
+    _uploadProgress = 0.0;
     notifyListeners();
 
     try {
@@ -62,7 +70,7 @@ class AvatarUploadProvider extends ChangeNotifier {
       if (pickedFile == null) {
         _isLoading = false;
         notifyListeners();
-        return; // User cancelled
+        return;
       }
 
       final bytes = await pickedFile.readAsBytes();
@@ -85,15 +93,16 @@ class AvatarUploadProvider extends ChangeNotifier {
           final uploadUrl = data['uploadUrl'] as String;
           final fileUrl = data['fileUrl'] as String;
 
-          // ── Step 3: Upload bytes to presigned S3 URL ──
-          final s3Response = await http.put(
-            Uri.parse(uploadUrl),
-            headers: {'Content-Type': contentType},
-            body: bytes,
-          );
-
-          if (s3Response.statusCode != 200) {
+          // ── Step 3: Stream upload to presigned S3 URL with progress ──
+          try {
+            await _streamUpload(
+              url: uploadUrl,
+              bytes: bytes,
+              contentType: contentType,
+            );
+          } catch (e) {
             _isLoading = false;
+            _uploadProgress = 0.0;
             _errorMessage = 'Failed to upload image to storage';
             ToastService.showError('Failed to upload image to storage');
             notifyListeners();
@@ -108,12 +117,14 @@ class AvatarUploadProvider extends ChangeNotifier {
           confirmResult.fold(
             (failure) {
               _isLoading = false;
+              _uploadProgress = 0.0;
               _errorMessage = failure.message;
               ToastService.showError(failure.message);
               notifyListeners();
             },
             (_) {
               _isLoading = false;
+              _uploadProgress = 0.0;
               _uploadedAvatarUrl = fileUrl;
               onUploadSuccess?.call(fileUrl);
               ToastService.showSuccess('Avatar updated successfully');
@@ -124,9 +135,45 @@ class AvatarUploadProvider extends ChangeNotifier {
       );
     } catch (e) {
       _isLoading = false;
+      _uploadProgress = 0.0;
       _errorMessage = e.toString();
       ToastService.showError('Failed to upload avatar: $e');
       notifyListeners();
+    }
+  }
+
+  /// Streams [bytes] to [url] via chunked HTTP PUT, reporting progress.
+  Future<void> _streamUpload({
+    required String url,
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    final totalBytes = bytes.length;
+    const chunkSize = 8192;
+
+    final request = http.StreamedRequest('PUT', Uri.parse(url));
+    request.headers['Content-Type'] = contentType;
+    request.contentLength = totalBytes;
+
+    final responseFuture = request.send();
+
+    int offset = 0;
+    while (offset < totalBytes) {
+      final end = (offset + chunkSize).clamp(0, totalBytes);
+      request.sink.add(bytes.sublist(offset, end));
+      offset = end;
+      _uploadProgress = offset / totalBytes;
+      notifyListeners();
+      await Future.delayed(const Duration(milliseconds: 16));
+    }
+    await request.sink.close();
+
+    final streamedResponse = await responseFuture;
+    if (streamedResponse.statusCode != 200) {
+      throw HttpException(
+        'S3 upload failed with status ${streamedResponse.statusCode}',
+        uri: Uri.parse(url),
+      );
     }
   }
 

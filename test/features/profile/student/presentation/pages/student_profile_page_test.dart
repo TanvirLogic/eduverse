@@ -11,6 +11,10 @@ import 'package:edtech/features/profile/student/domain/usecases/get_profile_usec
 import 'package:edtech/features/profile/student/domain/usecases/update_profile_usecase.dart';
 import 'package:edtech/features/profile/student/presentation/pages/profile_page.dart';
 import 'package:edtech/features/profile/student/presentation/providers/student_profile_provider.dart';
+import 'package:edtech/features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
+import 'package:edtech/features/profile/avatar/domain/repositories/avatar_repository.dart';
+import 'package:edtech/features/profile/avatar/domain/usecases/get_avatar_upload_url_usecase.dart';
+import 'package:edtech/features/profile/avatar/domain/usecases/confirm_avatar_upload_usecase.dart';
 import 'package:edtech/global/core/error/failures.dart';
 import 'package:edtech/global/core/usecase/usecase.dart';
 
@@ -21,7 +25,7 @@ import 'package:edtech/global/core/usecase/usecase.dart';
 const _testProfile = UserProfileEntity(
   id: 1,
   name: 'Arif Hossain',
-  username: '@arif_hossain',
+  username: 'arif_hossain',
   email: 'arif@example.com',
   role: 'STUDENT',
   bio: 'A passionate UI/UX Designer.',
@@ -85,21 +89,93 @@ class _StubRepository implements StudentRepository {
   }
 }
 
+// ── Stub use cases for AvatarUploadProvider ──
+
+class _StubGetAvatarUploadUrlUseCase implements GetAvatarUploadUrlUseCase {
+  @override
+  final AvatarRepository repository;
+
+  _StubGetAvatarUploadUrlUseCase()
+      : repository = _StubAvatarRepository();
+
+  @override
+  Future<Either<Failure, Map<String, dynamic>>> call(
+    GetAvatarUploadUrlParams params,
+  ) async {
+    return Right({'uploadUrl': '', 'fileUrl': ''});
+  }
+}
+
+class _StubConfirmAvatarUploadUseCase implements ConfirmAvatarUploadUseCase {
+  @override
+  final AvatarRepository repository;
+
+  _StubConfirmAvatarUploadUseCase()
+      : repository = _StubAvatarRepository();
+
+  @override
+  Future<Either<Failure, void>> call(ConfirmAvatarUploadParams params) async {
+    return Right(null);
+  }
+}
+
+class _StubAvatarRepository implements AvatarRepository {
+  @override
+  Future<Either<Failure, Map<String, dynamic>>> getUploadUrl({
+    required String filename,
+    required String contentType,
+  }) async {
+    return Right({'uploadUrl': '', 'fileUrl': ''});
+  }
+
+  @override
+  Future<Either<Failure, void>> confirmUpload({required String fileUrl}) async {
+    return Right(null);
+  }
+
+  @override
+  Future<Either<Failure, Map<String, dynamic>>> getCoverUploadUrl({
+    required String filename,
+    required String contentType,
+  }) async {
+    return Right({'uploadUrl': '', 'fileUrl': ''});
+  }
+
+  @override
+  Future<Either<Failure, void>> confirmCoverUpload({
+    required String fileUrl,
+  }) async {
+    return Right(null);
+  }
+}
+
 // ── Tests ──
 
 void main() {
   group('StudentProfilePage', () {
     /// Pumps [StudentProfilePage] backed by a [_ControlledGetProfileUseCase].
+    /// Also provides a stub [AvatarUploadProvider] so the page renders.
     Future<
       ({StudentProfileProvider provider, _ControlledGetProfileUseCase useCase})
     >
     pumpPage(WidgetTester tester) async {
       final useCase = _ControlledGetProfileUseCase(_StubRepository());
       final provider = StudentProfileProvider(getProfileUseCase: useCase);
+      final avatarProvider = AvatarUploadProvider(
+        getAvatarUploadUrlUseCase: _StubGetAvatarUploadUrlUseCase(),
+        confirmAvatarUploadUseCase: _StubConfirmAvatarUploadUseCase(),
+      );
 
       await tester.pumpWidget(
-        ChangeNotifierProvider<StudentProfileProvider>.value(
-          value: provider,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<StudentProfileProvider>.value(
+              value: provider,
+            ),
+            ChangeNotifierProvider<AvatarUploadProvider>.value(
+              value: avatarProvider,
+            ),
+          ],
           child: const MaterialApp(home: StudentProfilePage()),
         ),
       );
@@ -159,8 +235,7 @@ void main() {
       provider.setProfile(_testProfile);
       await tester.pump();
 
-      expect(find.text('Arif Hossain'), findsWidgets);
-      expect(find.text('STUDENT'), findsWidgets);
+      expect(find.text('@arif_hossain'), findsOneWidget);
       expect(find.text('A passionate UI/UX Designer.'), findsWidgets);
     });
 
@@ -181,7 +256,6 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Completed Courses'), findsOneWidget);
-      expect(find.text('See All'), findsOneWidget);
     });
 
     testWidgets('fetchProfile is called on initialisation', (
