@@ -11,14 +11,27 @@ class AvatarUploadUrlModel {
   /// that should be sent to the confirm endpoint after the upload succeeds.
   final String fileUrl;
 
-  const AvatarUploadUrlModel({required this.uploadUrl, required this.fileUrl});
+  /// The S3 object key (e.g. `avatars/4c27aa5b-3d80-4c1e-a555-35bc806d5263.jpg`).
+  /// Useful for debugging or advanced usage.
+  final String? key;
+
+  const AvatarUploadUrlModel({
+    required this.uploadUrl,
+    required this.fileUrl,
+    this.key,
+  });
 
   factory AvatarUploadUrlModel.fromJson(Map<String, dynamic> json) {
     return AvatarUploadUrlModel(
       uploadUrl: json['uploadUrl']?.toString() ?? '',
       fileUrl: json['fileUrl']?.toString() ?? '',
+      key: json['key']?.toString(),
     );
   }
 
-  Map<String, dynamic> toJson() => {'uploadUrl': uploadUrl, 'fileUrl': fileUrl};
+  Map<String, dynamic> toJson() => {
+    'uploadUrl': uploadUrl,
+    'fileUrl': fileUrl,
+    if (key != null) 'key': key,
+  };
 }
