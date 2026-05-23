@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -60,11 +61,7 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
           if (provider.errorMessage != null) {
             return Scaffold(
               backgroundColor: Colors.white,
-              appBar: AppBar(
-                backgroundColor: Colors.white,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-              ),
+              appBar: const _LoadingAppBar(),
               body: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -100,6 +97,7 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
 
           return const Scaffold(
             backgroundColor: Colors.white,
+            appBar: _LoadingAppBar(),
             body: Center(child: CircularProgressIndicator()),
           );
         }
@@ -118,84 +116,129 @@ class _MentorProfileBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: RefreshIndicator(
-          color: const Color(0xFF2563EB),
-          onRefresh: () =>
-              context.read<MentorProfileProvider>().fetchProfile(),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-          children: [
-            MentorHeroBanner(
-              coverUrl: profile.coverUrl,
-              avatarUrl: profile.avatarUrl,
-              onAvatarTap: () => context
-                  .read<AvatarUploadProvider>()
-                  .uploadAvatarFromGallery(),
-              onCoverTap: () =>
-                  context.read<CoverUploadProvider>().uploadCoverFromGallery(),
-              onEdit: () =>
-                  Navigator.pushNamed(context, AppRoutes.editProfilePage),
-            ),
-            SizedBox(height: 30),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 20),
-                  MentorIdentityHeader(
-                    name: profile.name,
-                    username: profile.username,
-                    role: profile.role,
-                  ),
-                  const SizedBox(height: 16),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Center(
-                      child: MentorMetricsBar(
-                        videoCount: profile.videoCount,
-                        courseCount: profile.courseCount,
-                        location: profile.country,
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: RefreshIndicator(
+        color: const Color(0xFF2563EB),
+        onRefresh: () => context.read<MentorProfileProvider>().fetchProfile(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              // ── Section 1: Hero banner (edge-to-edge, no horizontal padding) ──
+              MentorHeroBanner(
+                coverUrl: profile.coverUrl,
+                avatarUrl: profile.avatarUrl,
+                onAvatarTap: () => context
+                    .read<AvatarUploadProvider>()
+                    .uploadAvatarFromGallery(),
+                onCoverTap: () => context
+                    .read<CoverUploadProvider>()
+                    .uploadCoverFromGallery(),
+                onEdit: () =>
+                    Navigator.pushNamed(context, AppRoutes.editProfilePage),
+              ),
+              const SizedBox(height: 45), // 12px between sections
+              // ── Remaining content with 16px horizontal padding ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ── Section 2: Identity header & metrics (centered) ──
+                    SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        spacing: 4,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          MentorIdentityHeader(
+                            name: profile.name,
+                            username: profile.username,
+                            role: profile.profession ?? "",
+                          ),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Center(
+                              child: MentorMetricsBar(
+                                videoCount: profile.videoCount,
+                                courseCount: profile.courseCount,
+                                location: profile.country,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12), // 12px between sections
+                    // ── Section 3: About ──
+                    const SectionHeader(title: 'About Him/Her'),
+                    if (profile.bio != null && profile.bio!.isNotEmpty)
+                      Text(
+                        profile.bio!,
+                        style: const TextStyle(
+                          color: TextColor.subTextColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    // ── Section 4: Skill Badges (left-aligned under start) ──
+                    const SectionHeader(title: 'Skill Badges'),
+                    const SkillBadgesRow(),
+                    const SizedBox(height: 12), // 12px between sections
+                    const SectionHeader(title: 'Social Links'),
+                    SocialLinksRow(socialLinks: profile.socialLinks),
+                    const SizedBox(height: 12), // 12px between sections
+                    // ── Section 6: Videos ──
+                    const SectionHeader(
+                      title: 'Latest Videos',
+                      showSeeAll: true,
+                    ),
+                    VideosHorizontalListView(videos: profile.videos),
+                    const SizedBox(height: 12), // 12px between sections
+                    // ── Section 7: Completed Courses ──
+                    const SectionHeader(
+                      title: 'Featured Courses',
+                      showSeeAll: true,
+                    ),
+                    CompletedCoursesVerticalListView(courses: profile.courses),
+                    const SizedBox(height: 24), // bottom padding
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 16),
-                  const SectionHeader(title: 'About Him/Her'),
-                  Text('${profile.bio}'),
-                  const SizedBox(height: 16),
-                  const SectionHeader(title: 'Skill Badges'),
-                  const SkillBadgesRow(),
-                  const SizedBox(height: 16),
-                  const SectionHeader(title: 'Social Links'),
-                  SocialLinksRow(socialLinks: profile.socialLinks),
-                  const SizedBox(height: 16),
-                  const SectionHeader(title: 'Videos', showSeeAll: true),
-                  VideosHorizontalListView(videos: profile.videos),
-                  const SizedBox(height: 16),
-                  const SectionHeader(
-                    title: 'Completed Courses',
-                    showSeeAll: true,
-                  ),
-                  CompletedCoursesVerticalListView(courses: profile.courses),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
+}
+
+/// Minimal app bar shown while loading / error state.
+class _LoadingAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _LoadingAppBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 24),
+        child: const SizedBox.shrink(),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 24),
+          child: const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }

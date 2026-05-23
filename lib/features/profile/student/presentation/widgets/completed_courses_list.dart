@@ -18,13 +18,13 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
         if (index.isOdd) {
           return const Divider(
             height: 1,
-            color: Color(0xFFF3F4F6),
+            color: Color.fromARGB(234, 158, 158, 158),
             thickness: 1,
           );
         }
         final item = courses[index ~/ 2];
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12, top: 12),
+          padding: const EdgeInsets.all(5),
           child: Row(
             children: [
               Container(

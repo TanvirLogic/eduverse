@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../../global/core/constants/images/images.dart';
+import '../../../../../global/core/constants/text/text_color.dart';
 
 /// Metrics bar showing video count, course count, and location.
 class MentorMetricsBar extends StatelessWidget {
@@ -34,16 +35,16 @@ class MentorMetricsBar extends StatelessWidget {
         Text(
           '$videoCount Video',
           style: const TextStyle(
-            fontSize: 13,
-            color: Color(0xFF1F2937),
+            fontSize: 12,
+            color: TextColor.primaryTextColor,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(width: 14),
         SvgPicture.asset(
           Images.book_icon,
-          width: 14,
-          height: 14,
+          width: 16,
+          height: 16,
           colorFilter: const ColorFilter.mode(
             Color(0xFF2563EB),
             BlendMode.srcIn,
@@ -53,8 +54,8 @@ class MentorMetricsBar extends StatelessWidget {
         Text(
           '$courseCount Course',
           style: const TextStyle(
-            fontSize: 13,
-            color: Color(0xFF1F2937),
+            fontSize: 12,
+            color: TextColor.primaryTextColor,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -62,8 +63,8 @@ class MentorMetricsBar extends StatelessWidget {
           const SizedBox(width: 14),
           SvgPicture.asset(
             Images.location,
-            width: 14,
-            height: 14,
+            width: 16,
+            height: 16,
             colorFilter: const ColorFilter.mode(
               Color(0xFF2563EB),
               BlendMode.srcIn,
@@ -73,8 +74,8 @@ class MentorMetricsBar extends StatelessWidget {
           Text(
             location!,
             style: const TextStyle(
-              fontSize: 13,
-              color: Color(0xFF1F2937),
+              fontSize: 12,
+              color: TextColor.primaryTextColor,
               fontWeight: FontWeight.bold,
             ),
           ),

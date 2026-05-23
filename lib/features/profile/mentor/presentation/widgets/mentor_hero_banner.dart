@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -112,13 +113,13 @@ class MentorHeroBanner extends StatelessWidget {
           top: 48,
           left: 24,
           child: CircleAvatar(
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFFF9FAFB),
             radius: 22,
             child: IconButton(
               icon: const Icon(
                 Icons.arrow_back_ios_new,
-                size: 16,
-                color: Color(0xFF1F2937),
+                size: 14,
+                color: Color(0xFF4B5563),
               ),
               onPressed: onBack ?? () => Navigator.maybePop(context),
             ),
@@ -130,7 +131,7 @@ class MentorHeroBanner extends StatelessWidget {
           top: 48,
           right: 24,
           child: CircleAvatar(
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFFF9FAFB),
             radius: 22,
             child: IconButton(
               icon: Padding(
@@ -140,7 +141,7 @@ class MentorHeroBanner extends StatelessWidget {
                   width: 20,
                   height: 20,
                   colorFilter: const ColorFilter.mode(
-                    Color(0xFF1F2937),
+                    Color(0xFF4B5563),
                     BlendMode.srcIn,
                   ),
                 ),
@@ -173,8 +174,8 @@ class MentorHeroBanner extends StatelessWidget {
                         backgroundColor: const Color(0xFFF3F4F6),
                         backgroundImage:
                             (avatarUrl != null && avatarUrl!.isNotEmpty)
-                                ? NetworkImage(avatarUrl!)
-                                : null,
+                            ? NetworkImage(avatarUrl!)
+                            : null,
                       ),
                     ),
                     if (isUploading)
@@ -214,22 +215,28 @@ class MentorHeroBanner extends StatelessWidget {
                       Positioned(
                         bottom: 2,
                         right: 2,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
+                        child: GestureDetector(
+                          onTap: onAvatarTap,
                           child: Container(
-                            padding: const EdgeInsets.all(7),
+                            padding: const EdgeInsets.all(3),
                             decoration: const BoxDecoration(
-                              color: Color(0xFF2563EB),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              color: Colors.white,
-                              size: 15,
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: const BoxDecoration(
+                                color: TextColor.appColor,
+                                shape: BoxShape.circle,
+                              ),
+                              child: SvgPicture.asset(
+                                Images.camera_icon,
+                                width: 12,
+                                height: 12,
+                                colorFilter: const ColorFilter.mode(
+                                  Colors.white,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
                             ),
                           ),
                         ),

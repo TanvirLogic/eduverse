@@ -22,4 +22,5 @@ class Images {
   static const String instagram_icon = 'assets/images/instagram.svg';
   static const String youtube_icon = 'assets/images/youtube.svg';
   static const String twiter_icon = 'assets/images/twiter.svg';
+  static const String camera_icon = 'assets/images/camera.svg';
 }

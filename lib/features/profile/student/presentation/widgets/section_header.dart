@@ -15,7 +15,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -25,7 +25,7 @@ class SectionHeader extends StatelessWidget {
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: TextColor.primaryTextColor,
-              letterSpacing: -0.2,
+              letterSpacing: 1,
             ),
           ),
         ],
