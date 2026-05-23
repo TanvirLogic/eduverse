@@ -27,6 +27,8 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Video Playback | `video_player` |
 | URL Launching | `url_launcher` |
 | Image Picker | `image_picker` |
+| Image Cropper | `image_cropper` |
+| Dotted Border | `dotted_border` |
 
 ### 8 Focused Providers (Refactored from Monolith)
 
@@ -39,8 +41,8 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student); exposes `refreshProfile()` for edit-then-sync |
 | `EditProfileProvider` | [`edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Update profile fields (name, username, bio, social links, etc.) via `profile/update` endpoint (PUT) |
 | `EditProfilePage` | [`profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Reads profile data from **both** `StudentProfileProvider` and `MentorProfileProvider` (fallback chain) to pre-fill form fields — works regardless of which profile page navigated to it |
-| `AvatarUploadProvider` | [`avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | Complete avatar upload flow: pick image from gallery → get presigned S3 URL → upload bytes to S3 → confirm upload; uses `onUploadSuccess` callback pattern for syncing updated avatar URL back to profile providers |
-| `CoverUploadProvider` | [`cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | Complete cover photo upload flow (same 4-step pattern as avatar but with larger dimensions `maxWidth: 1200, maxHeight: 400`); uses `GetCoverUploadUrlUseCase` / `ConfirmCoverUploadUseCase`; `onUploadSuccess` callback for syncing updated cover URL back to profile providers |
+| `AvatarUploadProvider` | [`avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | Complete 5-step avatar upload flow: `pickImage()` (full phone quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop with dotted_border guide, 1:1 square, 1024×1024, quality 95) → `uploadAvatarFromFile()` → get presigned S3 URL → streamed S3 upload (64KB chunks) → confirm; try-catch wrapping around pick/crop prevents OOM crashes; **re-entry guard** (`_isCropping` flag) prevents native Android `IllegalStateException: Reply already submitted` caused by double-tap; configurable upload timeout (120s); `onUploadSuccess` callback pattern for syncing updated avatar URL back to profile providers |
+| `CoverUploadProvider` | [`cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | Complete 5-step cover photo upload flow: `pickImage()` (full phone quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop with dotted_border guide, 16:9, 1920×1080, quality 92) → `uploadCoverFromFile()` → get presigned S3 URL → streamed S3 upload (64KB chunks) → confirm; try-catch wrapping for crash prevention; **re-entry guard** (`_isCropping` flag) prevents native Android crash; configurable upload timeout (120s); `onUploadSuccess` callback for syncing updated cover URL back to profile providers |
 
 ---
 
@@ -76,7 +78,9 @@ lib/
 │   │   │   │   ├── repositories/     # AvatarRepository (abstract — includes cover methods: getCoverUploadUrl, confirmCoverUpload)
 │   │   │   │   └── usecases/         # GetAvatarUploadUrlUseCase, ConfirmAvatarUploadUseCase, GetCoverUploadUrlUseCase, ConfirmCoverUploadUseCase
 │   │   │   └── presentation/
-│   │   │       └── providers/        # AvatarUploadProvider, CoverUploadProvider (gallery pick → presigned URL → S3 upload → confirm)
+│   │   │       ├── pages/            # FullScreenImageViewer (pinch-to-zoom image viewer)
+│   │   │       ├── providers/        # AvatarUploadProvider, CoverUploadProvider (pick → CustomCropScreen → presigned URL → S3 upload → confirm)
+│   │   │       └── widgets/          # AvatarOptionsBottomSheet, CustomCropScreen (interactive crop with dotted_border overlay guide)
 │   │   ├── student/                  # Student profile feature
 │   │   │   ├── data/
 │   │   │   │   ├── datasources/      # StudentRemoteDataSource (profile/me, profile/update)
@@ -666,35 +670,62 @@ Future<String> getUserRole() async {
 }
 ```
 
-### 4.13 Avatar Upload Flow Pattern (4-Step Orchestration)
+### 4.13 Avatar Upload Flow Pattern (5-Step Orchestration with Bottom Sheet Options)
 
-The avatar upload feature follows a unique **4-step flow** that involves both our API and direct S3 upload. It is implemented as a **shared feature** under [`lib/features/profile/avatar/`](lib/features/profile/avatar/) used by both [`StudentProfilePage`](lib/features/profile/student/presentation/pages/profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart).
+The avatar upload feature follows a **5-step flow** (previously 4-step) that involves image cropping, our API, and direct S3 upload. The user first sees a bottom sheet with Facebook / View / Upload options before the upload flow begins. It is implemented as a **shared feature** under [`lib/features/profile/avatar/`](lib/features/profile/avatar/) used by both [`StudentProfilePage`](lib/features/profile/student/presentation/pages/student_profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart).
 
 #### Flow Diagram
 
 ```
-User taps avatar         Student Profile Page / Mentor Profile Page
+User taps avatar         StudentProfilePage / MentorProfilePage
         │
         ▼
-AvatarUploadProvider.uploadAvatarFromGallery()
-        │
+showAvatarOptionsBottomSheet()
+  ┌─────────────────────────────┐
+  │  ☰ Facebook Profile         │  (only for avatars, not covers)
+  │    → _openFacebookProfile() │
+  ├─────────────────────────────┤
+  │  🖼 View Profile Photo      │  (only if currentImageUrl is set)
+  │    → FullScreenImageViewer  │
+  ├─────────────────────────────┤
+  │  📤 Upload Photo            │
+  │    → AvatarUploadProvider   │
+  └─────────────────────────────┘
+        │  User selects "Upload"
+        ▼
+  AvatarUploadProvider.pickImage()
+        │  (full phone quality, no downsampling)
   1.    ▼
-  ImagePicker.pickImage(gallery, maxWidth: 512, maxHeight: 512, quality: 85)
-        │  if cancelled → return silently
+  ImagePicker.pickImage(source: ImageSource.gallery)
+        │  if cancelled → _isCropping reset, return null
         ▼
-  2.  GetAvatarUploadUrlUseCase(filename, contentType)
+  Navigator.push → CustomCropScreen
+        │  Full-screen crop UI with:
+        │  • InteractiveViewer (pinch-zoom, pan)
+        │  • DottedBorder overlay guide (circular or rectangular)
+        │  • Dim cutout via ClipPath (reverse-difference)
+        │  • Rule-of-thirds grid (GridPainter)
+        │  • Tries native ImageCropper.cropImage() first,
+        │    falls back to manual dart:ui crop
+  2.    ▼
+  CroppedFile returned to page
+        │
+  uploadAvatarFromFile(croppedFile)
+        │  (resets _isCropping = false, sets _isLoading = true)
+  3.    ▼
+  GetAvatarUploadUrlUseCase(filename, contentType)
         │  POST profile/avatar/upload-url
         ▼
   Returns {uploadUrl, fileUrl}
         │
-  3.    ▼
+  4.    ▼
   _streamUpload(url, bytes, contentType)
-        │  HTTP PUT via StreamedRequest (chunked, 8KB chunks)
+        │  HTTP PUT via StreamedRequest (chunked, 64KB chunks)
         │  _uploadProgress updated per chunk → notifyListeners()
         │  Progress overlay shown on avatar: spinner + "%" text
         │  if non-200 → show error, return
         ▼
-  4.  ConfirmAvatarUploadUseCase(fileUrl)
+  5.  ConfirmAvatarUploadUseCase(fileUrl)
         │  PUT profile/avatar/confirm
         ▼
   onUploadSuccess?.call(fileUrl)  →  profile.copyWith(avatarUrl: fileUrl)
@@ -711,7 +742,11 @@ AvatarUploadProvider.uploadAvatarFromGallery()
 | **`Map<String, dynamic>` return from getUploadUrl** | The presigned URL response is a simple `{uploadUrl, fileUrl}` key-value pair that doesn't map to a meaningful domain concept — returning a raw map avoids an unnecessary domain entity. |
 | **`ImagePicker` in provider** | Using `ImagePicker` directly in the provider (with default constructor fallback) avoids registering it in DI, keeping the dependency simple. |
 | **`_inferContentType()` mapping** | Maps file extensions to MIME types: `.jpg`/`.jpeg` → `image/jpeg`, `.png` → `image/png`, `.webp` → `image/webp`, `.gif` → `image/gif`, `.bmp` → `image/bmp`. Defaults to `image/jpeg` for unknown extensions. |
-| **Streamed S3 upload with progress** | Step 3 now uses [`_streamUpload()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart:145) — a chunked `StreamedRequest` (8KB chunks) that updates `_uploadProgress` (0.0→1.0) after each chunk and calls `notifyListeners()`. This enables real-time progress UI via `Consumer<AvatarUploadProvider>` reading `uploadProgress` / `isUploading`. Both [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) and [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) show a dark overlay with spinner + percentage during the upload phase. |
+| **Streamed S3 upload with progress** | Step 4 uses [`_streamUpload()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) — a chunked `StreamedRequest` (64KB chunks) that updates `_uploadProgress` (0.0→1.0) after each chunk and calls `notifyListeners()`. Increased from 8KB → 64KB for faster uploads. Configurable `uploadTimeout` (default 120s) prevents hanging on slow networks. Enables real-time progress UI via `Consumer<AvatarUploadProvider>` reading `uploadProgress` / `isUploading`. |
+| **Custom crop UI via [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) + `dotted_border`** | The crop step now uses a full-screen custom widget built with all three packages: `image_picker` (full quality, no downsampling), `image_cropper` (tries native crop first as fallback), and `dotted_border` (guide overlay). The screen features an `InteractiveViewer` for pinch-zoom/pan, a dimmed cutout overlay (circular for avatar, rectangular for cover) drawn via `ClipPath` + `Path.combine(PathOperation.reverseDifference)`, a `DottedBorder` guide with `CircularDottedBorderOptions` / `RoundedRectDottedBorderOptions`, and a rule-of-thirds `GridPainter`. The native `ImageCropper.cropImage()` is attempted first; if it fails or is unsupported, a manual `dart:ui` crop using `PictureRecorder` + `drawImageRect` + `toByteData(format: ui.ImageByteFormat.png)` serves as fallback. |
+| **Full-quality image picking** | `pickImage()` on both providers now calls `_imagePicker.pickImage(source: ImageSource.gallery)` with **no `maxWidth`/`maxHeight`/`imageQuality` constraints** — images are captured at full phone camera resolution for maximum crop source quality. The old downsampling constants (`_pickMaxDimension`, `_pickQuality`) have been removed. |
+| **Bottom sheet options pattern** | [`showAvatarOptionsBottomSheet()`](lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart) is a reusable function showing Facebook / View / Upload options. The Facebook option is only shown for avatars (`isAvatar: true`). The View option is only shown when `currentImageUrl` is non-null. The return value is an `AvatarOption` enum consumed by the page via a switch statement. |
+| **Camera overlay on both avatar displays** | Both [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) (student) and [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) (mentor) show a camera icon overlay on the avatar, providing a visual hint that the avatar is tappable. `MentorHeroBanner` also uses `filterQuality: FilterQuality.high` on the cover `DecorationImage` for sharper rendering. |
 
 #### edit-then-sync for Avatar Upload
 
@@ -769,7 +804,7 @@ class AvatarUploadUrlModel {
 }
 ```
 
-#### AvatarUploadProvider (Core Method)
+#### AvatarUploadProvider (Core Methods)
 
 ```dart
 /// Upload progress from 0.0 to 1.0 during the S3 upload phase.
@@ -779,7 +814,38 @@ double get uploadProgress => _uploadProgress;
 /// Whether currently in the S3 upload phase (bytes being sent to S3).
 bool get isUploading => _isLoading && _uploadProgress > 0.0;
 
-Future<void> uploadAvatarFromGallery() async {
+/// Re-entry guard to prevent double-crop or double-upload submissions.
+bool _isCropping = false;
+
+/// Pick an image at full phone camera quality (no downsampling).
+Future<XFile?> pickImage() async {
+  if (_isCropping || _isLoading) {
+    ToastService.showInfo('Upload already in progress');
+    return null;
+  }
+  _isCropping = true;
+  notifyListeners();
+  try {
+    final pickedFile = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      // No maxWidth/maxHeight/imageQuality — use full camera resolution.
+    );
+    if (pickedFile == null) {
+      _isCropping = false;
+      notifyListeners();
+    }
+    return pickedFile;
+  } catch (e) {
+    _isCropping = false;
+    notifyListeners();
+    ToastService.showError('Failed to pick image: $e');
+    return null;
+  }
+}
+
+/// Upload a pre-cropped file to S3 and confirm with the backend.
+Future<void> uploadAvatarFromFile(XFile file) async {
+  _isCropping = false;  // Reset re-entry guard before setting loading state.
   _isLoading = true;
   _errorMessage = null;
   _uploadedAvatarUrl = null;
@@ -787,24 +853,11 @@ Future<void> uploadAvatarFromGallery() async {
   notifyListeners();
 
   try {
-    // Step 1: Pick image from gallery
-    final XFile? pickedFile = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 85,
-    );
-    if (pickedFile == null) {
-      _isLoading = false;
-      notifyListeners();
-      return;
-    }
-
-    final bytes = await pickedFile.readAsBytes();
-    final filename = pickedFile.name;
+    final bytes = await file.readAsBytes();
+    final filename = file.name;
     final contentType = _inferContentType(filename);
 
-    // Step 2: Get presigned URL
+    // Step 1: Get presigned URL
     final uploadResult = await getAvatarUploadUrlUseCase(
       GetAvatarUploadUrlParams(filename: filename, contentType: contentType),
     );
@@ -818,7 +871,7 @@ Future<void> uploadAvatarFromGallery() async {
       final uploadUrl = data['uploadUrl'] as String;
       final fileUrl = data['fileUrl'] as String;
 
-      // Step 3: Stream upload to S3 with progress tracking
+      // Step 2: Stream upload to S3 with progress tracking
       try {
         await _streamUpload(
           url: uploadUrl,
@@ -834,7 +887,7 @@ Future<void> uploadAvatarFromGallery() async {
         return;
       }
 
-      // Step 4: Confirm upload
+      // Step 3: Confirm upload
       final confirmResult = await confirmAvatarUploadUseCase(
         ConfirmAvatarUploadParams(fileUrl: fileUrl),
       );
@@ -869,7 +922,7 @@ Future<void> _streamUpload({
   required String contentType,
 }) async {
   final totalBytes = bytes.length;
-  const chunkSize = 8192;
+  const chunkSize = 65536;  // 64 KB chunks for faster large-file uploads.
   final request = http.StreamedRequest('PUT', Uri.parse(url));
   request.headers['Content-Type'] = contentType;
   request.contentLength = totalBytes;
@@ -957,7 +1010,8 @@ Key details:
 - `isUploading` (getter: `_isLoading && _uploadProgress > 0.0`) distinguishes the S3 phase from the API-call phases (steps 2, 4) — only the S3 phase shows progress.
 - Taps are blocked via `onTap: isUploading ? null : onAvatarTap` to prevent re-triggering upload while one is in progress.
 - The same pattern applies to `Consumer<CoverUploadProvider>` in `MentorHeroBanner` for cover photo progress (with larger overlay covering the 195px banner).
-- The `_streamUpload()` method in both providers uses 8KB chunks with `Future.delayed(16ms)` to yield to the event loop, enabling smooth UI updates.
+- **Native crash prevention**: Both providers use a `_isCropping` re-entry guard in `pickImage()` — set to `true` before the picker opens, reset to `false` in all exit paths (success/cancel/error). The guard is checked at the top of `pickImage()` to silently reject double-taps. Additionally, `uploadAvatarFromFile()` / `uploadCoverFromFile()` reset `_isCropping = false` before setting `_isLoading = true`, preventing the native Android `IllegalStateException: Reply already submitted` when transitioning from the custom crop screen to the upload pipeline. The native [`ImageCropperDelegate.java`](C:\Users\tanvi\AppData\Local\Pub\Cache\hosted\pub.dev\image_cropper-12.2.1\android\src\main\java\vn\hunghd\flutter\plugins\imagecropper\ImageCropperDelegate.java:140) has also been patched with a try-catch around `pendingResult.success(null)` as a last-resort defense.
+- The `_streamUpload()` method in both providers uses 64KB chunks with `Future.delayed(16ms)` to yield to the event loop, enabling smooth UI updates (increased from 8KB for faster uploads).
 
 ---
 
@@ -993,18 +1047,32 @@ ChangeNotifierProvider(
 ),
 ```
 
-#### Widget Integration
+#### Widget Integration — Bottom Sheet → Upload Flow
 
-Both profile pages add `onAvatarTap` to their avatar display widgets:
+Both profile pages now **show a bottom sheet** instead of calling upload directly:
 
+- [`StudentProfilePage`](lib/features/profile/student/presentation/pages/student_profile_page.dart) — `onAvatarTap` calls `_showAvatarOptions(context, profile)` which triggers [`showAvatarOptionsBottomSheet()`](lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart) with `isAvatar: true`. Options: Facebook (opens profile URL) / View (full-screen viewer) / Upload (crop+upload flow).
+- [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) — `onAvatarTap` calls `_showAvatarOptions()` for avatar, `onCoverTap` calls `_showCoverOptions()` for covers (with `isAvatar: false` hiding the Facebook option).
+
+The avatar display widgets remain unchanged:
 - [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) — accepts `final VoidCallback? onAvatarTap;` wraps the avatar `Stack` in `GestureDetector(onTap: onAvatarTap)`
-- [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) — accepts `final VoidCallback? onAvatarTap;` wraps the camera icon in `GestureDetector(onTap: onAvatarTap)`
+- [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) — accepts `final VoidCallback? onAvatarTap;` and `final VoidCallback? onCoverTap;` wraps camera icons in `GestureDetector`
 
 ```dart
-// In either profile page:
+// In StudentProfilePage (StatefulWidget):
 ProfileHeaderCard(
   student: profile,
-  onAvatarTap: () => context.read<AvatarUploadProvider>().uploadAvatarFromGallery(),
+  onAvatarTap: () => _showAvatarOptions(context, profile),
+);
+```
+```dart
+// In MentorProfilePage (via _MentorProfileBody):
+MentorHeroBanner(
+  coverUrl: profile.coverUrl,
+  avatarUrl: profile.avatarUrl,
+  onAvatarTap: () => _showAvatarOptions(context, profile),
+  onCoverTap: () => _showCoverOptions(context, profile),
+  onEdit: () => Navigator.pushNamed(context, AppRoutes.editProfilePage),
 );
 ```
 
@@ -1243,19 +1311,33 @@ class ProfileCourse {
 }
 ```
 
-#### Complete Avatar Upload Flow (4-Step)
+#### Complete Avatar Upload Flow (5-Step with Custom Crop Screen)
 
 ```
-1. PICK IMAGE      → ImagePicker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 85)
-2. GET PRESIGNED URL → POST profile/avatar/upload-url {filename, contentType}
+1. PICK IMAGE      → AvatarUploadProvider.pickImage()
+                     → ImagePicker.pickImage(source: ImageSource.gallery)
+                     (FULL phone quality — no maxWidth/maxHeight/imageQuality constraints)
+2. CROP IMAGE      → CustomCropScreen (Navigator.push)
+                     • InteractiveViewer (pinch-zoom + pan)
+                     • DottedBorder circular guide (CircularDottedBorderOptions)
+                     • Dim cutout overlay (ClipPath + CircleCutoutClipper)
+                     • Rule-of-thirds grid (GridPainter)
+                     • Tries native ImageCropper.cropImage(aspectRatio: 1:1,
+                       compressQuality: 95, maxWidth: 1024, maxHeight: 1024)
+                     • Falls back to manual dart:ui crop (PictureRecorder + drawImageRect)
+                     → Returns CroppedFile
+3. GET PRESIGNED URL → POST profile/avatar/upload-url {filename, contentType}
                         → returns {uploadUrl, fileUrl}
-3. UPLOAD TO S3      → HTTP PUT bytes to uploadUrl with Content-Type header
-                        → expect HTTP 200
-4. CONFIRM            → PUT profile/avatar/confirm {fileUrl}
+4. UPLOAD TO S3      → _streamUpload() via StreamedRequest (64KB chunks)
+                        → _uploadProgress updated per chunk → notifyListeners()
+                        → Progress overlay: dark container + spinner + "%" text
+5. CONFIRM            → PUT profile/avatar/confirm {fileUrl}
                         → server finalizes avatarUrl on user profile
 ```
 
-All 4 steps are orchestrated by [`AvatarUploadProvider.uploadAvatarFromGallery()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart).
+The flow is orchestrated by the page: `provider.pickImage()` → `Navigator.push(CustomCropScreen(...))` → `provider.uploadAvatarFromFile(croppedFile)`. The crop step uses a 1:1 circular guide for avatars. The [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) is a full-screen widget that combines all three packages (`image_picker`, `image_cropper`, `dotted_border`) into a polished zoom-and-crop experience.
+
+**Crash prevention**: Both `pickImage()` and `uploadAvatarFromFile()` are guarded by the `_isCropping` re-entry flag. The `_isCropping` flag is set before picking and reset in all exit paths. The native [`ImageCropperDelegate.java`](C:\Users\tanvi\AppData\Local\Pub\Cache\hosted\pub.dev\image_cropper-12.2.1\android\src\main\java\vn\hunghd\flutter\plugins\imagecropper\ImageCropperDelegate.java:140) is also patched with a try-catch around `pendingResult.success(null)` as a last-resort defense against `IllegalStateException: Reply already submitted`.
 
 ---
 
@@ -1328,20 +1410,33 @@ All 4 steps are orchestrated by [`AvatarUploadProvider.uploadAvatarFromGallery()
 }
 ```
 
-#### Complete Cover Photo Upload Flow (4-Step)
+#### Complete Cover Photo Upload Flow (5-Step with Custom Crop Screen)
 
 ```
-1. PICK IMAGE      → ImagePicker.pickImage(source: ImageSource.gallery, maxWidth: 1200, maxHeight: 400, imageQuality: 85)
-2. GET PRESIGNED URL → POST profile/cover/upload-url {filename, contentType}
-                         → returns {uploadUrl, fileUrl}
-3. UPLOAD TO S3      → _streamUpload() via StreamedRequest (8KB chunks)
-                         → _uploadProgress updated per chunk → notifyListeners()
-                         → Progress overlay: dark container + spinner + "%" text
-4. CONFIRM            → PUT profile/cover/confirm {fileUrl}
-                         → server finalizes coverUrl on user profile
+1. PICK IMAGE      → CoverUploadProvider.pickImage()
+                     → ImagePicker.pickImage(source: ImageSource.gallery)
+                     (FULL phone quality — no maxWidth/maxHeight/imageQuality constraints)
+2. CROP IMAGE      → CustomCropScreen (Navigator.push)
+                     • InteractiveViewer (pinch-zoom + pan)
+                     • DottedBorder rectangular guide (RoundedRectDottedBorderOptions)
+                     • Dim cutout overlay (ClipPath + RectCutoutClipper)
+                     • Rule-of-thirds grid (GridPainter)
+                     • Tries native ImageCropper.cropImage(aspectRatio: 16:9,
+                       compressQuality: 92, maxWidth: 1920, maxHeight: 1080)
+                     • Falls back to manual dart:ui crop (PictureRecorder + drawImageRect)
+                     → Returns CroppedFile
+3. GET PRESIGNED URL → POST profile/cover/upload-url {filename, contentType}
+                          → returns {uploadUrl, fileUrl}
+4. UPLOAD TO S3      → _streamUpload() via StreamedRequest (64KB chunks)
+                          → _uploadProgress updated per chunk → notifyListeners()
+                          → Progress overlay: dark container + spinner + "%" text
+5. CONFIRM            → PUT profile/cover/confirm {fileUrl}
+                          → server finalizes coverUrl on user profile
 ```
 
-All 4 steps are orchestrated by [`CoverUploadProvider.uploadCoverFromGallery()`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart). The flow is identical to avatar upload but uses larger image dimensions (`maxWidth: 1200, maxHeight: 400`) suitable for the 195px-tall cover banner in `MentorHeroBanner`. The cover's upload progress is visible via a `Consumer<CoverUploadProvider>` in [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) which renders a dark overlay with spinner and percentage during the S3 upload phase.
+The flow is orchestrated by the mentor page: `provider.pickImage()` → `Navigator.push(CustomCropScreen(isCircular: false, aspectRatio: 16:9, ...))` → `provider.uploadCoverFromFile(croppedFile)`. The crop step uses a 16:9 rectangular guide for covers — matching the 195px-tall cover banner in `MentorHeroBanner`. The cover's upload progress is visible via a `Consumer<CoverUploadProvider>` in [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) which renders a dark overlay with spinner and percentage during the S3 upload phase.
+
+**Cover quality & sizing**: The cover is cropped at 1920×1080 (Full HD 16:9) — the standard banner resolution for crisp display on retina screens. Full-quality picking ensures maximum source resolution for the crop. Both `pickImage()` and `uploadCoverFromFile()` are guarded by the `_isCropping` re-entry flag to prevent the native Android crash.
 
 ---
 
@@ -1496,6 +1591,7 @@ class SessionExpiredFailure extends Failure {
 | `AppRoutes.profilePage` | `/profile` | `StudentProfilePage` |
 | `AppRoutes.mentorProfilePage` | `/mentor-profile` | `MentorProfilePage` |
 | `AppRoutes.editProfilePage` | `/edit-profile` | `EditProfilePage` |
+| `AppRoutes.fullScreenImage` | `/full-screen-image` | `FullScreenImageViewer` (args: `{imageUrl: String, heroTag: String?}`) |
 
 **Note**: [`main.dart`](lib/main.dart) currently has routing commented out and uses `home: StudentProfilePage()` for development. Restore routing when ready:
 
@@ -1686,7 +1782,7 @@ Before writing code, verify:
 | [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence (static methods) |
 | [`lib/global/core/services/app_preferences.dart`](lib/global/core/services/app_preferences.dart) | SharedPreferences wrapper for email caching |
 | [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Light/dark theme with Urbanist font |
-| [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute |
+| [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute; includes `AppRoutes.fullScreenImage` (`/full-screen-image`) extracting `imageUrl` (String) and `heroTag` (String?) from route args for `FullScreenImageViewer` |
 | [`lib/features/auth/data/datasources/auth_endpoints.dart`](lib/features/auth/data/datasources/auth_endpoints.dart) | All auth endpoint path constants |
 | [`lib/features/auth/data/datasources/auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart) | Reference data source with `_post()` and `_extractData()` |
 | [`lib/features/auth/data/repositories/auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart) | Reference repository with `_safeCall<T>()` |
@@ -1703,7 +1799,7 @@ Before writing code, verify:
 | [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `_safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
 | [`lib/features/profile/student/domain/usecases/get_profile_usecase.dart`](lib/features/profile/student/domain/usecases/get_profile_usecase.dart) | Use case for `profile/me`; implements `UseCase<UserProfileEntity, NoParams>` |
 | [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature; exposes `profile` getter with `videos`/`courses`/`socialPlatforms` pass-throughs; provides `refreshProfile()` for edit-then-sync pattern |
-| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh |
+| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh; avatar tap opens bottom sheet with Facebook/View/Upload options via `_showAvatarOptions()` using `showAvatarOptionsBottomSheet()` |
 | [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar (nullable `avatarUrl`), username, role, stats, and nullable bio with conditional rendering; wraps avatar in `Consumer<AvatarUploadProvider>` for upload progress overlay (spinner + percentage); blocks tap during upload |
 | [`lib/features/profile/student/presentation/widgets/skill_badges_row.dart`](lib/features/profile/student/presentation/widgets/skill_badges_row.dart) | Horizontal skill badge chips |
 | [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Accepts `List<SocialLink> socialLinks` parameter (was `List<String> platforms`); each `SocialLink` has `platform` (name) + `url`; maps platform names to icons via `_iconFor()`; tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`); returns `SizedBox.shrink()` for empty list |
@@ -1712,7 +1808,7 @@ Before writing code, verify:
 | [`lib/features/profile/edit/widgets/social_link_form_block_ui.dart`](lib/features/profile/edit/widgets/social_link_form_block_ui.dart) | Reusable social links form block used by `EditProfilePage`; accepts parallel `platformControllers`/`urlControllers` lists plus `onAdd`/`onRemove` callbacks; renders labeled header + dynamic rows + "Add a Social link +" button |
 | [`lib/features/profile/student/presentation/widgets/section_header.dart`](lib/features/profile/student/presentation/widgets/section_header.dart) | Reusable section title with optional "See All" |
 | [`lib/features/profile/student/presentation/widgets/profile_app_bar.dart`](lib/features/profile/student/presentation/widgets/profile_app_bar.dart) | Custom app bar with back + edit actions; shows dynamic name from `context.watch<StudentProfileProvider>().profile?.name` with 'Profile' fallback |
-| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; wires both `AvatarUploadProvider` (avatar upload) and `CoverUploadProvider` (cover photo upload) via `onUploadSuccess` callbacks; shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh |
+| [`lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) | MentorProfilePage — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; uses `MentorProfileProvider`; wires both `AvatarUploadProvider` (avatar upload) and `CoverUploadProvider` (cover photo upload) via `onUploadSuccess` callbacks; avatar tap opens bottom sheet via `_showAvatarOptions()`, cover tap opens bottom sheet via `_showCoverOptions()` using `showAvatarOptionsBottomSheet()` (with `isAvatar: true` / `isAvatar: false`); shares `UserProfileEntity`/`ProfileVideo`/`ProfileCourse` domain entities with student profile; UI with `MentorHeroBanner`, `MentorIdentityHeader`, `MentorMetricsBar`, then reuses `SkillBadgesRow`, `SocialLinksRow`, `VideoListSection`, `CompletedCoursesList` from student widgets; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh |
 | [`lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) | MentorRemoteDataSource — extends BaseRemoteDataSource, calls `get('profile/me')` and parses via `UserProfileModel.fromJson()` (shared model with student) |
 | [`lib/features/profile/mentor/domain/repositories/mentor_repository.dart`](lib/features/profile/mentor/domain/repositories/mentor_repository.dart) | MentorRepository (abstract) — declares `getProfile()` returning `Either<Failure, UserProfileEntity>` |
 | [`lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart`](lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart) | MentorRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `MentorRemoteDataSource.getProfile()` |
@@ -1729,6 +1825,8 @@ Before writing code, verify:
 | [`lib/features/profile/student/presentation/providers/edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Provider for profile editing; calls `UpdateProfileUseCase` with `UpdateProfileParams`, handles loading/error/success states, shows toasts, exposes `isSuccess` for navigation |
 | [`lib/features/profile/edit/presentation/profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Edit profile UI page with `Consumer<EditProfileProvider>` integration; gender dropdown (`GenderSelectModule`, maps Male→"1"/Female→"0"); dynamic social link rows with add/remove via `_SocialLinkEntry` controllers; pre-fills from `StudentProfileProvider.profile` in `didChangeDependencies`; loading spinner on save button; auto-navigates back on success |
 | [`lib/features/profile/avatar/data/datasources/avatar_remote_data_source.dart`](lib/features/profile/avatar/data/datasources/avatar_remote_data_source.dart) | Shared avatar & cover data source — `getUploadUrl()`/`getCoverUploadUrl()` post to `profile/avatar/upload-url`/`profile/cover/upload-url`, `confirmUpload()`/`confirmCoverUpload()` put to `profile/avatar/confirm`/`profile/cover/confirm`; both reuse `AvatarUploadUrlModel.fromJson()` |
+| [`lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart`](lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart) | `showAvatarOptionsBottomSheet()` — reusable bottom sheet with `AvatarOption.facebook`, `AvatarOption.view`, `AvatarOption.upload` options; Facebook shown only when `isAvatar == true`; View shown only when `currentImageUrl` is non-null; returns `Future<AvatarOption?>`; uses named params: `context`, `currentImageUrl`, `isAvatar` |
+| [`lib/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart`](lib/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart) | `FullScreenImageViewer` — full-screen image viewer with `InteractiveViewer` (minScale: 1.0, maxScale: 4.0) for pinch-to-zoom; `Hero` widget support via `heroTag`; dark backdrop with close button; loading spinner with error fallback |
 | [`lib/features/profile/avatar/data/models/avatar_upload_url_model.dart`](lib/features/profile/avatar/data/models/avatar_upload_url_model.dart) | Model for presigned URL response — `uploadUrl` (S3 PUT URL), `fileUrl` (permanent S3 object path); `fromJson`/`toJson` factories; reused for both avatar and cover upload endpoints |
 | [`lib/features/profile/avatar/domain/repositories/avatar_repository.dart`](lib/features/profile/avatar/domain/repositories/avatar_repository.dart) | Abstract avatar repository — `getUploadUrl()`/`getCoverUploadUrl()` return `Either<Failure, Map<String, dynamic>>`, `confirmUpload()`/`confirmCoverUpload()` return `Either<Failure, void>` |
 | [`lib/features/profile/avatar/data/repositories/avatar_repository_impl.dart`](lib/features/profile/avatar/data/repositories/avatar_repository_impl.dart) | AvatarRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `AvatarRemoteDataSource`; getUploadUrl/getCoverUploadUrl return model.toJson(), confirmUpload/confirmCoverUpload delegate directly |
@@ -1736,8 +1834,9 @@ Before writing code, verify:
 | [`lib/features/profile/avatar/domain/usecases/confirm_avatar_upload_usecase.dart`](lib/features/profile/avatar/domain/usecases/confirm_avatar_upload_usecase.dart) | Use case for `profile/avatar/confirm` — implements `UseCase<void, ConfirmAvatarUploadParams>`; validates non-empty fileUrl and valid URL format via `Uri.tryParse()` |
 | [`lib/features/profile/avatar/domain/usecases/get_cover_upload_url_usecase.dart`](lib/features/profile/avatar/domain/usecases/get_cover_upload_url_usecase.dart) | Use case for `profile/cover/upload-url` — implements `UseCase<Map<String, dynamic>, GetCoverUploadUrlParams>`; validates non-empty filename and contentType |
 | [`lib/features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart`](lib/features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart) | Use case for `profile/cover/confirm` — implements `UseCase<void, ConfirmCoverUploadParams>`; validates non-empty fileUrl and valid URL format via `Uri.tryParse()` |
-| [`lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | AvatarUploadProvider — orchestrates the 4-step avatar upload flow: pick from gallery → get presigned URL → upload bytes to S3 → confirm; uses `onUploadSuccess` callback pattern for syncing updated avatar to profile providers; infers MIME types from file extensions |
-| [`lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | CoverUploadProvider — orchestrates the 4-step cover photo upload flow (same pattern as avatar but `maxWidth: 1200, maxHeight: 400`); uses `GetCoverUploadUrlUseCase`/`ConfirmCoverUploadUseCase`; `onUploadSuccess` callback for syncing updated cover URL to profile providers |
+| [`lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | AvatarUploadProvider — orchestrates the 5-step avatar upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 1:1 square, 1024×1024, quality 95) → `uploadAvatarFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android `IllegalStateException: Reply already submitted` from double-tap cropping; `onUploadSuccess` callback |
+| [`lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | CoverUploadProvider — orchestrates the 5-step cover photo upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 16:9, 1920×1080, quality 92) → `uploadCoverFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android crash; `onUploadSuccess` callback |
+| [`lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) | CustomCropScreen — full-screen interactive crop widget using `image_picker`, `image_cropper`, and `dotted_border` packages; features `InteractiveViewer` (pinch-zoom/pan), `DottedBorder` overlay guide, dim cutout overlay via `ClipPath` reverse-difference, rule-of-thirds grid; tries native `ImageCropper.cropImage()` first, falls back to manual `dart:ui` crop using `PictureRecorder` + `drawImageRect` |
 
 ---
 
@@ -1749,4 +1848,4 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-22 (Streamed S3 upload with progress tracking for avatar & cover; `SocialLink` entity changed from `String` to `{platform, url}` pair; tap-to-launch URLs via `url_launcher`; pull-to-refresh on profile pages; upload progress overlay UI in `ProfileHeaderCard` & `MentorHeroBanner`)*
+*Last updated: 2026-05-23 (Custom crop UI: added `CustomCropScreen` using `image_picker` + `image_cropper` + `dotted_border` packages; full-quality picking (no maxWidth/maxHeight/imageQuality) for max phone camera resolution; InteractiveViewer with pinch-zoom/pan; DottedBorder overlay guide (circular/rectangular); dim cutout via ClipPath reverse-difference; rule-of-thirds GridPainter; dual crop strategy: native ImageCropper first, dart:ui fallback; removed unused `_pickMaxDimension`/`_pickQuality` constants; page-level pick→crop→upload helpers for both student and mentor profiles)*

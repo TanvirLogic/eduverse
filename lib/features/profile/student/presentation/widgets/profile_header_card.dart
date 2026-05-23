@@ -9,6 +9,7 @@ import '../../domain/entities/user_profile_entity.dart';
 /// Displays the student's avatar, username, role, stats (videos/courses), and bio.
 ///
 /// Pass [onAvatarTap] to allow the user to change their profile photo.
+/// Shows a camera icon overlay on the avatar to hint at the upload capability.
 class ProfileHeaderCard extends StatelessWidget {
   final UserProfileEntity student;
   final VoidCallback? onAvatarTap;
@@ -77,6 +78,36 @@ class ProfileHeaderCard extends StatelessWidget {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (!isUploading)
+                    Positioned(
+                      bottom: 2,
+                      right: 2,
+                      child: GestureDetector(
+                        onTap: onAvatarTap,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(
+                              color: TextColor.appColor,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SvgPicture.asset(
+                              Images.camera_icon,
+                              width: 12,
+                              height: 12,
+                              colorFilter: const ColorFilter.mode(
+                                Colors.white,
+                                BlendMode.srcIn,
+                              ),
+                            ),
                           ),
                         ),
                       ),

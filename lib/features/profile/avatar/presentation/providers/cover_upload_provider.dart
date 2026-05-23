@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../../global/core/services/toast_service.dart';
@@ -12,10 +13,11 @@ import '../../domain/usecases/get_cover_upload_url_usecase.dart';
 /// Provider for cover photo upload on the mentor profile page.
 ///
 /// Handles the complete upload flow:
-/// 1. Pick image from gallery (larger dimensions suitable for cover)
-/// 2. Get presigned URL from API
-/// 3. Upload bytes to S3 via HTTP PUT (streamed with progress tracking)
-/// 4. Confirm upload with API
+/// 1. Pick image from gallery (with quality/max-dimension constraints)
+/// 2. Crop the selected image (16:9 aspect ratio suitable for banner)
+/// 3. Get presigned URL from API
+/// 4. Upload bytes to S3 via HTTP PUT (streamed with progress tracking)
+/// 5. Confirm upload with API
 ///
 /// After a successful upload, callers should use [onUploadSuccess] callback
 /// to update their cached profile with the new cover URL.
@@ -24,14 +26,32 @@ class CoverUploadProvider extends ChangeNotifier {
   final ConfirmCoverUploadUseCase confirmCoverUploadUseCase;
   final ImagePicker _imagePicker;
 
+  /// Timeout for the S3 upload step (default: 120 seconds).
+  final Duration uploadTimeout;
+
+  /// Maximum dimensions for the cropped cover output.
+  /// 1920x1080 is a common banner resolution that looks crisp on most screens.
+  static const double _cropMaxWidth = 1920;
+  static const double _cropMaxHeight = 1080;
+
+  /// Quality (1-100) for the final cropped cover output.
+  static const int _cropQuality = 92;
+
   CoverUploadProvider({
     required this.getCoverUploadUrlUseCase,
     required this.confirmCoverUploadUseCase,
     ImagePicker? imagePicker,
+    this.uploadTimeout = const Duration(seconds: 120),
   }) : _imagePicker = imagePicker ?? ImagePicker();
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+
+  /// Guards against re-entering the pick → crop → upload flow while it is
+  /// already in progress. Prevents the native Android crash
+  /// "IllegalStateException: Reply already submitted" in ImageCropperDelegate
+  /// which occurs when startCrop is called twice before onActivityResult fires.
+  bool _isCropping = false;
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -50,8 +70,47 @@ class CoverUploadProvider extends ChangeNotifier {
   /// Receives the new cover URL so the caller can update its cached profile.
   void Function(String newCoverUrl)? onUploadSuccess;
 
-  /// Full upload flow: pick image → get presigned URL → upload to S3 → confirm.
-  Future<void> uploadCoverFromGallery() async {
+  /// Pick an image from gallery at full phone quality (no downsampling).
+  ///
+  /// Returns the picked [XFile], or `null` if the user cancels.
+  /// Sets [_isCropping] to prevent re-entry.
+  ///
+  /// Call this from the UI layer, then navigate to [CustomCropScreen]
+  /// to let the user crop, and finally call [uploadCoverFromFile] with
+  /// the cropped result.
+  Future<XFile?> pickImage() async {
+    if (_isCropping || _isLoading) {
+      ToastService.showInfo('Upload already in progress');
+      return null;
+    }
+
+    _isCropping = true;
+    notifyListeners();
+
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        // No maxWidth/maxHeight — use full phone camera quality.
+      );
+      if (pickedFile == null) {
+        _isCropping = false;
+        notifyListeners();
+      }
+      return pickedFile;
+    } catch (e) {
+      _isCropping = false;
+      notifyListeners();
+      ToastService.showError('Failed to pick image: $e');
+      return null;
+    }
+  }
+
+  /// Upload a pre-cropped [XFile] (e.g. from [CustomCropScreen]).
+  ///
+  /// This is the second step: after the user crops in the custom crop UI,
+  /// pass the result here to complete the upload pipeline.
+  Future<void> uploadCoverFromFile(XFile file) async {
+    _isCropping = false;
     _isLoading = true;
     _errorMessage = null;
     _uploadedCoverUrl = null;
@@ -59,80 +118,7 @@ class CoverUploadProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // ── Step 1: Pick image from gallery (larger for cover) ──
-      final XFile? pickedFile = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1200,
-        maxHeight: 400,
-        imageQuality: 85,
-      );
-
-      if (pickedFile == null) {
-        _isLoading = false;
-        notifyListeners();
-        return;
-      }
-
-      final bytes = await pickedFile.readAsBytes();
-      final filename = pickedFile.name;
-      final contentType = _inferContentType(filename);
-
-      // ── Step 2: Get presigned URL ──
-      final uploadResult = await getCoverUploadUrlUseCase(
-        GetCoverUploadUrlParams(filename: filename, contentType: contentType),
-      );
-
-      await uploadResult.fold(
-        (failure) async {
-          _isLoading = false;
-          _errorMessage = failure.message;
-          ToastService.showError(failure.message);
-          notifyListeners();
-        },
-        (data) async {
-          final uploadUrl = data['uploadUrl'] as String;
-          final fileUrl = data['fileUrl'] as String;
-
-          // ── Step 3: Stream upload to presigned S3 URL with progress ──
-          try {
-            await _streamUpload(
-              url: uploadUrl,
-              bytes: bytes,
-              contentType: contentType,
-            );
-          } catch (e) {
-            _isLoading = false;
-            _uploadProgress = 0.0;
-            _errorMessage = 'Failed to upload image to storage';
-            ToastService.showError('Failed to upload image to storage');
-            notifyListeners();
-            return;
-          }
-
-          // ── Step 4: Confirm upload with API ──
-          final confirmResult = await confirmCoverUploadUseCase(
-            ConfirmCoverUploadParams(fileUrl: fileUrl),
-          );
-
-          confirmResult.fold(
-            (failure) {
-              _isLoading = false;
-              _uploadProgress = 0.0;
-              _errorMessage = failure.message;
-              ToastService.showError(failure.message);
-              notifyListeners();
-            },
-            (_) {
-              _isLoading = false;
-              _uploadProgress = 0.0;
-              _uploadedCoverUrl = fileUrl;
-              onUploadSuccess?.call(fileUrl);
-              ToastService.showSuccess('Cover photo updated successfully');
-              notifyListeners();
-            },
-          );
-        },
-      );
+      await _uploadFile(file);
     } catch (e) {
       _isLoading = false;
       _uploadProgress = 0.0;
@@ -142,20 +128,202 @@ class CoverUploadProvider extends ChangeNotifier {
     }
   }
 
+  /// Pick an image from gallery → crop → start the full upload flow.
+  ///
+  /// This is the main entry point called when the user selects "Upload Cover"
+  /// from the cover options bottom sheet.
+  ///
+  /// Guards against re-entry: if this method or the crop activity is already
+  /// in progress, subsequent calls are silently ignored to prevent the native
+  /// Android crash "IllegalStateException: Reply already submitted" in the
+  /// image_cropper plugin's ImageCropperDelegate.
+  Future<void> uploadCoverFromGallery() async {
+    // ── Re-entry guard: prevent double-tap from triggering a second crop ──
+    if (_isCropping || _isLoading) {
+      ToastService.showInfo('Upload already in progress');
+      return;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _uploadedCoverUrl = null;
+    _uploadProgress = 0.0;
+    notifyListeners();
+
+    try {
+      // ── Step 1 & 2: Pick image from gallery, then crop ──
+      final XFile? croppedFile = await _pickAndCropImage();
+
+      if (croppedFile == null) {
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      await _uploadFile(croppedFile);
+    } catch (e) {
+      _isLoading = false;
+      _uploadProgress = 0.0;
+      _errorMessage = e.toString();
+      ToastService.showError('Failed to upload cover photo: $e');
+      notifyListeners();
+    }
+  }
+
+  /// Picks an image from the gallery and crops it to a 16:9 aspect ratio
+  /// (suitable for cover/banner photos).
+  ///
+  /// Returns `null` if the user cancels either the picker or the cropper.
+  Future<XFile?> _pickAndCropImage() async {
+    // ── Step 1: Pick from gallery with quality/size constraints ──
+    final XFile? pickedFile;
+    try {
+      pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        // No maxWidth/maxHeight — full phone camera quality for best crop source.
+      );
+    } catch (e) {
+      ToastService.showError('Failed to pick image: $e');
+      return null;
+    }
+
+    if (pickedFile == null) return null;
+
+    // ── Step 2: Crop the picked image to 16:9 ──
+    // Set the re-entry guard before starting the native crop activity.
+    // This prevents double-tap from calling startCrop twice, which would
+    // cause the native crash "IllegalStateException: Reply already submitted"
+    // in ImageCropperDelegate.onActivityResult.
+    _isCropping = true;
+    notifyListeners();
+
+    try {
+      final CroppedFile? croppedFile = await ImageCropper().cropImage(
+        sourcePath: pickedFile.path,
+        aspectRatio: const CropAspectRatio(ratioX: 16, ratioY: 9),
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: _cropQuality,
+        maxWidth: _cropMaxWidth.toInt(),
+        maxHeight: _cropMaxHeight.toInt(),
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Crop Cover Photo',
+            toolbarColor: const Color(0xFF2563EB),
+            toolbarWidgetColor: Colors.white,
+            backgroundColor: Colors.black,
+            statusBarLight: true,
+            activeControlsWidgetColor: const Color(0xFF2563EB),
+            hideBottomControls: false,
+            initAspectRatio: CropAspectRatioPreset.ratio16x9,
+          ),
+          IOSUiSettings(
+            title: 'Crop Cover Photo',
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
+            aspectRatioPickerButtonHidden: true,
+          ),
+        ],
+      );
+
+      if (croppedFile == null) {
+        _isCropping = false;
+        notifyListeners();
+        return null;
+      }
+
+      _isCropping = false;
+      notifyListeners();
+      return XFile(croppedFile.path);
+    } catch (e) {
+      _isCropping = false;
+      notifyListeners();
+      ToastService.showError('Failed to crop image: $e');
+      return null;
+    }
+  }
+
+  /// Runs the upload pipeline for a given [file]: read bytes → presigned URL
+  /// → S3 upload → confirm.
+  Future<void> _uploadFile(XFile file) async {
+    final bytes = await file.readAsBytes();
+    final filename = file.name;
+    final contentType = _inferContentType(filename);
+
+    // ── Step 3: Get presigned URL ──
+    final uploadResult = await getCoverUploadUrlUseCase(
+      GetCoverUploadUrlParams(filename: filename, contentType: contentType),
+    );
+
+    await uploadResult.fold(
+      (failure) async {
+        _isLoading = false;
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+        notifyListeners();
+      },
+      (data) async {
+        final uploadUrl = data['uploadUrl'] as String;
+        final fileUrl = data['fileUrl'] as String;
+
+        // ── Step 4: Stream upload to presigned S3 URL with progress ──
+        try {
+          await _streamUpload(
+            url: uploadUrl,
+            bytes: bytes,
+            contentType: contentType,
+          );
+        } catch (e) {
+          _isLoading = false;
+          _uploadProgress = 0.0;
+          _errorMessage = 'Failed to upload image to storage';
+          ToastService.showError('Failed to upload image to storage');
+          notifyListeners();
+          return;
+        }
+
+        // ── Step 5: Confirm upload with API ──
+        final confirmResult = await confirmCoverUploadUseCase(
+          ConfirmCoverUploadParams(fileUrl: fileUrl),
+        );
+
+        confirmResult.fold(
+          (failure) {
+            _isLoading = false;
+            _uploadProgress = 0.0;
+            _errorMessage = failure.message;
+            ToastService.showError(failure.message);
+            notifyListeners();
+          },
+          (_) {
+            _isLoading = false;
+            _uploadProgress = 0.0;
+            _uploadedCoverUrl = fileUrl;
+            onUploadSuccess?.call(fileUrl);
+            ToastService.showSuccess('Cover photo updated successfully');
+            notifyListeners();
+          },
+        );
+      },
+    );
+  }
+
   /// Streams [bytes] to [url] via chunked HTTP PUT, reporting progress.
+  ///
+  /// Uses 64KB chunks (up from 8KB) for faster uploads on good connections,
+  /// with a configurable [uploadTimeout] to prevent hanging on slow networks.
   Future<void> _streamUpload({
     required String url,
     required List<int> bytes,
     required String contentType,
   }) async {
     final totalBytes = bytes.length;
-    const chunkSize = 8192;
+    const chunkSize = 65536; // 64KB — much faster than 8KB for S3 uploads
 
     final request = http.StreamedRequest('PUT', Uri.parse(url));
     request.headers['Content-Type'] = contentType;
     request.contentLength = totalBytes;
 
-    final responseFuture = request.send();
+    final responseFuture = request.send().timeout(uploadTimeout);
 
     int offset = 0;
     while (offset < totalBytes) {
@@ -164,7 +332,8 @@ class CoverUploadProvider extends ChangeNotifier {
       offset = end;
       _uploadProgress = offset / totalBytes;
       notifyListeners();
-      await Future.delayed(const Duration(milliseconds: 16));
+      // Small yield to keep UI responsive during large uploads
+      await Future.delayed(const Duration(milliseconds: 8));
     }
     await request.sink.close();
 

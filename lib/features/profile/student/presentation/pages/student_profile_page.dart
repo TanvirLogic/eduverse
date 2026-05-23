@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../avatar/presentation/providers/avatar_upload_provider.dart';
+import '../../../avatar/presentation/widgets/avatar_options_bottom_sheet.dart';
+import '../../../avatar/presentation/widgets/custom_crop_screen.dart';
+import '../../../avatar/presentation/pages/full_screen_image_viewer.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../providers/student_profile_provider.dart';
 import '../widgets/completed_courses_list.dart';
@@ -127,9 +133,7 @@ class _ProfileBody extends StatelessWidget {
           children: [
             ProfileHeaderCard(
               student: profile,
-              onAvatarTap: () => context
-                  .read<AvatarUploadProvider>()
-                  .uploadAvatarFromGallery(),
+              onAvatarTap: () => _showAvatarOptions(context, profile),
             ),
             const SizedBox(height: 12),
             const SectionHeader(title: 'Skill Badges'),
@@ -148,6 +152,90 @@ class _ProfileBody extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Shows the avatar options bottom sheet (Facebook / View / Upload).
+Future<void> _showAvatarOptions(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  final option = await showAvatarOptionsBottomSheet(
+    context: context,
+    currentImageUrl: profile.avatarUrl,
+    isAvatar: true,
+  );
+
+  if (option == null || context.mounted == false) return;
+
+  switch (option) {
+    case AvatarOption.facebook:
+      _openFacebookProfile(context, profile);
+    case AvatarOption.view:
+      if (profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FullScreenImageViewer(
+              imageUrl: profile.avatarUrl!,
+              heroTag: 'student_avatar',
+            ),
+          ),
+        );
+      }
+    case AvatarOption.upload:
+      await _pickAndCropThenUpload(context, profile);
+  }
+}
+
+/// Pick image at full phone quality → show custom crop UI → upload.
+Future<void> _pickAndCropThenUpload(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  final provider = context.read<AvatarUploadProvider>();
+
+  // 1. Pick at full phone quality (no downsampling).
+  final pickedFile = await provider.pickImage();
+  if (pickedFile == null || !context.mounted) return;
+
+  // 2. Navigate to custom crop screen.
+  final croppedFile = await Navigator.push<CroppedFile>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => CustomCropScreen(
+        imageFile: pickedFile,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        outputMaxWidth: 1024,
+        outputMaxHeight: 1024,
+        outputQuality: 95,
+        isCircular: true,
+        toolbarTitle: 'Crop Avatar',
+      ),
+    ),
+  );
+
+  // 3. Upload the cropped result.
+  if (croppedFile != null && context.mounted) {
+    await provider.uploadAvatarFromFile(XFile(croppedFile.path));
+  }
+}
+
+/// Opens the user's Facebook profile URL, or shows a toast if none is set.
+Future<void> _openFacebookProfile(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  // Try to find a Facebook link in the user's social links
+  final facebookLink = profile.socialLinks
+      .where((link) => link.platform.toLowerCase() == 'facebook')
+      .firstOrNull;
+
+  if (facebookLink != null && facebookLink.url.isNotEmpty) {
+    final uri = Uri.tryParse(facebookLink.url);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 }
 

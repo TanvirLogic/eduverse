@@ -1,7 +1,12 @@
+import 'package:edtech/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart';
+import 'package:edtech/features/profile/avatar/presentation/widgets/custom_crop_screen.dart';
 import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../../avatar/presentation/providers/cover_upload_provider.dart';
 import '../../../student/domain/entities/user_profile_entity.dart';
@@ -129,12 +134,8 @@ class _MentorProfileBody extends StatelessWidget {
               MentorHeroBanner(
                 coverUrl: profile.coverUrl,
                 avatarUrl: profile.avatarUrl,
-                onAvatarTap: () => context
-                    .read<AvatarUploadProvider>()
-                    .uploadAvatarFromGallery(),
-                onCoverTap: () => context
-                    .read<CoverUploadProvider>()
-                    .uploadCoverFromGallery(),
+                onAvatarTap: () => _showAvatarOptions(context, profile),
+                onCoverTap: () => _showCoverOptions(context, profile),
                 onEdit: () =>
                     Navigator.pushNamed(context, AppRoutes.editProfilePage),
               ),
@@ -213,6 +214,148 @@ class _MentorProfileBody extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// ─────────────────────────────────────────────────────────────────────────────
+/// Helper functions called from [_MentorProfileBody.build]
+/// ─────────────────────────────────────────────────────────────────────────────
+
+/// Shows the avatar options bottom sheet (Facebook / View / Upload) for mentors.
+Future<void> _showAvatarOptions(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  final option = await showAvatarOptionsBottomSheet(
+    context: context,
+    currentImageUrl: profile.avatarUrl,
+    isAvatar: true,
+  );
+
+  if (option == null) return;
+
+  switch (option) {
+    case AvatarOption.facebook:
+      _openFacebookProfile(context, profile);
+    case AvatarOption.view:
+      Navigator.pushNamed(
+        context,
+        AppRoutes.fullScreenImage,
+        arguments: {'imageUrl': profile.avatarUrl, 'heroTag': 'mentor_avatar'},
+      );
+    case AvatarOption.upload:
+      await _pickAndCropAvatarThenUpload(context);
+  }
+}
+
+/// Pick image at full phone quality → custom crop (circular) → upload avatar.
+Future<void> _pickAndCropAvatarThenUpload(BuildContext context) async {
+  final avatarProvider = context.read<AvatarUploadProvider>();
+
+  // 1. Pick at full phone quality (no downsampling).
+  final pickedFile = await avatarProvider.pickImage();
+  if (pickedFile == null) return;
+
+  // 2. Navigate to custom crop screen (circular, 1:1).
+  final croppedFile = await Navigator.push<CroppedFile>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => CustomCropScreen(
+        imageFile: pickedFile,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        outputMaxWidth: 1024,
+        outputMaxHeight: 1024,
+        outputQuality: 95,
+        isCircular: true,
+        toolbarTitle: 'Crop Avatar',
+      ),
+    ),
+  );
+
+  // 3. Upload the cropped result.
+  if (croppedFile != null) {
+    await avatarProvider.uploadAvatarFromFile(XFile(croppedFile.path));
+  }
+}
+
+/// Shows the cover options bottom sheet (View / Upload) for mentors.
+Future<void> _showCoverOptions(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  final option = await showAvatarOptionsBottomSheet(
+    context: context,
+    currentImageUrl: profile.coverUrl,
+    isAvatar: false,
+  );
+
+  if (option == null) return;
+
+  switch (option) {
+    case AvatarOption.facebook:
+      // No Facebook action for cover photos
+      break;
+    case AvatarOption.view:
+      Navigator.pushNamed(
+        context,
+        AppRoutes.fullScreenImage,
+        arguments: {'imageUrl': profile.coverUrl, 'heroTag': 'mentor_cover'},
+      );
+    case AvatarOption.upload:
+      await _pickAndCropCoverThenUpload(context, profile);
+  }
+}
+
+/// Pick image at full phone quality → custom crop (16:9) → upload cover.
+Future<void> _pickAndCropCoverThenUpload(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  final coverProvider = context.read<CoverUploadProvider>();
+
+  // 1. Pick at full phone quality (no downsampling).
+  final pickedFile = await coverProvider.pickImage();
+  if (pickedFile == null) return;
+
+  // 2. Navigate to custom crop screen (rectangular 16:9).
+  final croppedFile = await Navigator.push<CroppedFile>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => CustomCropScreen(
+        imageFile: pickedFile,
+        aspectRatio: const CropAspectRatio(ratioX: 16, ratioY: 9),
+        outputMaxWidth: 1920,
+        outputMaxHeight: 1080,
+        outputQuality: 92,
+        isCircular: false,
+        toolbarTitle: 'Crop Cover Photo',
+      ),
+    ),
+  );
+
+  // 3. Upload the cropped result.
+  if (croppedFile != null) {
+    await coverProvider.uploadCoverFromFile(XFile(croppedFile.path));
+  }
+}
+
+/// Opens the mentor's Facebook profile URL in the default browser.
+Future<void> _openFacebookProfile(
+  BuildContext context,
+  UserProfileEntity profile,
+) async {
+  final facebookLink = profile.socialLinks.firstWhere(
+    (link) =>
+        link.platform.toLowerCase() == 'facebook' ||
+        link.url.toLowerCase().contains('facebook.com'),
+    orElse: () => const SocialLink(platform: '', url: ''),
+  );
+
+  if (facebookLink.url.isNotEmpty) {
+    final uri = Uri.tryParse(facebookLink.url);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 }
 

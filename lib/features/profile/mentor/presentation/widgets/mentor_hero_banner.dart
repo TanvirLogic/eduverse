@@ -9,8 +9,15 @@ import '../../../../../features/profile/avatar/presentation/providers/cover_uplo
 
 /// Hero banner with cover image, back/edit buttons, and overlapping avatar.
 ///
+/// The cover image displays as edge-to-edge with a height of 195px.
+/// The avatar overlaps the bottom of the banner by 45px.
+///
 /// Pass [onAvatarTap] to allow the user to change their profile photo.
 /// Pass [onCoverTap] to allow the user to change their cover photo.
+///
+/// For best cover quality, users should upload images cropped to 16:9
+/// at 1920x1080 resolution — this ensures the banner looks sharp on all
+/// screen sizes without pixelation or excessive compression artifacts.
 class MentorHeroBanner extends StatelessWidget {
   final String? coverUrl;
   final String? avatarUrl;
@@ -51,6 +58,8 @@ class MentorHeroBanner extends StatelessWidget {
                       ? DecorationImage(
                           image: NetworkImage(coverUrl!),
                           fit: BoxFit.cover,
+                          // Use high-quality image filter for sharper rendering
+                          filterQuality: FilterQuality.high,
                         )
                       : null,
                   color: const Color(0xFFE5E7EB),

@@ -2,6 +2,7 @@ import 'package:edtech/features/auth/presentation/pages/password_success_page.da
 import 'package:edtech/features/auth/presentation/pages/reset_verification_page.dart';
 import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
+import 'package:edtech/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart';
 import 'package:edtech/features/profile/edit/presentation/profile_editing_page.dart';
 import 'package:edtech/features/profile/mentor/presentation/pages/mentor_profile_page.dart';
 import 'package:edtech/features/profile/student/presentation/pages/student_profile_page.dart';
@@ -24,6 +25,7 @@ class AppRoutes {
   static const String profilePage = '/profile';
   static const String mentorProfilePage = '/mentor-profile';
   static const String editProfilePage = '/edit-profile';
+  static const String fullScreenImage = '/full-screen-image';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -53,6 +55,14 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const MentorProfilePage());
       case editProfilePage:
         return MaterialPageRoute(builder: (_) => const EditProfilePage());
+      case fullScreenImage:
+        final args = settings.arguments as Map<String, dynamic>;
+        final imageUrl = args['imageUrl'] as String;
+        final heroTag = args['heroTag'] as String?;
+        return MaterialPageRoute(
+          builder: (_) =>
+              FullScreenImageViewer(imageUrl: imageUrl, heroTag: heroTag),
+        );
 
       default:
         return MaterialPageRoute(
