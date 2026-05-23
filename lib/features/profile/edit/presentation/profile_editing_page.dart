@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../mentor/presentation/providers/mentor_profile_provider.dart';
 import '../../student/domain/usecases/update_profile_usecase.dart';
@@ -113,7 +114,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   // 3. Gender state
   String? _selectedGender; // "1" = Male, "0" = Female
 
-  // 4. Pre-fill flag
+  // 4. Username validation error (red sms)
+  String? _usernameError;
+
+  // 5. Pre-fill flag
   bool _initialized = false;
 
   @override
@@ -272,7 +276,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         builder: (context, provider, _) {
           return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -284,6 +288,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 InputFieldModule(
                   label: "Username",
                   controller: _usernameController,
+                  errorText: _usernameError,
+                  onChanged: (value) {
+                    setState(() {
+                      if (value.isEmpty) {
+                        _usernameError = null;
+                      } else if (!RegExp(r'^[a-zA-Z0-9]*$').hasMatch(value)) {
+                        _usernameError =
+                            "Special characters like @, -, etc. are not allowed";
+                      } else {
+                        _usernameError = null;
+                      }
+                    });
+                  },
                 ),
                 const SizedBox(height: 20),
                 InputFieldModule(
@@ -494,12 +511,20 @@ class InputFieldModule extends StatelessWidget {
   final String label;
   final TextEditingController controller;
   final TextInputType keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? helperText;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   const InputFieldModule({
     super.key,
     required this.label,
     required this.controller,
     this.keyboardType = TextInputType.text,
+    this.inputFormatters,
+    this.helperText,
+    this.errorText,
+    this.onChanged,
   });
 
   @override
@@ -512,6 +537,8 @@ class InputFieldModule extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
+          onChanged: onChanged,
           style: const TextStyle(
             fontSize: 14,
             color: Color(0xFF1F2937),
@@ -524,6 +551,20 @@ class InputFieldModule extends StatelessWidget {
               horizontal: 20,
               vertical: 16,
             ),
+            errorText: errorText,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFFDC2626),
+              fontWeight: FontWeight.w400,
+            ),
+            helperText: errorText == null ? helperText : null,
+            helperMaxLines: 1,
+            helperStyle: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFF9CA3AF),
+              fontWeight: FontWeight.w400,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
               borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
@@ -531,6 +572,14 @@ class InputFieldModule extends StatelessWidget {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
               borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
             ),
           ),
         ),

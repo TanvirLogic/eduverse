@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../../global/core/constants/text/text_color.dart';
 
 /// Reusable section header with optional "See All" link.
 class SectionHeader extends StatelessWidget {
@@ -23,7 +24,7 @@ class SectionHeader extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
+              color: TextColor.primaryTextColor,
               letterSpacing: -0.2,
             ),
           ),

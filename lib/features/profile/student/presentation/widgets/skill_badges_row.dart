@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../../../global/core/constants/images/images.dart';
+import '../../../../../../global/core/constants/text/text_color.dart';
 
 /// Displays a vertically flowing row of skill badges (wraps naturally).
 class SkillBadgesRow extends StatelessWidget {
@@ -14,7 +15,12 @@ class SkillBadgesRow extends StatelessWidget {
       children: badges
           .map(
             (label) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.only(
+                left: 12,
+                top: 4,
+                right: 4,
+                bottom: 4,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
@@ -26,13 +32,13 @@ class SkillBadgesRow extends StatelessWidget {
                   Text(
                     label,
                     style: const TextStyle(
-                      color: Color(0xFF4B5563),
-                      fontSize: 13,
+                      color: TextColor.primaryTextColor,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Image.asset(Images.verified_icon, width: 16, height: 16),
+                  Image.asset(Images.blue_tick, width: 18, height: 18),
                 ],
               ),
             ),

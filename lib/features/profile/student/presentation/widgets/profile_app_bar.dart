@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,9 +22,9 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
         title: Text(
           profileName ?? 'Profile',
           style: const TextStyle(
-            color: Color(0xFF1F2937),
+            color: TextColor.primaryTextColor,
             fontSize: 18,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w600,
             letterSpacing: -0.3,
           ),
         ),

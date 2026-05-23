@@ -6,10 +6,20 @@ class Images {
   // ignore: constant_identifier_names
   static const String latest_icon = 'assets/images/icon.svg';
   // ignore: constant_identifier_names
-  static const String edit_profile = 'assets/images/edit_profile.svg';
 
+  // ============================ Profile Section Icons ======================== //
+  static const String edit_profile = 'assets/images/edit_profile.svg';
+  static const String blue_tick = 'assets/images/blue_tick.png';
   static const String book_icon = 'assets/images/book_icon.svg';
-  static const String verified_icon = 'assets/images/verified_icon.png';
   static const String video_icon = 'assets/images/video_icon.svg';
   static const String location = 'assets/images/location.svg';
+  // ============================= Social Icons ================================ //
+
+  static const String website_icon = 'assets/images/website.svg';
+  static const String facebook_icon = 'assets/images/facebook.svg';
+  static const String github_icon = 'assets/images/github.svg';
+  static const String linkedin_icon = 'assets/images/linkedin.svg';
+  static const String instagram_icon = 'assets/images/instagram.svg';
+  static const String youtube_icon = 'assets/images/youtube.svg';
+  static const String twiter_icon = 'assets/images/twiter.svg';
 }

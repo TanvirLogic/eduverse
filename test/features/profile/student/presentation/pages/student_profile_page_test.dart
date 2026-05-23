@@ -9,7 +9,7 @@ import 'package:edtech/features/profile/student/domain/entities/user_profile_ent
 import 'package:edtech/features/profile/student/domain/repositories/student_repository.dart';
 import 'package:edtech/features/profile/student/domain/usecases/get_profile_usecase.dart';
 import 'package:edtech/features/profile/student/domain/usecases/update_profile_usecase.dart';
-import 'package:edtech/features/profile/student/presentation/pages/profile_page.dart';
+import 'package:edtech/features/profile/student/presentation/pages/student_profile_page.dart';
 import 'package:edtech/features/profile/student/presentation/providers/student_profile_provider.dart';
 import 'package:edtech/features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
 import 'package:edtech/features/profile/avatar/domain/repositories/avatar_repository.dart';
@@ -95,8 +95,7 @@ class _StubGetAvatarUploadUrlUseCase implements GetAvatarUploadUrlUseCase {
   @override
   final AvatarRepository repository;
 
-  _StubGetAvatarUploadUrlUseCase()
-      : repository = _StubAvatarRepository();
+  _StubGetAvatarUploadUrlUseCase() : repository = _StubAvatarRepository();
 
   @override
   Future<Either<Failure, Map<String, dynamic>>> call(
@@ -110,8 +109,7 @@ class _StubConfirmAvatarUploadUseCase implements ConfirmAvatarUploadUseCase {
   @override
   final AvatarRepository repository;
 
-  _StubConfirmAvatarUploadUseCase()
-      : repository = _StubAvatarRepository();
+  _StubConfirmAvatarUploadUseCase() : repository = _StubAvatarRepository();
 
   @override
   Future<Either<Failure, void>> call(ConfirmAvatarUploadParams params) async {

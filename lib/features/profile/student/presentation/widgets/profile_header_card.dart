@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../../../../global/core/constants/images/images.dart';
+import '../../../../../../global/core/constants/text/text_color.dart';
 import '../../../../../features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
@@ -38,13 +39,13 @@ class ProfileHeaderCard extends StatelessWidget {
                       ),
                     ),
                     child: CircleAvatar(
-                      radius: 40,
+                      radius: 55,
                       backgroundColor: const Color(0xFFF3F4F6),
                       backgroundImage:
                           (student.avatarUrl != null &&
-                                  student.avatarUrl!.isNotEmpty)
-                              ? NetworkImage(student.avatarUrl!)
-                              : null,
+                              student.avatarUrl!.isNotEmpty)
+                          ? NetworkImage(student.avatarUrl!)
+                          : null,
                     ),
                   ),
                   if (isUploading)
@@ -88,44 +89,34 @@ class ProfileHeaderCard extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(
+            spacing: 2,
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      "@${student.username}",
-                      style: const TextStyle(
-                        color: Color(0xFF2563EB),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 19,
-                        letterSpacing: 0.7,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  // Image.asset(Images.verified_icon, width: 16, height: 16),
-                ],
+              Text(
+                "@${student.username}",
+                style: const TextStyle(
+                  color: TextColor.appColor,
+                  fontWeight: FontWeight.w500,
+                  fontSize: 20,
+                  letterSpacing: 0.7,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
               Text(
                 student.profession ?? '',
                 style: const TextStyle(
-                  color: Color(0xFF4B5563),
-                  fontSize: 12,
+                  color: TextColor.primaryTextColor,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 4),
               Row(
-                spacing: 8,
                 children: [
                   SvgPicture.asset(
                     Images.video_icon,
-                    width: 14,
-                    height: 14,
+                    width: 16,
+                    height: 16,
                     colorFilter: const ColorFilter.mode(
                       Color(0xFF2563EB),
                       BlendMode.srcIn,
@@ -134,16 +125,16 @@ class ProfileHeaderCard extends StatelessWidget {
                   Text(
                     '${student.videoCount} Video',
                     style: const TextStyle(
-                      color: Color(0xFF1F2937),
-                      fontSize: 11,
+                      color: TextColor.primaryTextColor,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   SvgPicture.asset(
                     Images.book_icon,
-                    width: 14,
-                    height: 14,
+                    width: 16,
+                    height: 16,
                     colorFilter: const ColorFilter.mode(
                       Color(0xFF2563EB),
                       BlendMode.srcIn,
@@ -152,22 +143,21 @@ class ProfileHeaderCard extends StatelessWidget {
                   Text(
                     '${student.courseCount} Course',
                     style: const TextStyle(
-                      color: Color(0xFF1F2937),
-                      fontSize: 11,
+                      color: TextColor.primaryTextColor,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
               ),
               if (student.bio != null && student.bio!.isNotEmpty) ...[
-                const SizedBox(height: 6),
                 Text(
                   student.bio!,
                   style: const TextStyle(
-                    color: Color(0xFF6B7280),
+                    color: TextColor.subTextColor,
                     fontSize: 11,
                     height: 1,
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w600,
                   ),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,

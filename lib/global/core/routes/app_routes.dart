@@ -4,7 +4,7 @@ import 'package:edtech/features/auth/presentation/pages/set_new_password_page.da
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
 import 'package:edtech/features/profile/edit/presentation/profile_editing_page.dart';
 import 'package:edtech/features/profile/mentor/presentation/pages/mentor_profile_page.dart';
-import 'package:edtech/features/profile/student/presentation/pages/profile_page.dart';
+import 'package:edtech/features/profile/student/presentation/pages/student_profile_page.dart';
 import 'package:edtech/features/splash/presentation/screens/splash_page.dart';
 import 'package:flutter/material.dart';
 import '../../../features/auth/presentation/pages/forgot_password_page.dart';

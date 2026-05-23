@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../domain/entities/user_profile_entity.dart';
+import '../../../../../../global/core/constants/images/images.dart';
 
 /// Displays a horizontally scrollable row of tappable social link icons.
 ///
@@ -10,26 +12,26 @@ class SocialLinksRow extends StatelessWidget {
 
   const SocialLinksRow({super.key, required this.socialLinks});
 
-  /// Maps a platform name to an icon.
-  static IconData _iconFor(String platform) {
+  /// Maps a platform name to its SVG asset path from [Images].
+  static String _assetFor(String platform) {
     switch (platform.toLowerCase()) {
       case 'github':
-        return Icons.code;
+        return Images.github_icon;
       case 'linkedin':
-        return Icons.work;
+        return Images.linkedin_icon;
       case 'twitter':
       case 'x':
-        return Icons.alternate_email;
+        return Images.twiter_icon;
       case 'youtube':
-        return Icons.play_circle_outline;
+        return Images.youtube_icon;
       case 'facebook':
-        return Icons.facebook;
+        return Images.facebook_icon;
       case 'instagram':
-        return Icons.camera_alt_outlined;
+        return Images.instagram_icon;
       case 'website':
-        return Icons.language;
+        return Images.website_icon;
       default:
-        return Icons.link;
+        return Images.website_icon;
     }
   }
 
@@ -52,20 +54,10 @@ class SocialLinksRow extends StatelessWidget {
             .map(
               (link) => GestureDetector(
                 onTap: () => _launchUrl(link.url),
-                child: Container(
-                  margin: EdgeInsets.only(
-                    right: socialLinks.last == link ? 0 : 12,
-                  ),
-                  padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF9FAFB),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _iconFor(link.platform),
-                    size: 18,
-                    color: const Color(0xFF4B5563),
-                  ),
+                child: SvgPicture.asset(
+                  _assetFor(link.platform),
+                  width: 40,
+                  height: 40,
                 ),
               ),
             )

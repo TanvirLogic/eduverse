@@ -169,7 +169,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           onChanged: (value) {
             if (value.isNotEmpty) {
               // Split the name into words, capitalize only first letter of each word
-              final words = value.trim().split(' ');
+              final words = value.split(' ');
               final capitalizedWords = words.map((word) {
                 if (word.isEmpty) return word;
                 if (word.length == 1) return word.toUpperCase();

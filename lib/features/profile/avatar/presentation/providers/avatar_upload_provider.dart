@@ -64,7 +64,7 @@ class AvatarUploadProvider extends ChangeNotifier {
         source: ImageSource.gallery,
         maxWidth: 512,
         maxHeight: 512,
-        imageQuality: 85,
+        imageQuality: 100,
       );
 
       if (pickedFile == null) {

@@ -119,27 +119,28 @@ class _ProfileBody extends StatelessWidget {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(
-            left: 24,
-            right: 24,
+            left: 16,
+            right: 16,
             top: 8,
             bottom: 24,
           ),
           children: [
             ProfileHeaderCard(
               student: profile,
-              onAvatarTap: () =>
-                  context.read<AvatarUploadProvider>().uploadAvatarFromGallery(),
+              onAvatarTap: () => context
+                  .read<AvatarUploadProvider>()
+                  .uploadAvatarFromGallery(),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 12),
             const SectionHeader(title: 'Skill Badges'),
             const SkillBadgesRow(),
-            const SizedBox(height: 28),
+            const SizedBox(height: 12),
             const SectionHeader(title: 'Social Links'),
             SocialLinksRow(socialLinks: profile.socialLinks),
-            const SizedBox(height: 28),
+            const SizedBox(height: 12),
             const SectionHeader(title: 'Videos', showSeeAll: true),
             VideosHorizontalListView(videos: profile.videos),
-            const SizedBox(height: 28),
+            const SizedBox(height: 12),
             const SectionHeader(title: 'Completed Courses', showSeeAll: true),
             CompletedCoursesVerticalListView(courses: profile.courses),
             const SizedBox(height: 24),

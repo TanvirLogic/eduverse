@@ -197,14 +197,15 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
         return confirmed ?? false;
       },
       onDismissed: (_) => widget.onRemove(),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Left Input Box: Paste Profile Link Text field
-          Expanded(
-            flex: 5,
-            child: SizedBox(
-              height: 52,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Left Input Box: Paste Profile Link Text field (227w x 45h)
+            SizedBox(
+              width: 205,
+              height: 45,
               child: TextFormField(
                 controller: widget.urlController,
                 style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
@@ -235,14 +236,12 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 8),
 
-          // Right Box: Platform dropdown
-          Expanded(
-            flex: 3,
-            child: SizedBox(
-              height: 52,
+            // Right Box: Platform dropdown (108w x 45h)
+            SizedBox(
+              width: 130,
+              height: 45,
               child: DropdownButtonFormField<String>(
                 value:
                     widget.socialPlatforms.contains(
@@ -254,7 +253,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 hint: const Text(
                   "Platform",
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Color(0xFF9CA3AF),
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
@@ -304,8 +303,8 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../domain/entities/user_profile_entity.dart';
+import '../../../../../../global/core/constants/text/text_color.dart';
 import 'video_player_screen.dart';
 
 /// Displays videos in a single horizontally scrollable row of polished cards.
@@ -117,25 +118,26 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   Widget build(BuildContext context) {
     if (widget.videos.isEmpty) return const SizedBox.shrink();
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: widget.videos.asMap().entries.map((entry) {
-          final index = entry.key;
-          final video = entry.value;
+    return SizedBox(
+      height: 71 + 8 + 36, // card height + gap + estimated text height
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: widget.videos.length,
+        itemBuilder: (context, index) {
+          final video = widget.videos[index];
           final isLast = index == widget.videos.length - 1;
           final isActive = index == _activeIndex;
           return Padding(
-            padding: EdgeInsets.only(right: isLast ? 0 : 12),
-            child: SizedBox(
-              width: isActive ? 180 : 180,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _VideoCard(
+            padding: EdgeInsets.only(right: isLast ? 0 : 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 109,
+                  height: 71,
+                  child: _VideoCard(
                     video: video,
                     isActive: isActive,
                     isInitialized: _isInitialized,
@@ -147,23 +149,26 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
                     onFullScreen: isActive ? _openFullScreen : null,
                     onClose: isActive ? _stopActive : null,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: 109,
+                  child: Text(
                     video.title,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      color: Color(0xFF1F2937),
+                      fontSize: 11,
+                      color: TextColor.primaryTextColor,
                       letterSpacing: -0.1,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
-        }).toList(),
+        },
       ),
     );
   }
@@ -201,7 +206,7 @@ class _VideoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: isActive ? 110 : 110,
+      height: 71,
       child: isActive ? _buildActivePlayer() : _buildPlaceholder(),
     );
   }
@@ -238,8 +243,8 @@ class _VideoCard extends StatelessWidget {
             // Centred play button
             Center(
               child: Container(
-                width: 44,
-                height: 44,
+                width: 28,
+                height: 28,
                 decoration: const BoxDecoration(
                   color: Color(0xCCFFFFFF),
                   shape: BoxShape.circle,
@@ -247,7 +252,7 @@ class _VideoCard extends StatelessWidget {
                 child: const Icon(
                   Icons.play_arrow_rounded,
                   color: Color(0xFF1F2937),
-                  size: 26,
+                  size: 18,
                 ),
               ),
             ),
@@ -272,15 +277,15 @@ class _VideoCard extends StatelessWidget {
           // Video or error
           if (hasError)
             const Center(
-              child: Icon(Icons.videocam_off, color: Colors.white54, size: 32),
+              child: Icon(Icons.videocam_off, color: Colors.white54, size: 20),
             )
           else if (isInitialized && controller != null)
             VideoPlayer(controller!)
           else
             const Center(
               child: SizedBox(
-                width: 24,
-                height: 24,
+                width: 20,
+                height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   color: Colors.white70,
@@ -294,7 +299,7 @@ class _VideoCard extends StatelessWidget {
             left: 0,
             right: 0,
             child: Container(
-              height: 40,
+              height: 28,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -310,18 +315,18 @@ class _VideoCard extends StatelessWidget {
 
           // Close button (top-right)
           Positioned(
-            top: 4,
-            right: 4,
+            top: 2,
+            right: 2,
             child: GestureDetector(
               onTap: onClose,
               child: Container(
-                width: 28,
-                height: 28,
+                width: 20,
+                height: 20,
                 decoration: const BoxDecoration(
                   color: Color(0x99000000),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.close, color: Colors.white, size: 16),
+                child: const Icon(Icons.close, color: Colors.white, size: 12),
               ),
             ),
           ),
@@ -332,8 +337,8 @@ class _VideoCard extends StatelessWidget {
               child: GestureDetector(
                 onTap: onPlayPause,
                 child: Container(
-                  width: 44,
-                  height: 44,
+                  width: 28,
+                  height: 28,
                   decoration: const BoxDecoration(
                     color: Color(0xCCFFFFFF),
                     shape: BoxShape.circle,
@@ -341,7 +346,7 @@ class _VideoCard extends StatelessWidget {
                   child: const Icon(
                     Icons.play_arrow_rounded,
                     color: Color(0xFF1F2937),
-                    size: 26,
+                    size: 18,
                   ),
                 ),
               ),
@@ -349,13 +354,13 @@ class _VideoCard extends StatelessWidget {
 
           // Full-screen button (bottom-right)
           Positioned(
-            bottom: 4,
-            right: 4,
+            bottom: 2,
+            right: 2,
             child: GestureDetector(
               onTap: onFullScreen,
               child: Container(
-                width: 28,
-                height: 28,
+                width: 20,
+                height: 20,
                 decoration: const BoxDecoration(
                   color: Color(0x99000000),
                   shape: BoxShape.circle,
@@ -363,7 +368,7 @@ class _VideoCard extends StatelessWidget {
                 child: const Icon(
                   Icons.fullscreen,
                   color: Colors.white,
-                  size: 16,
+                  size: 12,
                 ),
               ),
             ),
