@@ -1,5 +1,6 @@
 import 'package:edtech/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart';
 import 'package:edtech/features/profile/avatar/presentation/widgets/custom_crop_screen.dart';
+import 'package:edtech/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart';
 import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
@@ -306,7 +307,13 @@ Future<void> _showCoverOptions(
   }
 }
 
-/// Pick image at full phone quality → custom crop (16:9) → upload cover.
+/// Pick image at full phone quality → Facebook-style reposition → upload cover.
+///
+/// Unlike the fixed-ratio avatar crop, the cover uses [CoverRepositionScreen]
+/// which shows the image at the **exact banner aspect ratio** (full width ×
+/// 195px). The user simply drags to reposition the focal area — what they see
+/// is exactly what the final cover will look like. No more guessing how
+/// `BoxFit.cover` will clip the edges.
 Future<void> _pickAndCropCoverThenUpload(
   BuildContext context,
   UserProfileEntity profile,
@@ -317,19 +324,12 @@ Future<void> _pickAndCropCoverThenUpload(
   final pickedFile = await coverProvider.pickImage();
   if (pickedFile == null) return;
 
-  // 2. Navigate to custom crop screen (rectangular 16:9).
+  // 2. Navigate to Facebook-style reposition screen.
   final croppedFile = await Navigator.push<CroppedFile>(
     context,
     MaterialPageRoute(
-      builder: (_) => CustomCropScreen(
-        imageFile: pickedFile,
-        aspectRatio: const CropAspectRatio(ratioX: 16, ratioY: 9),
-        outputMaxWidth: 1920,
-        outputMaxHeight: 1080,
-        outputQuality: 92,
-        isCircular: false,
-        toolbarTitle: 'Crop Cover Photo',
-      ),
+      builder: (_) =>
+          CoverRepositionScreen(imageFile: pickedFile, bannerHeight: 195),
     ),
   );
 

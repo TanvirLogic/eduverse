@@ -163,17 +163,13 @@ class AuthProvider extends ChangeNotifier {
         return;
       }
 
-      // ============================================================
-      // GOOGLE SIGN-IN: search terminal for "GOOGLE idToken" or
-      // "Google Sign-In" to jump to the idToken value
-      // ============================================================
+      // NOTE: The idToken value + decoded JWT audience are already logged
+      // by GoogleSignInService.signIn() — search debug console for
+      // "GOOGLE idToken" or "aud (audience)" to find them.
       AppLogger.i(
-        'Google Sign-In: idToken received (length=${idToken.length})',
+        'AuthProvider: Google idToken received (length=${idToken.length}), '
+        'calling signInWithGoogleUseCase...',
       );
-      AppLogger.d('idToken: $idToken');
-      debugPrint('═══════════════════════════════════════════════════════');
-      debugPrint('  🔑 GOOGLE idToken: $idToken');
-      debugPrint('═══════════════════════════════════════════════════════');
 
       final result = await signInWithGoogleUseCase(
         SignInWithGoogleParams(idToken: idToken, role: role),

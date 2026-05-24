@@ -308,10 +308,19 @@ class _GoogleButton extends StatelessWidget {
               : () async {
                   await authProvider.signInWithGoogle();
                   if (context.mounted && authProvider.user?.token != null) {
-                    Navigator.pushReplacementNamed(
-                      context,
-                      AppRoutes.profilePage,
-                    );
+                    // Route based on user role — same logic as email login
+                    final role = await authProvider.getUserRole();
+                    if (role == 'MENTOR') {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        AppRoutes.mentorProfilePage,
+                      );
+                    } else {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        AppRoutes.profilePage,
+                      );
+                    }
                   }
                 },
           style: OutlinedButton.styleFrom(
