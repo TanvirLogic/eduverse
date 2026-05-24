@@ -197,14 +197,13 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
         return confirmed ?? false;
       },
       onDismissed: (_) => widget.onRemove(),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Left Input Box: Paste Profile Link Text field (227w x 45h)
-            SizedBox(
-              width: 205,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Left Input Box: Paste Profile Link Text field
+          Expanded(
+            flex: 3,
+            child: SizedBox(
               height: 45,
               child: TextFormField(
                 controller: widget.urlController,
@@ -236,11 +235,12 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-
-            // Right Box: Platform dropdown (108w x 45h)
-            SizedBox(
-              width: 130,
+          ),
+          const SizedBox(width: 8),
+          // Right Box: Platform dropdown
+          Expanded(
+            flex: 2,
+            child: SizedBox(
               height: 45,
               child: DropdownButtonFormField<String>(
                 value:
@@ -303,8 +303,8 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
