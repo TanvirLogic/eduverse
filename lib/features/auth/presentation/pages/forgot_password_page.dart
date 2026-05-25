@@ -3,6 +3,8 @@ import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/password_reset_provider.dart';
+import '../widgets/app_back_button.dart';
+import '../widgets/auth_button.dart';
 
 /// Page for initiating the forgot-password flow.
 /// Uses [PasswordResetProvider] to send OTP to the user's email.
@@ -53,7 +55,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const _BackButton(),
+                  const AppBackButton(),
                   const SizedBox(height: 40),
                   const _HeaderSection(),
                   const SizedBox(height: 32),
@@ -86,15 +88,17 @@ class _HeaderSection extends StatelessWidget {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF1F2937)
-                : Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           "Don't worry! It happens. Please enter your details.",
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.5),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontSize: 14,
+            height: 1.5,
+          ),
         ),
       ],
     );
@@ -117,10 +121,10 @@ class _ForgotForm extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           "Email Address",
           style: TextStyle(
-            color: Color(0xFF374151),
+            color: Theme.of(context).colorScheme.onSurface,
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
@@ -128,7 +132,7 @@ class _ForgotForm extends StatelessWidget {
         const SizedBox(height: 8),
         TextFormField(
           controller: emailController,
-          decoration: const InputDecoration(hintText: "joy411935@gmail.com"),
+          decoration: InputDecoration(hintText: "joy411935@gmail.com"),
           keyboardType: TextInputType.emailAddress,
           validator: (value) {
             if (value == null || value.isEmpty) {
@@ -142,41 +146,23 @@ class _ForgotForm extends StatelessWidget {
           },
         ),
         const SizedBox(height: 20),
-        const Text(
+        Text(
           "We'll send you a verification code to reset your password.",
           style: TextStyle(
-            color: Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 32),
-        ElevatedButton(
-          onPressed: passwordResetProvider.isLoading ? null : onSendPressed,
-          child: passwordResetProvider.isLoading
-              ? const CircularProgressIndicator(color: Colors.white)
-              : const Text("Send Verification Code"),
+        AuthButton(
+          text: "Send Verification Code",
+          isLoading: passwordResetProvider.isLoading,
+          onPressed: onSendPressed,
         ),
       ],
     );
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton();
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: IconButton(
-        icon: const Icon(Icons.keyboard_arrow_left, color: Color(0xFF374151)),
-        onPressed: () => Navigator.pop(context),
-      ),
-    );
-  }
-}

@@ -29,8 +29,8 @@ class _SplashPageState extends State<SplashPage> {
 
     if (mounted) {
       if (isLoggedIn) {
-        // Determine the correct profile page based on persisted role
         final role = await authProvider.getUserRole();
+        if (!mounted) return;
         if (role == 'MENTOR') {
           Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
         } else {
@@ -45,7 +45,6 @@ class _SplashPageState extends State<SplashPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

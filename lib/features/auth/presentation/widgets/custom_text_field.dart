@@ -34,7 +34,7 @@ class CustomTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
+    final cs = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,9 +43,7 @@ class CustomTextField extends StatelessWidget {
           text: TextSpan(
             text: label,
             style: TextStyle(
-              color: isLight
-                  ? const Color(0xFF374151)
-                  : const Color(0xFFE5E7EB),
+              color: cs.onSurface,
               fontWeight: FontWeight.w600,
               fontSize: 14,
             ),
@@ -61,11 +59,14 @@ class CustomTextField extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextFormField(
-          autovalidateMode: AutovalidateMode.onUserInteraction, 
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: controller,
           obscureText: isObscure,
           keyboardType: keyboardType,
-          validator: validator,
+          validator: (value) {
+            if (value == null || value.isEmpty) return null;
+            return validator?.call(value);
+          },
           readOnly: readOnly,
           onTap: onTap,
           focusNode: focusNode,
@@ -73,29 +74,19 @@ class CustomTextField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(
-              color: isLight
-                  ? const Color(0xFF9CA3AF)
-                  : const Color(0xFF6B7280),
+              color: cs.onSurface.withValues(alpha: 0.5),
               fontSize: 14,
             ),
             prefixIcon: prefixIcon,
             suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: isLight
-                ? const Color(0xFFF9FAFB)
-                : const Color(0xFF1F2937),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(15),
-              borderSide: BorderSide.none,
-            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: BorderSide.none,
+              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+              borderSide: BorderSide(color: cs.primary, width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),

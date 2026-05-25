@@ -97,8 +97,8 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
 
   /// Called when the user taps "Done".
   ///
-  /// Tries native [ImageCropper] first (smaller JPEG output), falls back
-  /// to manual [dart:ui] extraction (PNG).
+  /// Uses manual [dart:ui] extraction directly (skips native [ImageCropper]
+  /// which crashes on Android 16 / API 36).
   Future<void> _onDone() async {
     if (_image == null || _isProcessing) return;
     setState(() => _isProcessing = true);
@@ -106,21 +106,17 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
     final bannerW = MediaQuery.of(context).size.width;
     final bannerH = widget.bannerHeight;
 
-    // Attempt 1: native ImageCropper with banner-accurate aspect ratio.
-    final nativeResult = await _tryNativeCrop(bannerW, bannerH);
-    if (nativeResult != null) {
-      if (mounted) Navigator.pop(context, nativeResult);
-      return;
-    }
-
-    // Attempt 2: manual dart:ui extraction.
-    final manualResult = await _extractVisibleArea(
-      bannerW: bannerW,
-      bannerH: bannerH,
-    );
-    if (manualResult != null && mounted) {
-      Navigator.pop(context, CroppedFile(manualResult.path));
-      return;
+    try {
+      final manualResult = await _extractVisibleArea(
+        bannerW: bannerW,
+        bannerH: bannerH,
+      );
+      if (manualResult != null && mounted) {
+        Navigator.pop(context, CroppedFile(manualResult.path));
+        return;
+      }
+    } catch (_) {
+      // fall through to error
     }
 
     if (mounted) {
@@ -128,45 +124,6 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Failed to extract. Please try again.')),
       );
-    }
-  }
-
-  /// Tries the native [ImageCropper] plugin with the banner's aspect ratio.
-  Future<CroppedFile?> _tryNativeCrop(double bannerW, double bannerH) async {
-    try {
-      // Scale the aspect ratio to integers the ImageCropper can work with.
-      final factor = 100;
-      final gcd = _gcd((bannerW * factor).round(), (bannerH * factor).round());
-
-      return await ImageCropper().cropImage(
-        sourcePath: widget.imageFile.path,
-        aspectRatio: CropAspectRatio(
-          ratioX: (bannerW * factor).round() / gcd,
-          ratioY: (bannerH * factor).round() / gcd,
-        ),
-        compressFormat: ImageCompressFormat.jpg,
-        compressQuality: 92,
-        maxWidth: 1920,
-        maxHeight: (1920 * bannerH / bannerW).round(),
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'Reposition Cover',
-            toolbarColor: const Color(0xFF2563EB),
-            toolbarWidgetColor: Colors.white,
-            backgroundColor: Colors.black,
-            hideBottomControls: true,
-            lockAspectRatio: true,
-          ),
-          IOSUiSettings(
-            title: 'Reposition Cover',
-            aspectRatioLockEnabled: true,
-            resetAspectRatioEnabled: false,
-            aspectRatioPickerButtonHidden: true,
-          ),
-        ],
-      );
-    } catch (_) {
-      return null;
     }
   }
 
@@ -182,9 +139,17 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
     try {
       final image = _image!;
       final native = _nativeSize;
-      final display = _displaySize;
 
-      if (display.width <= 0 || display.height <= 0) return null;
+      // ── Compute display size dynamically (same logic as _buildBody) ──
+      final imageAspect = native.width / native.height;
+      double displayW = bannerW;
+      double displayH = bannerW / imageAspect;
+      if (displayH < bannerH) {
+        displayH = bannerH;
+        displayW = bannerH * imageAspect;
+      }
+
+      if (displayW <= 0 || displayH <= 0) return null;
 
       // Map viewport corners to image-display coordinates via the inverse
       // InteractiveViewer transform matrix.
@@ -196,8 +161,8 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
       );
 
       // Scale from display coordinates to native image pixels.
-      final scaleX = native.width / display.width;
-      final scaleY = native.height / display.height;
+      final scaleX = native.width / displayW;
+      final scaleY = native.height / displayH;
 
       final srcX = (vpTL.dx * scaleX).round().clamp(
         0,
@@ -245,14 +210,13 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
       );
       final outPath =
           '$dir/cover_repos_${DateTime.now().millisecondsSinceEpoch}.png';
-      return File(outPath)..writeAsBytesSync(byteData.buffer.asUint8List());
+      final file = File(outPath);
+      await file.writeAsBytes(byteData.buffer.asUint8List());
+      return file;
     } catch (_) {
       return null;
     }
   }
-
-  /// Greatest common divisor helper.
-  int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);
 
   // ── UI ──────────────────────────────────────────────────────────────────
 

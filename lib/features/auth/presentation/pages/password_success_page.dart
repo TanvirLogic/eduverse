@@ -3,6 +3,7 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/auth_button.dart';
 
 class PasswordSuccessPage extends StatelessWidget {
   const PasswordSuccessPage({super.key});
@@ -33,23 +34,19 @@ class PasswordSuccessPage extends StatelessWidget {
                       const SizedBox(height: 60),
                       _SuccessMessage(title: title, subtitle: subtitle),
                       const Expanded(flex: 3, child: SizedBox.shrink()),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () async {
-                            final authProvider = context.read<AuthProvider>();
-                            // Try to get email from provider first, then arguments
-                            final userEmail = authProvider.user?.email ?? email;
-                            
-                            Navigator.pushNamedAndRemoveUntil(
-                              context,
-                              AppRoutes.login,
-                              (route) => false,
-                              arguments: userEmail != null ? {'email': userEmail} : null,
-                            );
-                          },
-                          child: Text(buttonText),
-                        ),
+                      AuthButton(
+                        text: buttonText,
+                        onPressed: () async {
+                          final authProvider = context.read<AuthProvider>();
+                          final userEmail = authProvider.user?.email ?? email;
+                          
+                          Navigator.pushNamedAndRemoveUntil(
+                            context,
+                            AppRoutes.login,
+                            (route) => false,
+                            arguments: userEmail != null ? {'email': userEmail} : null,
+                          );
+                        },
                       ),
                       const SizedBox(height: 20),
                     ],
@@ -89,7 +86,7 @@ class _SuccessMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
+    final cs = Theme.of(context).colorScheme;
     
     return Column(
       children: [
@@ -100,7 +97,7 @@ class _SuccessMessage extends StatelessWidget {
             fontSize: 32,
             fontWeight: FontWeight.bold,
             height: 1.2,
-            color: isLight ? const Color(0xFF1F2937) : Colors.white,
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(height: 16),
@@ -108,7 +105,7 @@ class _SuccessMessage extends StatelessWidget {
           subtitle,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: const Color(0xFF6B7280),
+            color: cs.onSurface.withValues(alpha: 0.6),
             fontSize: 14,
             height: 1.5,
           ),

@@ -3,6 +3,8 @@ import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/password_reset_provider.dart';
+import '../widgets/app_back_button.dart';
+import '../widgets/auth_button.dart';
 
 /// Page for verifying the OTP sent during password reset.
 /// Uses [PasswordResetProvider] for verify/resend/timer logic.
@@ -54,7 +56,7 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 20),
-                const _BackButton(),
+                const AppBackButton(),
                 const SizedBox(height: 40),
                 _HeaderSection(email: passwordResetProvider.resetEmail ?? ""),
                 const SizedBox(height: 40),
@@ -62,21 +64,19 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
                 const SizedBox(height: 24),
                 const _ResendTimer(),
                 const SizedBox(height: 40),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: passwordResetProvider.isLoading
-                        ? null
-                        : () async {
-                            if (_otpCode.length == 6) {
-                              final email =
-                                  passwordResetProvider.resetEmail ?? "";
-                              final success = await passwordResetProvider
-                                  .verifyResetOtp(email, _otpCode);
+                AuthButton(
+                  text: "Verify",
+                  isLoading: passwordResetProvider.isLoading,
+                  onPressed: () async {
+                    if (_otpCode.length == 6) {
+                      final email =
+                          passwordResetProvider.resetEmail ?? "";
+                      final success = await passwordResetProvider
+                          .verifyResetOtp(email, _otpCode);
 
-                              if (context.mounted && success) {
-                                Navigator.pushNamed(
-                                  context,
+                      if (context.mounted && success) {
+                        Navigator.pushNamed(
+                          context,
                                   AppRoutes.resetPassword,
                                 );
                               }
@@ -85,11 +85,7 @@ class _ResetVerificationPageState extends State<ResetVerificationPage> {
                                 "Please enter the 6-digit code",
                               );
                             }
-                          },
-                    child: passwordResetProvider.isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text("Verify OTP"),
-                  ),
+                            },
                 ),
               ],
             ),
@@ -114,16 +110,14 @@ class _HeaderSection extends StatelessWidget {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF1F2937)
-                : Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 12),
         Text(
           "Enter the six digit security code we sent to\n$email",
-          style: const TextStyle(
-            color: Color(0xFF6B7280),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
             fontSize: 14,
             height: 1.5,
           ),
@@ -144,10 +138,10 @@ class _OtpSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           "Enter verification code",
           style: TextStyle(
-            color: Color(0xFF374151),
+            color: Theme.of(context).colorScheme.onSurface,
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
@@ -170,11 +164,14 @@ class _OtpSection extends StatelessWidget {
                   },
                 ),
                 if (index == 2)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       "-",
-                      style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                        fontSize: 24,
+                      ),
                     ),
                   ),
               ],
@@ -250,8 +247,8 @@ class _ResendTimer extends StatelessWidget {
                   : "Resend in ${provider.resendTimerSeconds}s",
               style: TextStyle(
                 color: provider.canResendCode
-                    ? const Color(0xFF2563EB)
-                    : Colors.grey,
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
               ),
@@ -263,27 +260,4 @@ class _ResendTimer extends StatelessWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton();
 
-  @override
-  Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    return Container(
-      decoration: BoxDecoration(
-        color: isLight ? const Color(0xFFF9FAFB) : const Color(0xFF1F2937),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isLight ? const Color(0xFFE5E7EB) : const Color(0xFF374151),
-        ),
-      ),
-      child: IconButton(
-        icon: Icon(
-          Icons.keyboard_arrow_left,
-          color: isLight ? const Color(0xFF374151) : Colors.white,
-        ),
-        onPressed: () => Navigator.pop(context),
-      ),
-    );
-  }
-}

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../../../global/core/constants/images/images.dart';
-import '../../../../../../global/core/constants/text/text_color.dart';
 
 /// Displays a vertically flowing row of skill badges (wraps naturally).
 class SkillBadgesRow extends StatelessWidget {
@@ -8,6 +7,8 @@ class SkillBadgesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final scBg = Theme.of(context).scaffoldBackgroundColor;
     final badges = ['UI/UX Design', 'Figma', 'Adobe XD'];
     return Wrap(
       spacing: 8,
@@ -22,17 +23,17 @@ class SkillBadgesRow extends StatelessWidget {
                 bottom: 4,
               ),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: scBg,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+                border: Border.all(color: cs.outlineVariant, width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: TextColor.primaryTextColor,
+                    style: TextStyle(
+                      color: cs.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),

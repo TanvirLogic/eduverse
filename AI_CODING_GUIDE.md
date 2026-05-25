@@ -25,7 +25,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Auth | `google_sign_in` |
 | SVG Rendering | `flutter_svg` |
 | Video Playback | `video_player` |
-| URL Launching | `url_launcher` |
+| URL Launching | `url_launcher` | Social link URL launching via `LaunchMode.externalApplication` |
 | Image Picker | `image_picker` |
 | Image Cropper | `image_cropper` |
 | Dotted Border | `dotted_border` |
@@ -37,8 +37,8 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | `AuthProvider` | [`auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Login, register, logout, Google sign-in, token refresh, password visibility |
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
-| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint |
-| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student); exposes `refreshProfile()` for edit-then-sync |
+| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint; videos come from API directly (no dummy injection) |
+| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student); exposes `refreshProfile()` for edit-then-sync; videos come from API directly (no dummy injection) |
 | `EditProfileProvider` | [`edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Update profile fields (name, username, bio, social links, etc.) via `profile/update` endpoint (PUT) |
 | `EditProfilePage` | [`profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Reads profile data from **both** `StudentProfileProvider` and `MentorProfileProvider` (fallback chain) to pre-fill form fields — works regardless of which profile page navigated to it |
 | `AvatarUploadProvider` | [`avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | Complete 5-step avatar upload flow: `pickImage()` (full phone quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop with dotted_border guide, 1:1 square, 1024×1024, quality 95) → `uploadAvatarFromFile()` → get presigned S3 URL → streamed S3 upload (64KB chunks) → confirm; try-catch wrapping around pick/crop prevents OOM crashes; **re-entry guard** (`_isCropping` flag) prevents native Android `IllegalStateException: Reply already submitted` caused by double-tap; configurable upload timeout (120s); `onUploadSuccess` callback pattern for syncing updated avatar URL back to profile providers |
@@ -80,7 +80,8 @@ lib/
 │   │   │   └── presentation/
 │   │   │       ├── pages/            # FullScreenImageViewer (pinch-to-zoom image viewer)
 │   │   │       ├── providers/        # AvatarUploadProvider, CoverUploadProvider (pick → CustomCropScreen → presigned URL → S3 upload → confirm)
-│   │   │       └── widgets/          # AvatarOptionsBottomSheet, CustomCropScreen (interactive crop with dotted_border overlay guide)
+│   │   │   └── widgets/          # AvatarOptionsBottomSheet, CustomCropScreen (interactive crop with dotted_border overlay guide),
+│   │   │                             # CoverRepositionScreen (Facebook-style cover reposition)
 │   │   ├── student/                  # Student profile feature
 │   │   │   ├── data/
 │   │   │   │   ├── datasources/      # StudentRemoteDataSource (profile/me, profile/update)
@@ -91,11 +92,11 @@ lib/
 │   │   │   │   ├── repositories/     # StudentRepository (abstract)
 │   │   │   │   └── usecases/         # GetProfileUseCase, UpdateProfileUseCase
 │   │   │   └── presentation/
-│   │   │       ├── pages/            # profile_page.dart (StudentProfilePage)
+│   │   │       ├── pages/            # student_profile_page.dart (StudentProfilePage)
 │   │   │       ├── providers/        # StudentProfileProvider, EditProfileProvider
 │   │   │   └── widgets/          # ProfileHeaderCard, SkillBadgesRow, SocialLinksRow,
 │   │   │                             # VideosHorizontalListView, CompletedCoursesVerticalListView,
-│   │   │                             # SectionHeader, ProfileAppBar
+│   │   │                             # SectionHeader, ProfileAppBar, VideoPlayerScreen
 │   │   ├── edit/                     # Profile editing feature (uses student domain)
 │   │   │   └── presentation/
 │   │   │       └── pages/            # profile_editing_page.dart (EditProfilePage)
@@ -307,7 +308,7 @@ The `extractData()` method from `BaseRemoteDataSource` parses the response envel
 
 ### 4.4 Abstract Data Source Interface
 
-The data source interface (`AuthRemoteDataSource`) declares all method signatures. The implementation (`AuthRemoteDataSourceImpl`) implements them.
+The data source interface (`AuthRemoteDataSource`) declares all method signatures. The implementation (`AuthRemoteDataSourceImpl`) implements them. The same pattern applies to all data sources (Student, Mentor, Avatar).
 
 ```dart
 abstract class AuthRemoteDataSource {
@@ -561,7 +562,7 @@ void refreshProfile(UserProfileEntity updatedProfile) {
 
 ### 4.10.1 Dual-Provider Fallback — Pre-filling Edit Form From Either Profile Page
 
-The [`EditProfilePage`](lib/features/profile/edit/presentation/profile_editing_page.dart:47) pre-fills form fields by reading the cached profile on init. Since the edit page can be navigated to from **both** [`StudentProfilePage`](lib/features/profile/student/presentation/pages/profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart), the pre-fill logic must fall back to [`MentorProfileProvider`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) when [`StudentProfileProvider`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) has no data cached:
+The [`EditProfilePage`](lib/features/profile/edit/presentation/profile_editing_page.dart:47) pre-fills form fields by reading the cached profile on init. Since the edit page can be navigated to from **both** [`StudentProfilePage`](lib/features/profile/student/presentation/pages/student_profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart), the pre-fill logic must fall back to [`MentorProfileProvider`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) when [`StudentProfileProvider`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) has no data cached:
 
 ```dart
 // profile_editing_page.dart — _initControllers()
@@ -741,6 +742,7 @@ showAvatarOptionsBottomSheet()
 | **`onUploadSuccess` callback** | The `AvatarUploadProvider` doesn't know which profile provider is active. The callback pattern lets each page wire its own profile refresh: `StudentProfileProvider.refreshProfile()` or `MentorProfileProvider.refreshProfile()`. |
 | **`Map<String, dynamic>` return from getUploadUrl** | The presigned URL response is a simple `{uploadUrl, fileUrl}` key-value pair that doesn't map to a meaningful domain concept — returning a raw map avoids an unnecessary domain entity. |
 | **`ImagePicker` in provider** | Using `ImagePicker` directly in the provider (with default constructor fallback) avoids registering it in DI, keeping the dependency simple. |
+| **Separate `AvatarUploadProvider` + `CoverUploadProvider`** | Avatar (1:1 square, 1024×1024, quality 95) and cover (16:9, 1920×1080, quality 92) have different crop specs, endpoint paths, and success messages. Two providers keep each focused and avoid a complex monolithic upload provider. |
 | **`_inferContentType()` mapping** | Maps file extensions to MIME types: `.jpg`/`.jpeg` → `image/jpeg`, `.png` → `image/png`, `.webp` → `image/webp`, `.gif` → `image/gif`, `.bmp` → `image/bmp`. Defaults to `image/jpeg` for unknown extensions. |
 | **Streamed S3 upload with progress** | Step 4 uses [`_streamUpload()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) — a chunked `StreamedRequest` (64KB chunks) that updates `_uploadProgress` (0.0→1.0) after each chunk and calls `notifyListeners()`. Increased from 8KB → 64KB for faster uploads. Configurable `uploadTimeout` (default 120s) prevents hanging on slow networks. Enables real-time progress UI via `Consumer<AvatarUploadProvider>` reading `uploadProgress` / `isUploading`. |
 | **Custom crop UI via [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) + `dotted_border`** | The crop step now uses a full-screen custom widget built with all three packages: `image_picker` (full quality, no downsampling), `image_cropper` (tries native crop first as fallback), and `dotted_border` (guide overlay). The screen features an `InteractiveViewer` for pinch-zoom/pan, a dimmed cutout overlay (circular for avatar, rectangular for cover) drawn via `ClipPath` + `Path.combine(PathOperation.reverseDifference)`, a `DottedBorder` guide with `CircularDottedBorderOptions` / `RoundedRectDottedBorderOptions`, and a rule-of-thirds `GridPainter`. The native `ImageCropper.cropImage()` is attempted first; if it fails or is unsupported, a manual `dart:ui` crop using `PictureRecorder` + `drawImageRect` + `toByteData(format: ui.ImageByteFormat.png)` serves as fallback. |
@@ -935,7 +937,7 @@ Future<void> _streamUpload({
     offset = end;
     _uploadProgress = offset / totalBytes;
     notifyListeners();
-    await Future.delayed(const Duration(milliseconds: 16));
+    await Future.delayed(const Duration(milliseconds: 8));
   }
   await request.sink.close();
 
@@ -951,7 +953,7 @@ Future<void> _streamUpload({
 
 ### 4.14 Pull-to-Refresh Pattern
 
-Both [`StudentProfilePage`](lib/features/profile/student/presentation/pages/profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) wrap their content in a `RefreshIndicator` to allow pull-to-refresh:
+Both [`StudentProfilePage`](lib/features/profile/student/presentation/pages/student_profile_page.dart) and [`MentorProfilePage`](lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart) wrap their content in a `RefreshIndicator` to allow pull-to-refresh:
 
 ```dart
 RefreshIndicator(
@@ -969,7 +971,29 @@ Key details:
 - `MentorProfilePage` uses `MentorProfileProvider.fetchProfile()` similarly.
 - The page wraps content in `Scaffold → RefreshIndicator → SingleChildScrollView / ListView`.
 
-### 4.15 Upload Progress UI Pattern
+### 4.15 Video Data Flow — API-Driven with Fallback Thumbnail
+
+The `videos` field in the profile API response contains entries with `image` (URL) and `title`. The [`VideosHorizontalListView`](lib/features/profile/student/presentation/widgets/video_list_section.dart) in both student and mentor profiles uses the `image` URL directly from the API — no dummy injection.
+
+A static `_isVideoUrl()` helper detects whether the URL is a playable video:
+
+```dart
+bool _isVideoUrl(String url) {
+  final lower = url.toLowerCase();
+  return lower.endsWith('.mp4') ||
+      lower.endsWith('.mov') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.avi') ||
+      lower.endsWith('.mkv');
+}
+```
+
+- If the URL is a recognized video format → card shows an inline `VideoPlayerController` with play/pause and full-screen controls when tapped
+- If the URL is an image (e.g. picsum.photos placeholder from the API) → card shows the image as a thumbnail with a play icon overlay, and tapping does nothing (the video player is not activated)
+
+This means when the backend later supplies actual `.mp4` (or other video format) URLs, the player will activate automatically with no code changes.
+
+### 4.16 Upload Progress UI Pattern
 
 During the S3 upload phase (step 3 of the 4-step flow), both [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) and [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) show a real-time progress overlay:
 
@@ -1010,8 +1034,8 @@ Key details:
 - `isUploading` (getter: `_isLoading && _uploadProgress > 0.0`) distinguishes the S3 phase from the API-call phases (steps 2, 4) — only the S3 phase shows progress.
 - Taps are blocked via `onTap: isUploading ? null : onAvatarTap` to prevent re-triggering upload while one is in progress.
 - The same pattern applies to `Consumer<CoverUploadProvider>` in `MentorHeroBanner` for cover photo progress (with larger overlay covering the 195px banner).
-- **Native crash prevention**: Both providers use a `_isCropping` re-entry guard in `pickImage()` — set to `true` before the picker opens, reset to `false` in all exit paths (success/cancel/error). The guard is checked at the top of `pickImage()` to silently reject double-taps. Additionally, `uploadAvatarFromFile()` / `uploadCoverFromFile()` reset `_isCropping = false` before setting `_isLoading = true`, preventing the native Android `IllegalStateException: Reply already submitted` when transitioning from the custom crop screen to the upload pipeline. The native [`ImageCropperDelegate.java`](C:\Users\tanvi\AppData\Local\Pub\Cache\hosted\pub.dev\image_cropper-12.2.1\android\src\main\java\vn\hunghd\flutter\plugins\imagecropper\ImageCropperDelegate.java:140) has also been patched with a try-catch around `pendingResult.success(null)` as a last-resort defense.
-- The `_streamUpload()` method in both providers uses 64KB chunks with `Future.delayed(16ms)` to yield to the event loop, enabling smooth UI updates (increased from 8KB for faster uploads).
+- **Native crash prevention**: Both providers use a `_isCropping` re-entry guard in `pickImage()` — set to `true` before the picker opens, reset to `false` in all exit paths (success/cancel/error). The guard is checked at the top of `pickImage()` to silently reject double-taps. Additionally, `uploadAvatarFromFile()` / `uploadCoverFromFile()` reset `_isCropping = false` before setting `_isLoading = true`, preventing the native Android `IllegalStateException: Reply already submitted` when transitioning from the custom crop screen to the upload pipeline. The native `ImageCropperDelegate.java` has also been patched with a try-catch around `pendingResult.success(null)` as a last-resort defense (re-apply after `flutter pub upgrade`).
+- The `_streamUpload()` method in both providers uses 64KB chunks with `Future.delayed(8ms)` to yield to the event loop, enabling smooth UI updates while keeping uploads fast.
 
 ---
 
@@ -1113,7 +1137,7 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 **Note**: Profile endpoints are called in [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) / [`MentorRemoteDataSource`](lib/features/profile/mentor/data/datasources/mentor_remote_data_source.dart) which extend [`BaseRemoteDataSource`](lib/global/core/data/base_remote_data_source.dart). They use `get()` (for `profile/me`) and `put()` (for `profile/update`) with Bearer token auth handled transparently by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) — the data sources never import `SecureStorage` or `TokenService` directly. Both student and mentor reuse the same [`UserProfileModel`](lib/features/profile/student/data/models/user_profile_model.dart) parsing.
 
 #### Profile Update Request Body
-The `profile/update` endpoint accepts a `POST` request with the following JSON body (all fields optional except at least one must be provided):
+The `profile/update` endpoint accepts a `PUT` request (via `BaseRemoteDataSource.put()`) with the following JSON body (all fields optional except at least one must be provided):
 
 ```json
 {
@@ -1231,14 +1255,7 @@ class ProfileCourse {
 - `socialPlatforms` comes from the top-level `data` array.
 - `socialLinks` comes from the `profile` sub-object. Each entry is a `SocialLink` domain entity (`{platform, url}`), not a bare string. `SocialLink` has `fromJson()`/`toJson()` serialization.
 - `SocialLinksRow` now accepts `List<SocialLink> socialLinks` instead of `List<String> platforms`. Tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`).
-
-**Key points**:
-- Videos and courses are domain entities (`ProfileVideo`/`ProfileCourse`) in [`user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart), not presentation-only data classes.
-- `id` is `int` (API returns integer, not string).
-- `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
-- `socialPlatforms` comes from the top-level `data` array.
-- `socialLinks` comes from the `profile` sub-object. Each entry is a `SocialLink` domain entity (`{platform, url}`), not a bare string. `SocialLink` has `fromJson()`/`toJson()` serialization.
-- `SocialLinksRow` now accepts `List<SocialLink> socialLinks` instead of `List<String> platforms`. Tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`).
+- Video `image` field comes directly from the API. The [`VideosHorizontalListView`](lib/features/profile/student/presentation/widgets/video_list_section.dart) uses an `_isVideoUrl()` helper to detect whether the URL is a playable video (`.mp4`, `.mov`, `.webm`, `.avi`, `.mkv`) — if yes, the card shows an inline `VideoPlayer`; if no, it shows the `image` as a thumbnail with a play icon overlay. When the backend later supplies actual video URLs, the player will work automatically.
 
 #### Avatar Upload Endpoint — `profile/avatar/upload-url`
 
@@ -1593,14 +1610,9 @@ class SessionExpiredFailure extends Failure {
 | `AppRoutes.editProfilePage` | `/edit-profile` | `EditProfilePage` |
 | `AppRoutes.fullScreenImage` | `/full-screen-image` | `FullScreenImageViewer` (args: `{imageUrl: String, heroTag: String?}`) |
 
-**Note**: [`main.dart`](lib/main.dart) currently has routing commented out and uses `home: StudentProfilePage()` for development. Restore routing when ready:
-
 **Role-based routing**: After login or splash auto-login, [`authProvider.getUserRole()`](lib/features/auth/presentation/providers/auth_provider.dart) determines which profile page to navigate to — `AppRoutes.mentorProfilePage` for MENTOR role, `AppRoutes.profilePage` for STUDENT role. See [§4.12](#412-role-based-routing-pattern).
-```dart
-home: const StudentProfilePage(),  // ← replace with:
-// onGenerate: AppRoutes.onGenerateRoute,
-// initialRoute: AppRoutes.splash,
-```
+
+Routing is configured in [`main.dart`](lib/main.dart) using `onGenerateRoute: AppRoutes.onGenerateRoute` with `initialRoute: AppRoutes.splash` — routing is fully active, not commented out.
 
 ---
 
@@ -1613,14 +1625,14 @@ home: const StudentProfilePage(),  // ← replace with:
 | Instantiating DataSource in Provider | Violates Clean Architecture | Create a UseCase that goes through the Repository |
 | No input validation in Use Case | Invalid data reaches the API | Validate all inputs at the top of `call()` |
 | Hardcoding `baseUrl` or timeouts | Environment changes require hunting through files | Use `AppConfig.baseUrl` and `AppConfig.requestTimeout` |
-| Not using `_safeCall<T>()` in repository | Duplicated try-catch blocks | Every repository method is a one-liner using `_safeCall` |
-| Not using `_post()`/`_extractData()` in data source | Duplicated HTTP logic | Every endpoint uses these helpers |
+| Not using `safeCall<T>()` in repository | Duplicated try-catch blocks | Every repository method is a one-liner using `safeCall` (from `BaseRepository` mixin) |
+| Not using `post()`/`get()`/`put()`/`extractData()` in data source | Duplicated HTTP logic | Every data source extends `BaseRemoteDataSource` and uses these public helpers |
 | Making `Failure` without `Equatable` | Cannot compare failures by value | `Failure` extends `Equatable` with `message` as props |
 | Not syncing provider state after successful edit | After `EditProfileProvider` saves changes, `StudentProfileProvider._profile` still holds stale data; re-entering the edit page shows old social links that were removed | Call `StudentProfileProvider.refreshProfile(updatedProfile)` after save completes, before navigating back |
 | Not using stable `ValueKey` for dynamic lists | `Dismissible` elements may not rebuild correctly when items are removed | Use `ValueKey` or `ObjectKey` that reflects the current length or content of the list in the parent `SocialLinksFormBlockUi` or the `Dismissible` itself |
 | Sending empty `phone` field to API | Server may reject empty string for optional fields | Omit the `phone` key from payload entirely when empty |
 | Starting timer before API response | Optimistic UI creates jarring timer reversal on failure | Start timer only AFTER successful API response (honest timer pattern) |
-| Inline data models + widgets in `profile_page.dart` | Violates Clean Architecture separation of concerns — mixes domain models and presentation logic in one file | Extract inline data classes to `domain/entities/` and widgets to separate files under `presentation/widgets/` |
+| Inline data models + widgets in `student_profile_page.dart` | Violates Clean Architecture separation of concerns — mixes domain models and presentation logic in one file | Extract inline data classes to `domain/entities/` and widgets to separate files under `presentation/widgets/` |
 | `StatelessWidget` profile page that doesn't fetch data | Profile data is never loaded from the API; page shows empty or hardcoded state | Use `StatefulWidget` with `initState` → `addPostFrameCallback` → `provider.fetchProfile()` |
 | Hardcoding profile mock data in the page itself | Mock data is not easily replaceable with real API data during integration | Keep mock data only as temporary lists in the page body, and rely on the Provider's data from the API |
 | Not using stable `ValueKey` for dynamic lists | `Dismissible` elements may not rebuild correctly when items are removed | Use `ValueKey` or `ObjectKey` in the parent widget for the list to ensure correct state re-binding |
@@ -1644,14 +1656,14 @@ static const String changePassword = 'auth/change-password';
 // Add to abstract interface
 Future<void> changePassword(String currentPassword, String newPassword);
 
-// Add to implementation
+// Add to implementation (extends BaseRemoteDataSource → uses post()/extractData())
 @override
 Future<void> changePassword(String currentPassword, String newPassword) async {
-  final body = await _post(
+  final body = await post(
     AuthEndpoints.changePassword,
     body: {'currentPassword': currentPassword, 'newPassword': newPassword},
   );
-  _extractData(body);
+  extractData(body);
 }
 ```
 
@@ -1670,7 +1682,7 @@ Future<Either<Failure, void>> changePassword(
   String currentPassword,
   String newPassword,
 ) =>
-    _safeCall(() => remoteDataSource.changePassword(currentPassword, newPassword));
+    safeCall(() => remoteDataSource.changePassword(currentPassword, newPassword));
 ```
 
 ### Step 5: Create Use Case
@@ -1761,7 +1773,7 @@ Before writing code, verify:
 - [ ] **Input validation?** All use cases validate params before calling repository
 - [ ] **Consumer optimized?** State-dependent widgets use `Consumer<T>`
 - [ ] **AppConfig used?** No hardcoded URLs or timeouts
-- [ ] **Helpers used?** `_post()`/`_put()`/`_extractData()` in data source, `_safeCall<T>()` in repository
+- [ ] **Helpers used?** `post()`/`put()`/`extractData()` from `BaseRemoteDataSource`, `safeCall<T>()` from `BaseRepository` mixin
 - [ ] **Equatable?** `Failure` extends `Equatable`
 - [ ] **Toasts centralized?** Provider handles all toasts, not pages
 - [ ] **`implements UseCase`** (not `extends UseCase`)
@@ -1784,8 +1796,8 @@ Before writing code, verify:
 | [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Light/dark theme with Urbanist font |
 | [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute; includes `AppRoutes.fullScreenImage` (`/full-screen-image`) extracting `imageUrl` (String) and `heroTag` (String?) from route args for `FullScreenImageViewer` |
 | [`lib/features/auth/data/datasources/auth_endpoints.dart`](lib/features/auth/data/datasources/auth_endpoints.dart) | All auth endpoint path constants |
-| [`lib/features/auth/data/datasources/auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart) | Reference data source with `_post()` and `_extractData()` |
-| [`lib/features/auth/data/repositories/auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart) | Reference repository with `_safeCall<T>()` |
+| [`lib/features/auth/data/datasources/auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart) | Reference data source extending `BaseRemoteDataSource` with `post()`/`get()`/`put()`/`extractData()` |
+| [`lib/features/auth/data/repositories/auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart) | Reference repository using `BaseRepository` mixin with `safeCall<T>()` |
 | [`lib/features/auth/presentation/providers/auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Reference provider (login, register, logout, Google, token refresh) |
 | [`lib/features/auth/presentation/providers/email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Focused single-responsibility provider with timer |
 | [`lib/features/auth/presentation/providers/password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Multi-step flow provider with transient state |
@@ -1796,10 +1808,10 @@ Before writing code, verify:
 | [`lib/features/profile/student/domain/entities/user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart) | `UserProfileEntity` with nested `SocialLink` (platform+url), `ProfileVideo`, `ProfileCourse` domain entities; `id` is `int`, nullable fields for phone/dob/gender/avatarUrl/coverUrl/bio/profession/country; `socialLinks` is `List<SocialLink>` (was `List<String>`) |
 | [`lib/features/profile/student/data/datasources/student_remote_data_source.dart`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) | Profile data source with `get()` (for `profile/me`) and `put()` (for `profile/update`) helpers; no manual token logic — Bearer auth is handled transparently by `AuthHttpClient` |
 | [`lib/features/profile/student/data/models/user_profile_model.dart`](lib/features/profile/student/data/models/user_profile_model.dart) | Parses nested API response: `data.profile` sub-object + `data.social_platforms`/`data.videos`/`data.courses` arrays |
-| [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `_safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
+| [`lib/features/profile/student/data/repositories/student_repository_impl.dart`](lib/features/profile/student/data/repositories/student_repository_impl.dart) | Repository impl using `BaseRepository` mixin with `safeCall<T>()`; registered via `ProxyProvider` depending on `StudentRemoteDataSource` |
 | [`lib/features/profile/student/domain/usecases/get_profile_usecase.dart`](lib/features/profile/student/domain/usecases/get_profile_usecase.dart) | Use case for `profile/me`; implements `UseCase<UserProfileEntity, NoParams>` |
 | [`lib/features/profile/student/presentation/providers/student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Reference provider for GET-only feature; exposes `profile` getter with `videos`/`courses`/`socialPlatforms` pass-throughs; provides `refreshProfile()` for edit-then-sync pattern |
-| [`lib/features/profile/student/presentation/pages/profile_page.dart`](lib/features/profile/student/presentation/pages/profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh; avatar tap opens bottom sheet with Facebook/View/Upload options via `_showAvatarOptions()` using `showAvatarOptionsBottomSheet()` |
+| [`lib/features/profile/student/presentation/pages/student_profile_page.dart`](lib/features/profile/student/presentation/pages/student_profile_page.dart) | `StudentProfilePage` — StatefulWidget fetching data in `initState` via `addPostFrameCallback`; Consumer-driven loading/error/data states; wires provider data into widgets directly; wraps content in `RefreshIndicator` with `AlwaysScrollableScrollPhysics` for pull-to-refresh; avatar tap opens bottom sheet with Facebook/View/Upload options via `_showAvatarOptions()` using `showAvatarOptionsBottomSheet()` |
 | [`lib/features/profile/student/presentation/widgets/profile_header_card.dart`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) | Avatar (nullable `avatarUrl`), username, role, stats, and nullable bio with conditional rendering; wraps avatar in `Consumer<AvatarUploadProvider>` for upload progress overlay (spinner + percentage); blocks tap during upload |
 | [`lib/features/profile/student/presentation/widgets/skill_badges_row.dart`](lib/features/profile/student/presentation/widgets/skill_badges_row.dart) | Horizontal skill badge chips |
 | [`lib/features/profile/student/presentation/widgets/social_links_row.dart`](lib/features/profile/student/presentation/widgets/social_links_row.dart) | Accepts `List<SocialLink> socialLinks` parameter (was `List<String> platforms`); each `SocialLink` has `platform` (name) + `url`; maps platform names to icons via `_iconFor()`; tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`); returns `SizedBox.shrink()` for empty list |
@@ -1837,6 +1849,8 @@ Before writing code, verify:
 | [`lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | AvatarUploadProvider — orchestrates the 5-step avatar upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 1:1 square, 1024×1024, quality 95) → `uploadAvatarFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android `IllegalStateException: Reply already submitted` from double-tap cropping; `onUploadSuccess` callback |
 | [`lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | CoverUploadProvider — orchestrates the 5-step cover photo upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 16:9, 1920×1080, quality 92) → `uploadCoverFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android crash; `onUploadSuccess` callback |
 | [`lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) | CustomCropScreen — full-screen interactive crop widget using `image_picker`, `image_cropper`, and `dotted_border` packages; features `InteractiveViewer` (pinch-zoom/pan), `DottedBorder` overlay guide, dim cutout overlay via `ClipPath` reverse-difference, rule-of-thirds grid; tries native `ImageCropper.cropImage()` first, falls back to manual `dart:ui` crop using `PictureRecorder` + `drawImageRect` |
+| [`lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart`](lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart) | CoverRepositionScreen — Facebook-style cover reposition screen; shows image at exact banner aspect ratio (full width × bannerHeight) with vertical drag to adjust focal area; eliminates 16:9 guesswork for `BoxFit.cover` clipping |
+| [`lib/features/profile/student/presentation/widgets/video_player_screen.dart`](lib/features/profile/student/presentation/widgets/video_player_screen.dart) | VideoPlayerScreen — full-screen video player using `video_player`; play/pause, seek bar, back button, title; opened when user taps full-screen button on inline player |
 
 ---
 
@@ -1845,7 +1859,8 @@ Before writing code, verify:
 1. **Give this file to the AI**: "Read `AI_CODING_GUIDE.md` to understand the project architecture and coding standards."
 2. **Then give your task**: "Now add a Change Password feature following the patterns in the guide."
 3. **The AI will**: Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, use `implements UseCase` (not `extends`), and avoid common pitfalls.
+4. **Prompt template**: See [`assets/pompts/prompt.txt`](assets/pompts/prompt.txt) for a reusable prompt template when requesting new features from an AI.
 
 ---
 
-*Last updated: 2026-05-23 (Custom crop UI: added `CustomCropScreen` using `image_picker` + `image_cropper` + `dotted_border` packages; full-quality picking (no maxWidth/maxHeight/imageQuality) for max phone camera resolution; InteractiveViewer with pinch-zoom/pan; DottedBorder overlay guide (circular/rectangular); dim cutout via ClipPath reverse-difference; rule-of-thirds GridPainter; dual crop strategy: native ImageCropper first, dart:ui fallback; removed unused `_pickMaxDimension`/`_pickQuality` constants; page-level pick→crop→upload helpers for both student and mentor profiles)*
+*Last updated: 2026-05-25 (Removed `_withDummyVideos` override from both profile providers — videos now come directly from the API `image` field; added `_isVideoUrl()` detection in `VideosHorizontalListView` to show thumbnails for image URLs and activate inline player for video URLs; documented video data flow pattern in §4.15)*

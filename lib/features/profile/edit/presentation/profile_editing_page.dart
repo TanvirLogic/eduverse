@@ -20,19 +20,19 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   // Date picker helper — matches register page CalendarDatePicker
   Future<void> _showDatePicker() async {
+    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         return Container(
           height: 450,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1F2937) : Colors.white,
+            color: cs.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
@@ -41,7 +41,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[700] : Colors.grey[300],
+                  color: cs.onSurface.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -51,28 +51,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Theme.of(context).primaryColor,
+                  color: cs.onSurface,
                 ),
               ),
               const SizedBox(height: 10),
               Expanded(
                 child: Theme(
                   data: Theme.of(context).copyWith(
-                    colorScheme: isDark
-                        ? ColorScheme.dark(
-                            primary: Theme.of(context).primaryColor,
-                            onPrimary: Colors.white,
-                            surface: const Color(0xFF1F2937),
-                            onSurface: Colors.white,
-                          )
-                        : ColorScheme.light(
-                            primary: Theme.of(context).primaryColor,
-                            onPrimary: Colors.white,
-                            onSurface: Colors.black,
-                          ),
-                    textTheme: Theme.of(context).textTheme.apply(
-                      bodyColor: isDark ? Colors.white : Colors.black,
-                      displayColor: isDark ? Colors.white : Colors.black,
+                    colorScheme: ColorScheme(
+                      brightness: cs.brightness,
+                      primary: cs.primary,
+                      onPrimary: cs.onPrimary,
+                      secondary: cs.secondary,
+                      onSecondary: cs.onSecondary,
+                      error: cs.error,
+                      onError: cs.onError,
+                      surface: cs.surface,
+                      onSurface: cs.onSurface,
                     ),
                   ),
                   child: CalendarDatePicker(
@@ -270,7 +265,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: const EditAppBarModule(),
       body: Consumer<EditProfileProvider>(
         builder: (context, provider, _) {
@@ -366,8 +360,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Text(
                       provider.errorMessage!,
-                      style: const TextStyle(
-                        color: Color(0xFFEF4444),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                         fontSize: 13,
                       ),
                     ),
@@ -413,6 +407,7 @@ class _DateOfBirthField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -422,39 +417,38 @@ class _DateOfBirthField extends StatelessWidget {
           controller: controller,
           readOnly: true,
           onTap: onTap,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: Color(0xFF1F2937),
+            color: cs.onSurface,
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             hintText: "Select your Date of Birth",
-            hintStyle: const TextStyle(
-              color: Color(0xFF9CA3AF),
+            hintStyle: TextStyle(
+              color: cs.onSurface.withValues(alpha: 0.5),
               fontSize: 14,
               fontWeight: FontWeight.w400,
             ),
             filled: true,
-            fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 20,
               vertical: 16,
             ),
-            suffixIcon: const Padding(
-              padding: EdgeInsets.only(right: 12),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.only(right: 12),
               child: Icon(
                 Icons.calendar_today_outlined,
                 size: 20,
-                color: Color(0xFF9CA3AF),
+                color: cs.onSurface.withValues(alpha: 0.5),
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+              borderSide: BorderSide(color: cs.primary, width: 2),
             ),
           ),
         ),
@@ -472,15 +466,20 @@ class EditAppBarModule extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final scBg = Theme.of(context).scaffoldBackgroundColor;
+    final iconBg = Theme.of(context).brightness == Brightness.light
+        ? const Color(0xFFF5F5F5)
+        : cs.surfaceContainerHighest;
     return AppBar(
-      backgroundColor: Colors.white,
+      backgroundColor: scBg,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      title: const Text(
+      title: Text(
         "Edit Profile",
         style: TextStyle(
-          color: Color(0xFF1F2937),
+          color: cs.onSurface,
           fontSize: 18,
           fontWeight: FontWeight.bold,
           letterSpacing: -0.3,
@@ -489,13 +488,9 @@ class EditAppBarModule extends StatelessWidget implements PreferredSizeWidget {
       leading: Padding(
         padding: const EdgeInsets.all(8.0),
         child: CircleAvatar(
-          backgroundColor: const Color(0xFFF9FAFB),
+          backgroundColor: iconBg,
           child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new,
-              size: 14,
-              color: Color(0xFF4B5563),
-            ),
+            icon: Icon(Icons.arrow_back_ios_new, size: 14, color: cs.onSurface),
             onPressed: () => Navigator.maybePop(context),
           ),
         ),
@@ -529,6 +524,7 @@ class InputFieldModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -539,14 +535,13 @@ class InputFieldModule extends StatelessWidget {
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           onChanged: onChanged,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: Color(0xFF1F2937),
+            color: cs.onSurface,
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 20,
               vertical: 16,
@@ -560,18 +555,18 @@ class InputFieldModule extends StatelessWidget {
             ),
             helperText: errorText == null ? helperText : null,
             helperMaxLines: 1,
-            helperStyle: const TextStyle(
+            helperStyle: TextStyle(
               fontSize: 11,
-              color: Color(0xFF9CA3AF),
+              color: cs.onSurface.withValues(alpha: 0.5),
               fontWeight: FontWeight.w400,
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+              borderSide: BorderSide(color: cs.primary, width: 2),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
@@ -600,6 +595,8 @@ class GenderSelectModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final scBg = Theme.of(context).scaffoldBackgroundColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -609,19 +606,19 @@ class GenderSelectModule extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: scBg,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+            border: Border.all(color: cs.outlineVariant, width: 1),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: selectedGender,
               isExpanded: true,
-              hint: const Text(
+              hint: Text(
                 "Select gender",
                 style: TextStyle(
                   fontSize: 14,
-                  color: Color(0xFF9CA3AF),
+                  color: cs.onSurface.withValues(alpha: 0.5),
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -630,14 +627,14 @@ class GenderSelectModule extends StatelessWidget {
                 DropdownMenuItem(value: "0", child: Text("Female")),
               ],
               onChanged: onChanged,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: Color(0xFF1F2937),
+                color: cs.onSurface,
                 fontWeight: FontWeight.w500,
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: Color(0xFF4B5563),
+                color: cs.onSurface.withValues(alpha: 0.6),
               ),
             ),
           ),
@@ -695,6 +692,7 @@ class _BioFieldModuleState extends State<BioFieldModule> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final count = _charCount;
     final max = widget.maxLength;
     final counterColor = _counterColor(count, max);
@@ -722,28 +720,27 @@ class _BioFieldModuleState extends State<BioFieldModule> {
           controller: widget.controller,
           maxLines: 4,
           maxLength: max,
-          style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
+          style: TextStyle(fontSize: 14, color: cs.onSurface),
           decoration: InputDecoration(
             hintText: "Tell us about yourself...",
-            hintStyle: const TextStyle(
-              color: Color(0xFF9CA3AF),
+            hintStyle: TextStyle(
+              color: cs.onSurface.withValues(alpha: 0.5),
               fontSize: 14,
               fontWeight: FontWeight.w400,
             ),
             filled: true,
-            fillColor: Colors.white,
             contentPadding: const EdgeInsets.all(20),
             counterText: "",
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
                 color: count >= max
                     ? const Color(0xFFEF4444)
-                    : const Color(0xFF2563EB),
+                    : cs.primary,
                 width: 1.5,
               ),
             ),
@@ -766,37 +763,47 @@ class ActionButtonsModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
           height: 52,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              elevation: 0,
-              shape: RoundedRectangleBorder(
+          child: Material(
+            borderRadius: BorderRadius.circular(24),
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2564EA), Color(0xFF134BBF)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
                 borderRadius: BorderRadius.circular(24),
               ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: isLoading ? null : onSavePressed,
+                child: Center(
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          "Save Changes",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+              ),
             ),
-            onPressed: isLoading ? null : onSavePressed,
-            child: isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Text(
-                    "Save Changes",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
           ),
         ),
         const SizedBox(height: 12),
@@ -805,16 +812,16 @@ class ActionButtonsModule extends StatelessWidget {
           height: 52,
           child: TextButton(
             style: TextButton.styleFrom(
-              backgroundColor: const Color(0xFFF3F4F6),
+              backgroundColor: cs.surfaceContainerHighest,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
             ),
             onPressed: isLoading ? null : () => Navigator.maybePop(context),
-            child: const Text(
+            child: Text(
               "Cancel",
               style: TextStyle(
-                color: Color(0xFF4B5563),
+                color: cs.onSurface,
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
               ),
@@ -835,15 +842,16 @@ class FieldLabelLabelAtom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF1F2937),
+            color: cs.onSurface,
             letterSpacing: -0.1,
           ),
         ),

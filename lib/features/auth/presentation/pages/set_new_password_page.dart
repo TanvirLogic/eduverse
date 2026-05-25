@@ -3,6 +3,8 @@ import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/password_reset_provider.dart';
+import '../widgets/app_back_button.dart';
+import '../widgets/auth_button.dart';
 
 /// Page for setting a new password after OTP verification.
 /// Uses [PasswordResetProvider] which stores [resetEmail] and [resetCode]
@@ -95,7 +97,7 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const _BackButton(),
+                  const AppBackButton(),
                   const SizedBox(height: 40),
                   const _HeaderSection(),
                   const SizedBox(height: 32),
@@ -104,16 +106,10 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
                     confirmPasswordController: _confirmPasswordController,
                   ),
                   const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: passwordResetProvider.isLoading
-                          ? null
-                          : _handleSubmit,
-                      child: passwordResetProvider.isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text("Submit"),
-                    ),
+                  AuthButton(
+                    text: "Submit",
+                    isLoading: passwordResetProvider.isLoading,
+                    onPressed: _handleSubmit,
                   ),
                   const SizedBox(height: 20),
                 ],
@@ -141,15 +137,17 @@ class _HeaderSection extends StatelessWidget {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF1F2937)
-                : Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           "Use at least 8 characters with a mix of letters, numbers, and symbols.",
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.5),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontSize: 14,
+            height: 1.5,
+          ),
         ),
       ],
     );
@@ -255,9 +253,7 @@ class _InputLabel extends StatelessWidget {
       text: TextSpan(
         text: label,
         style: TextStyle(
-          color: Theme.of(context).brightness == Brightness.light
-              ? const Color(0xFF374151)
-              : const Color(0xFFE5E7EB),
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
@@ -274,21 +270,4 @@ class _InputLabel extends StatelessWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton();
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: IconButton(
-        icon: const Icon(Icons.keyboard_arrow_left, color: Color(0xFF374151)),
-        onPressed: () => Navigator.pop(context),
-      ),
-    );
-  }
-}

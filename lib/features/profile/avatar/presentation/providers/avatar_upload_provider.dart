@@ -68,6 +68,19 @@ class AvatarUploadProvider extends ChangeNotifier {
   /// Receives the new avatar URL so the caller can update its cached profile.
   void Function(String newAvatarUrl)? onUploadSuccess;
 
+  /// Resets loading/cropping state so the user can start a new upload.
+  ///
+  /// Call this when the user cancels the crop screen without cropping, so
+  /// [_isCropping] (which was set by [pickImage]) is cleared and the next
+  /// upload attempt is not falsely blocked.
+  void resetState() {
+    _isLoading = false;
+    _isCropping = false;
+    _uploadProgress = 0.0;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   /// Pick an image from gallery at full phone quality (no downsampling).
   ///
   /// Returns the picked [XFile], or `null` if the user cancels.
@@ -88,7 +101,11 @@ class AvatarUploadProvider extends ChangeNotifier {
     try {
       final pickedFile = await _imagePicker.pickImage(
         source: ImageSource.gallery,
-        // No maxWidth/maxHeight — use full phone camera quality.
+        // Cap at 4096px on the longest side to avoid OOM on low-end devices
+        // when loading into dart:ui.Image via instantiateImageCodec.  4096px
+        // still provides excellent quality for profile avatars.
+        maxWidth: 4096,
+        maxHeight: 4096,
       );
       if (pickedFile == null) {
         _isCropping = false;
@@ -181,7 +198,8 @@ class AvatarUploadProvider extends ChangeNotifier {
     try {
       pickedFile = await _imagePicker.pickImage(
         source: ImageSource.gallery,
-        // No maxWidth/maxHeight — full phone camera quality for best crop source.
+        maxWidth: 4096,
+        maxHeight: 4096,
       );
     } catch (e) {
       ToastService.showError('Failed to pick image: $e');

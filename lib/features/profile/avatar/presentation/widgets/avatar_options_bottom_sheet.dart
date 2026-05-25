@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import '../../../../../global/core/constants/images/images.dart';
 
 /// Options returned when the user selects an action from the bottom sheet.
 enum AvatarOption { facebook, view, upload }

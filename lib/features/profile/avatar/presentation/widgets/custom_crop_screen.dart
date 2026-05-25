@@ -119,25 +119,23 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
   // Crop logic
   // ───────────────────────────────────────────────────────────────────────────
 
-  /// Called when the user taps "Crop" — attempts native [ImageCropper] first,
-  /// then falls back to manual [dart:ui] pixel extraction.
+  /// Called when the user taps "Crop" — uses manual [dart:ui] pixel extraction.
+  ///
+  /// The native [ImageCropper] plugin is intentionally skipped because it
+  /// crashes on Android 16 (API 36).  The manual path uses only Dart code
+  /// and is compatible across all Android versions.
   Future<void> _onCrop() async {
     if (_image == null || _isProcessing) return;
     setState(() => _isProcessing = true);
 
-    // Attempt 1: native ImageCropper plugin (handles EXIF orientation,
-    // efficient JPEG encoding).
-    final result = await _tryNativeCrop();
-    if (result != null) {
-      if (mounted) Navigator.pop(context, result);
-      return;
-    }
-
-    // Attempt 2: manual dart:ui crop (no native code needed).
-    final manualResult = await _tryManualCrop();
-    if (manualResult != null && mounted) {
-      Navigator.pop(context, CroppedFile(manualResult.path));
-      return;
+    try {
+      final manualResult = await _tryManualCrop();
+      if (manualResult != null && mounted) {
+        Navigator.pop(context, CroppedFile(manualResult.path));
+        return;
+      }
+    } catch (_) {
+      // fall through to error display
     }
 
     if (mounted) {
@@ -150,43 +148,6 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
     }
   }
 
-  /// Delegates to the native [ImageCropper] plugin.
-  Future<CroppedFile?> _tryNativeCrop() async {
-    try {
-      return await ImageCropper().cropImage(
-        sourcePath: widget.imageFile.path,
-        aspectRatio: widget.aspectRatio,
-        compressFormat: ImageCompressFormat.jpg,
-        compressQuality: widget.outputQuality,
-        maxWidth: widget.outputMaxWidth.toInt(),
-        maxHeight: widget.outputMaxHeight.toInt(),
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: widget.toolbarTitle,
-            toolbarColor: const Color(0xFF2563EB),
-            toolbarWidgetColor: Colors.white,
-            backgroundColor: Colors.black,
-            statusBarLight: true,
-            activeControlsWidgetColor: const Color(0xFF2563EB),
-            hideBottomControls: false,
-            initAspectRatio:
-                widget.aspectRatio.ratioX == 1 && widget.aspectRatio.ratioY == 1
-                ? CropAspectRatioPreset.square
-                : CropAspectRatioPreset.ratio16x9,
-          ),
-          IOSUiSettings(
-            title: widget.toolbarTitle,
-            aspectRatioLockEnabled: true,
-            resetAspectRatioEnabled: false,
-            aspectRatioPickerButtonHidden: true,
-          ),
-        ],
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// Manual crop using [dart:ui] — entirely in Dart, no native code.
   ///
   /// Calculates the portion of the original image visible within the crop
@@ -195,11 +156,8 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
     try {
       final image = _image!;
       final nativeSize = _imageNativeSize;
-      final displaySize = _imageDisplaySize;
 
-      if (displaySize.width <= 0 || displaySize.height <= 0) return null;
-
-      // ── Guide rect in screen coordinates ──
+      // ── Compute display size dynamically (no dependency on post-frame callback) ──
       final viewport = MediaQuery.of(context).size;
       const double appBarHeight = kToolbarHeight;
       final bodyHeight =
@@ -209,6 +167,19 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
           MediaQuery.of(context).padding.bottom;
       final bodyWidth = viewport.width;
 
+      final imageAspect = nativeSize.width / nativeSize.height;
+      final double displayW, displayH;
+      if (imageAspect > bodyWidth / bodyHeight) {
+        displayW = bodyWidth;
+        displayH = bodyWidth / imageAspect;
+      } else {
+        displayH = bodyHeight;
+        displayW = bodyHeight * imageAspect;
+      }
+
+      if (displayW <= 0 || displayH <= 0) return null;
+
+      // ── Guide rect in screen coordinates ──
       const double guideFraction = 0.75;
       final double guideW = bodyWidth * guideFraction;
       final double guideH =
@@ -220,8 +191,8 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       );
 
       // ── Map guide rect from screen → image pixel coordinates ──
-      final imageLeft = (bodyWidth - displaySize.width) / 2;
-      final imageTop = (bodyHeight - displaySize.height) / 2;
+      final imageLeft = (bodyWidth - displayW) / 2;
+      final imageTop = (bodyHeight - displayH) / 2;
 
       final inverse = Matrix4.inverted(_transformController.value);
       final topLeft = MatrixUtils.transformPoint(
@@ -239,8 +210,8 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
         ),
       );
 
-      final scaleX = nativeSize.width / displaySize.width;
-      final scaleY = nativeSize.height / displaySize.height;
+      final scaleX = nativeSize.width / displayW;
+      final scaleY = nativeSize.height / displayH;
 
       final srcX = (topLeft.dx * scaleX).round().clamp(
         0,
@@ -295,7 +266,9 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       );
       final outPath =
           '$dir/cropped_${DateTime.now().millisecondsSinceEpoch}.png';
-      return File(outPath)..writeAsBytesSync(byteData.buffer.asUint8List());
+      final file = File(outPath);
+      await file.writeAsBytes(byteData.buffer.asUint8List());
+      return file;
     } catch (_) {
       return null;
     }

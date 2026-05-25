@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../domain/entities/user_profile_entity.dart';
-import '../../../../../../global/core/constants/text/text_color.dart';
 import 'video_player_screen.dart';
+
+bool _isVideoUrl(String url) {
+  final lower = url.toLowerCase();
+  return lower.endsWith('.mp4') ||
+      lower.endsWith('.mov') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.avi') ||
+      lower.endsWith('.mkv');
+}
 
 /// Displays videos in a single horizontally scrollable row of polished cards.
 ///
-/// Tapping a card plays the video **inline** inside that card — the card
-/// transforms into a mini player with play/pause and full-screen controls.
-/// Only one card can be active at a time; tapping another card stops the
-/// current video and starts the new one.
+/// If the [ProfileVideo.image] URL points to a video file (e.g. `.mp4`),
+/// tapping a card plays the video inline with play/pause and full-screen
+/// controls. Otherwise the image is shown as a thumbnail placeholder.
 class VideosHorizontalListView extends StatefulWidget {
   final List<ProfileVideo> videos;
 
@@ -21,13 +28,13 @@ class VideosHorizontalListView extends StatefulWidget {
 }
 
 class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
-  /// Index of the card currently playing, or -1 if none.
   int _activeIndex = -1;
 
   VideoPlayerController? _controller;
   bool _isInitialized = false;
   bool _isPlaying = false;
   bool _isDisposed = false;
+  bool _hasError = false;
 
   @override
   void dispose() {
@@ -36,18 +43,21 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
     super.dispose();
   }
 
-  // ── Play / stop helpers ──
-
   void _playAtIndex(int index) {
-    if (index == _activeIndex) return; // already playing
-    // Dispose previous
+    if (index == _activeIndex) return;
+
     _controller?.pause();
     _controller?.dispose();
     _controller = null;
     _isInitialized = false;
     _isPlaying = false;
+    _hasError = false;
 
     final video = widget.videos[index];
+    if (!_isVideoUrl(video.image)) {
+      return;
+    }
+
     _controller = VideoPlayerController.networkUrl(Uri.parse(video.image));
     _controller!
         .initialize()
@@ -63,15 +73,13 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
         .catchError((_) {
           if (mounted && !_isDisposed) {
             setState(() {
-              _activeIndex = index; // still show error state on the card
+              _activeIndex = index;
               _isInitialized = false;
               _hasError = true;
             });
           }
         });
   }
-
-  bool _hasError = false;
 
   void _stopActive() {
     _controller?.pause();
@@ -112,14 +120,12 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
     );
   }
 
-  // ── Build ──
-
   @override
   Widget build(BuildContext context) {
     if (widget.videos.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      height: 71 + 8 + 36, // card height + gap + estimated text height
+      height: 71 + 8 + 36,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -155,10 +161,10 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
                   width: 109,
                   child: Text(
                     video.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 11,
-                      color: TextColor.primaryTextColor,
+                      color: Theme.of(context).colorScheme.onSurface,
                       letterSpacing: -0.1,
                     ),
                     maxLines: 2,
@@ -211,8 +217,6 @@ class _VideoCard extends StatelessWidget {
     );
   }
 
-  // ── Static placeholder (inactive card) ──
-
   Widget _buildPlaceholder() {
     return GestureDetector(
       onTap: onTap,
@@ -225,8 +229,10 @@ class _VideoCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: Color(0xFF374151)),
-            // Dark gradient overlay
+            if (_isVideoUrl(video.image))
+              const ColoredBox(color: Color(0xFF374151))
+            else
+              Image.network(video.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF374151))),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -240,7 +246,6 @@ class _VideoCard extends StatelessWidget {
                 ),
               ),
             ),
-            // Centred play button
             Center(
               child: Container(
                 width: 28,
@@ -262,8 +267,6 @@ class _VideoCard extends StatelessWidget {
     );
   }
 
-  // ── Active video player ──
-
   Widget _buildActivePlayer() {
     return Container(
       decoration: BoxDecoration(
@@ -274,7 +277,6 @@ class _VideoCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Video or error
           if (hasError)
             const Center(
               child: Icon(Icons.videocam_off, color: Colors.white54, size: 20),
@@ -293,7 +295,6 @@ class _VideoCard extends StatelessWidget {
               ),
             ),
 
-          // Gradient overlay for controls
           Positioned(
             top: 0,
             left: 0,
@@ -313,7 +314,6 @@ class _VideoCard extends StatelessWidget {
             ),
           ),
 
-          // Close button (top-right)
           Positioned(
             top: 2,
             right: 2,
@@ -331,7 +331,6 @@ class _VideoCard extends StatelessWidget {
             ),
           ),
 
-          // Play/pause overlay (center, only visible when paused)
           if (!isPlaying && isInitialized)
             Center(
               child: GestureDetector(
@@ -352,7 +351,6 @@ class _VideoCard extends StatelessWidget {
               ),
             ),
 
-          // Full-screen button (bottom-right)
           Positioned(
             bottom: 2,
             right: 2,

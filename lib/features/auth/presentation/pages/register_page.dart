@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_button.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/custom_text_field.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -50,7 +51,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const _BackButton(),
+                  const AppBackButton(),
                   const SizedBox(height: 20),
                   const _HeaderSection(),
                   const SizedBox(height: 32),
@@ -94,15 +95,16 @@ class _HeaderSection extends StatelessWidget {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF1F2937)
-                : Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           "Join our community and get started",
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontSize: 14,
+          ),
         ),
       ],
     );
@@ -147,6 +149,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
+    final cs = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,34 +209,36 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           },
         ),
         const SizedBox(height: 20),
-        const _InputLabel(label: "Phone Number", isRequired: false),
-        const SizedBox(height: 8),
-        TextFormField(
+        CustomTextField(
+          label: "Phone Number",
+          hint: "01XXXXXXXXX",
+          isRequired: true,
           controller: widget.phoneController,
           keyboardType: TextInputType.phone,
+          prefixIcon: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("+88", style: TextStyle(fontSize: 14)),
+                const SizedBox(width: 8),
+                const SizedBox(
+                  height: 24,
+                  child: VerticalDivider(thickness: 1),
+                ),
+              ],
+            ),
+          ),
           validator: (value) {
-            if (value != null && value.isNotEmpty && value.length < 10) {
-              return 'Please enter a valid phone number';
+            if (value == null || value.isEmpty) {
+              return 'Phone number is required';
+            }
+            final phoneRegex = RegExp(r'^01[3-9]\d{8}$');
+            if (!phoneRegex.hasMatch(value.trim())) {
+              return 'Enter a valid 11-digit Bangladeshi number';
             }
             return null;
           },
-          decoration: InputDecoration(
-            hintText: "01XXXXXXXXX",
-            prefixIcon: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text("+88", style: const TextStyle(fontSize: 14)),
-                  const SizedBox(width: 8),
-                  const SizedBox(
-                    height: 24,
-                    child: VerticalDivider(thickness: 1),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
         const SizedBox(height: 20),
         CustomTextField(
@@ -264,27 +269,26 @@ class _RegistrationFormState extends State<_RegistrationForm> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () async {
-                // Cache the email for login page using the correct key
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.setString(
                   'registered_email',
                   widget.emailController.text.trim(),
                 );
-
+                if (!context.mounted) return;
                 Navigator.pushNamed(
                   context,
                   AppRoutes.login,
                   arguments: {'email': widget.emailController.text.trim()},
                 );
               },
-              child: const Text(
-                "Already have an account? Log in",
-                style: TextStyle(
-                  color: Color(0xFF2563EB),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+        child: Text(
+          "Already have an account? Log in",
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.primary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
             ),
           ),
         const SizedBox(height: 20),
@@ -302,7 +306,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
               size: 20,
-              color: const Color(0xFF9CA3AF),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
           validator: (value) {
@@ -326,43 +330,48 @@ class _RegistrationFormState extends State<_RegistrationForm> {
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           value: widget.selectedGender,
-
           style: TextStyle(
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF1F2937)
-                : Colors.white,
+            color: cs.onSurface,
             fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             hintText: "Select your gender",
-
+            hintStyle: TextStyle(
+              color: cs.onSurface.withValues(alpha: 0.5),
+              fontSize: 14,
+            ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
-              vertical: 16,
+              vertical: 14,
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+            filled: true,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide.none,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: const BorderSide(
-                color: Color(0xFF2563EB),
-                width: 1.5,
-              ),
+              borderSide: BorderSide(color: cs.primary, width: 1.5),
             ),
-            filled: true,
-            fillColor: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFFF9FAFB)
-                : const Color(0xFF1F2937),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+            ),
+            errorStyle: const TextStyle(fontSize: 12, color: Colors.redAccent),
           ),
-          dropdownColor: Theme.of(context).brightness == Brightness.light
-              ? Colors.white
-              : const Color(0xFF1F2937),
-          icon: const Icon(
+          dropdownColor: cs.surface,
+          icon: Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: Color(0xFF9CA3AF),
+            color: cs.onSurface.withValues(alpha: 0.5),
           ),
           items: ['Male', 'Female']
               .map(
@@ -373,7 +382,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
                       Icon(
                         e == 'Male' ? Icons.male : Icons.female,
                         size: 18,
-                        color: const Color(0xFF9CA3AF),
+                        color: cs.onSurface.withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 12),
                       Text(e),
@@ -395,17 +404,16 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           onTap: () async {
             showModalBottomSheet(
               context: context,
-              backgroundColor: Colors.white,
+              backgroundColor: cs.surface,
               shape: const RoundedRectangleBorder(
                 borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
               ),
               builder: (BuildContext context) {
-                final isDark = Theme.of(context).brightness == Brightness.dark;
                 return Container(
                   height: 450,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1F2937) : Colors.white,
+                    color: cs.surface,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(20),
                     ),
@@ -416,7 +424,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.grey[700] : Colors.grey[300],
+                          color: cs.onSurface.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -426,32 +434,23 @@ class _RegistrationFormState extends State<_RegistrationForm> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? Colors.white
-                              : Theme.of(context).primaryColor,
+                          color: cs.onSurface,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Expanded(
                         child: Theme(
                           data: Theme.of(context).copyWith(
-                            colorScheme: isDark
-                                ? ColorScheme.dark(
-                                    primary: Theme.of(context).primaryColor,
-                                    onPrimary: Colors.white,
-                                    surface: const Color(0xFF1F2937),
-                                    onSurface: Colors.white,
-                                  )
-                                : ColorScheme.light(
-                                    primary: Theme.of(context).primaryColor,
-                                    onPrimary: Colors.white,
-                                    onSurface: Colors.black,
-                                  ),
-                            textTheme: Theme.of(context).textTheme.apply(
-                              bodyColor: isDark ? Colors.white : Colors.black,
-                              displayColor: isDark
-                                  ? Colors.white
-                                  : Colors.black,
+                            colorScheme: ColorScheme(
+                              brightness: cs.brightness,
+                              primary: cs.primary,
+                              onPrimary: cs.onPrimary,
+                              secondary: cs.secondary,
+                              onSecondary: cs.onSecondary,
+                              error: cs.error,
+                              onError: cs.onError,
+                              surface: cs.surface,
+                              onSurface: cs.onSurface,
                             ),
                           ),
                           child: CalendarDatePicker(
@@ -512,11 +511,34 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           isLoading: authProvider.isLoading,
           onPressed: () async {
             setState(() => _emailError = null);
+
+            // Check required fields (validators in CustomTextField skip empty)
+            if (widget.nameController.text.trim().isEmpty) {
+              ToastService.showError('Full name is required');
+              return;
+            }
+            if (widget.usernameController.text.trim().isEmpty) {
+              ToastService.showError('Username is required');
+              return;
+            }
+            if (widget.emailController.text.trim().isEmpty) {
+              ToastService.showError('Email is required');
+              return;
+            }
+            if (widget.passwordController.text.isEmpty) {
+              ToastService.showError('Password is required');
+              return;
+            }
+            if (widget.ageController.text.isEmpty) {
+              ToastService.showError('Date of Birth is required');
+              return;
+            }
+            if (widget.selectedGender == null) {
+              ToastService.showError('Please select your gender');
+              return;
+            }
+
             if (widget.formKey.currentState!.validate()) {
-              if (widget.selectedGender == null) {
-                ToastService.showError('Please select your gender');
-                return;
-              }
 
               // Explicit mapping for clarity
               final genderInt = (widget.selectedGender == 'Female') ? 1 : 0;
@@ -591,16 +613,17 @@ class _RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
+    final cs = Theme.of(context).colorScheme;
+    final scBg = Theme.of(context).scaffoldBackgroundColor;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         decoration: BoxDecoration(
-          color: isLight ? const Color(0xFFF9FAFB) : const Color(0xFF1F2937),
+          color: scBg,
           borderRadius: BorderRadius.circular(15),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+            color: isSelected ? cs.primary : const Color(0xFFEFEFF0),
             width: 2,
           ),
         ),
@@ -608,17 +631,13 @@ class _RoleCard extends StatelessWidget {
           children: [
             Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: isSelected
-                  ? const Color(0xFF2563EB)
-                  : const Color(0xFF9CA3AF),
+              color: isSelected ? cs.primary : cs.onSurface.withValues(alpha: 0.5),
             ),
             const SizedBox(width: 12),
             Text(
               label,
               style: TextStyle(
-                color: isSelected
-                    ? (isLight ? const Color(0xFF374151) : Colors.white)
-                    : const Color(0xFF9CA3AF),
+                color: isSelected ? cs.onSurface : cs.onSurface.withValues(alpha: 0.5),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -641,9 +660,7 @@ class _InputLabel extends StatelessWidget {
       text: TextSpan(
         text: label,
         style: TextStyle(
-          color: Theme.of(context).brightness == Brightness.light
-              ? const Color(0xFF374151)
-              : const Color(0xFFE5E7EB),
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
@@ -660,30 +677,7 @@ class _InputLabel extends StatelessWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton();
 
-  @override
-  Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    return Container(
-      decoration: BoxDecoration(
-        color: isLight ? const Color(0xFFF9FAFB) : const Color(0xFF1F2937),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isLight ? const Color(0xFFE5E7EB) : const Color(0xFF374151),
-        ),
-      ),
-      child: IconButton(
-        icon: Icon(
-          Icons.keyboard_arrow_left,
-          color: isLight ? const Color(0xFF374151) : Colors.white,
-        ),
-        onPressed: () => Navigator.pop(context),
-      ),
-    );
-  }
-}
 
 class _FooterSection extends StatelessWidget {
   const _FooterSection();
@@ -693,16 +687,18 @@ class _FooterSection extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text(
+        Text(
           "Already have an account? ",
-          style: TextStyle(color: Color(0xFF6B7280)),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+          ),
         ),
         GestureDetector(
           onTap: () => Navigator.pop(context),
-          child: const Text(
+          child: Text(
             "Log in",
             style: TextStyle(
-              color: Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
               fontWeight: FontWeight.bold,
               decoration: TextDecoration.underline,
             ),

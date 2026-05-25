@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../../../../global/core/constants/images/images.dart';
-import '../../../../../../global/core/constants/text/text_color.dart';
 import '../../../../../features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
@@ -18,6 +17,7 @@ class ProfileHeaderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -34,14 +34,11 @@ class ProfileHeaderCard extends StatelessWidget {
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFFE5E7EB),
-                        width: 1,
-                      ),
+                      border: Border.all(color: cs.outlineVariant, width: 1),
                     ),
                     child: CircleAvatar(
                       radius: 55,
-                      backgroundColor: const Color(0xFFF3F4F6),
+                      backgroundColor: cs.surfaceContainerHighest,
                       backgroundImage:
                           (student.avatarUrl != null &&
                               student.avatarUrl!.isNotEmpty)
@@ -95,8 +92,8 @@ class ProfileHeaderCard extends StatelessWidget {
                           ),
                           child: Container(
                             padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(
-                              color: TextColor.appColor,
+                            decoration: BoxDecoration(
+                              color: cs.primary,
                               shape: BoxShape.circle,
                             ),
                             child: SvgPicture.asset(
@@ -126,8 +123,8 @@ class ProfileHeaderCard extends StatelessWidget {
             children: [
               Text(
                 "@${student.username}",
-                style: const TextStyle(
-                  color: TextColor.appColor,
+                style: TextStyle(
+                  color: cs.primary,
                   fontWeight: FontWeight.w500,
                   fontSize: 20,
                   letterSpacing: 0.7,
@@ -136,8 +133,8 @@ class ProfileHeaderCard extends StatelessWidget {
               ),
               Text(
                 student.profession ?? '',
-                style: const TextStyle(
-                  color: TextColor.primaryTextColor,
+                style: TextStyle(
+                  color: cs.onSurface,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),
@@ -148,15 +145,12 @@ class ProfileHeaderCard extends StatelessWidget {
                     Images.video_icon,
                     width: 16,
                     height: 16,
-                    colorFilter: const ColorFilter.mode(
-                      Color(0xFF2563EB),
-                      BlendMode.srcIn,
-                    ),
+                    colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
                   ),
                   Text(
                     '${student.videoCount} Video',
-                    style: const TextStyle(
-                      color: TextColor.primaryTextColor,
+                    style: TextStyle(
+                      color: cs.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -166,15 +160,12 @@ class ProfileHeaderCard extends StatelessWidget {
                     Images.book_icon,
                     width: 16,
                     height: 16,
-                    colorFilter: const ColorFilter.mode(
-                      Color(0xFF2563EB),
-                      BlendMode.srcIn,
-                    ),
+                    colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
                   ),
                   Text(
                     '${student.courseCount} Course',
-                    style: const TextStyle(
-                      color: TextColor.primaryTextColor,
+                    style: TextStyle(
+                      color: cs.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -184,8 +175,8 @@ class ProfileHeaderCard extends StatelessWidget {
               if (student.bio != null && student.bio!.isNotEmpty) ...[
                 Text(
                   student.bio!,
-                  style: const TextStyle(
-                    color: TextColor.subTextColor,
+                  style: TextStyle(
+                    color: cs.onSurface.withValues(alpha: 0.6),
                     fontSize: 11,
                     height: 1,
                     fontWeight: FontWeight.w600,

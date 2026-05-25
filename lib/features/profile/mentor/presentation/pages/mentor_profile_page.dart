@@ -66,45 +66,41 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
         if (provider.profile == null) {
           if (provider.errorMessage != null) {
             return Scaffold(
-              backgroundColor: Colors.white,
               appBar: const _LoadingAppBar(),
-              body: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.cloud_off,
-                        size: 48,
-                        color: Color(0xFF9CA3AF),
+              body: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      provider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                        fontSize: 14,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        provider.errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFF6B7280),
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextButton.icon(
-                        onPressed: () => provider.fetchProfile(),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Retry'),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextButton.icon(
+                      onPressed: () => provider.fetchProfile(),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
             );
           }
 
-          return const Scaffold(
-            backgroundColor: Colors.white,
-            appBar: _LoadingAppBar(),
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            appBar: const _LoadingAppBar(),
+            body: const Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -123,7 +119,6 @@ class _MentorProfileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       body: RefreshIndicator(
         color: const Color(0xFF2563EB),
         onRefresh: () => context.read<MentorProfileProvider>().fetchProfile(),
@@ -234,6 +229,7 @@ Future<void> _showAvatarOptions(
   );
 
   if (option == null) return;
+  if (!context.mounted) return;
 
   switch (option) {
     case AvatarOption.facebook:
@@ -253,11 +249,9 @@ Future<void> _showAvatarOptions(
 Future<void> _pickAndCropAvatarThenUpload(BuildContext context) async {
   final avatarProvider = context.read<AvatarUploadProvider>();
 
-  // 1. Pick at full phone quality (no downsampling).
   final pickedFile = await avatarProvider.pickImage();
-  if (pickedFile == null) return;
+  if (pickedFile == null || !context.mounted) return;
 
-  // 2. Navigate to custom crop screen (circular, 1:1).
   final croppedFile = await Navigator.push<CroppedFile>(
     context,
     MaterialPageRoute(
@@ -273,9 +267,10 @@ Future<void> _pickAndCropAvatarThenUpload(BuildContext context) async {
     ),
   );
 
-  // 3. Upload the cropped result.
   if (croppedFile != null) {
     await avatarProvider.uploadAvatarFromFile(XFile(croppedFile.path));
+  } else {
+    if (context.mounted) avatarProvider.resetState();
   }
 }
 
@@ -291,10 +286,10 @@ Future<void> _showCoverOptions(
   );
 
   if (option == null) return;
+  if (!context.mounted) return;
 
   switch (option) {
     case AvatarOption.facebook:
-      // No Facebook action for cover photos
       break;
     case AvatarOption.view:
       Navigator.pushNamed(
@@ -308,23 +303,15 @@ Future<void> _showCoverOptions(
 }
 
 /// Pick image at full phone quality → Facebook-style reposition → upload cover.
-///
-/// Unlike the fixed-ratio avatar crop, the cover uses [CoverRepositionScreen]
-/// which shows the image at the **exact banner aspect ratio** (full width ×
-/// 195px). The user simply drags to reposition the focal area — what they see
-/// is exactly what the final cover will look like. No more guessing how
-/// `BoxFit.cover` will clip the edges.
 Future<void> _pickAndCropCoverThenUpload(
   BuildContext context,
   UserProfileEntity profile,
 ) async {
   final coverProvider = context.read<CoverUploadProvider>();
 
-  // 1. Pick at full phone quality (no downsampling).
   final pickedFile = await coverProvider.pickImage();
-  if (pickedFile == null) return;
+  if (pickedFile == null || !context.mounted) return;
 
-  // 2. Navigate to Facebook-style reposition screen.
   final croppedFile = await Navigator.push<CroppedFile>(
     context,
     MaterialPageRoute(
@@ -333,9 +320,10 @@ Future<void> _pickAndCropCoverThenUpload(
     ),
   );
 
-  // 3. Upload the cropped result.
   if (croppedFile != null) {
     await coverProvider.uploadCoverFromFile(XFile(croppedFile.path));
+  } else {
+    if (context.mounted) coverProvider.resetState();
   }
 }
 
@@ -366,7 +354,6 @@ class _LoadingAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      backgroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: Padding(

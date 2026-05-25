@@ -28,7 +28,7 @@ class _LoginPageState extends State<LoginPage> {
     final authProvider = context.read<AuthProvider>();
 
     // 1. Check for persisted email (from registration or previous login attempt)
-    final cachedEmail = await authProvider.getPersistedEmail();
+    final cachedEmail = authProvider.getPersistedEmail();
     if (cachedEmail != null && mounted) {
       _emailController.text = cachedEmail;
       return;
@@ -62,9 +62,8 @@ class _LoginPageState extends State<LoginPage> {
 
       if (mounted) {
         if (authProvider.user?.token != null) {
-          // Success toast handled by AuthProvider
-          // Route based on user role
           final role = await authProvider.getUserRole();
+          if (!mounted) return;
           if (role == 'MENTOR') {
             Navigator.pushReplacementNamed(
               context,
@@ -164,7 +163,10 @@ class _WelcomeText extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           "Sign in to continue to your account",
-          style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontSize: 14,
+          ),
         ),
       ],
     );
@@ -223,7 +225,7 @@ class _LoginForm extends StatelessWidget {
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,
                 size: 20,
-                color: const Color(0xFF9CA3AF),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
               ),
             ),
             validator: (value) {
@@ -248,10 +250,10 @@ class _LoginForm extends StatelessWidget {
               // Navigate to forgot password page
               Navigator.pushNamed(context, AppRoutes.forgotPassword);
             },
-            child: const Text(
+            child: Text(
               "Forgot Password?",
               style: TextStyle(
-                color: Color(0xFF4B5563),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -279,15 +281,18 @@ class _SocialDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        Expanded(child: Divider(color: Theme.of(context).dividerColor)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             "or continue with",
-            style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+              fontSize: 12,
+            ),
           ),
         ),
-        const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        Expanded(child: Divider(color: Theme.of(context).dividerColor)),
       ],
     );
   }
@@ -308,8 +313,8 @@ class _GoogleButton extends StatelessWidget {
               : () async {
                   await authProvider.signInWithGoogle();
                   if (context.mounted && authProvider.user?.token != null) {
-                    // Route based on user role — same logic as email login
                     final role = await authProvider.getUserRole();
+                    if (!context.mounted) return;
                     if (role == 'MENTOR') {
                       Navigator.pushReplacementNamed(
                         context,
@@ -325,9 +330,14 @@ class _GoogleButton extends StatelessWidget {
                 },
           style: OutlinedButton.styleFrom(
             backgroundColor: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFFF9FAFB)
+                ? Colors.white
                 : const Color(0xFF1F2937),
-            side: BorderSide.none,
+            side: BorderSide(
+              color: Theme.of(context).brightness == Brightness.light
+                  ? const Color(0xFFEFEFF0)
+                  : Colors.transparent,
+              width: 1,
+            ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(30),
             ),
@@ -336,23 +346,23 @@ class _GoogleButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (authProvider.isGoogleLoading)
-                const SizedBox(
+                SizedBox(
                   height: 20,
                   width: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      Color(0xFF374151),
+                      Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 )
               else ...[
                 Image.asset(Images.googleIcon, height: 20),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   "Login with Google",
                   style: TextStyle(
-                    color: Color(0xFF374151),
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w500,
                     fontSize: 15,
                   ),
@@ -374,18 +384,21 @@ class _Footer extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text(
+        Text(
           "Didn't have an account? ",
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontSize: 14,
+          ),
         ),
         GestureDetector(
           onTap: () {
             Navigator.pushNamed(context, AppRoutes.register);
           },
-          child: const Text(
+          child: Text(
             "Create Account",
             style: TextStyle(
-              color: Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
               fontWeight: FontWeight.bold,
               fontSize: 14,
               decoration: TextDecoration.underline,

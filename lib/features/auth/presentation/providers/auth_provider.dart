@@ -9,7 +9,7 @@ import '../../domain/usecases/register_usecase.dart';
 import '../../domain/usecases/sign_in_with_google_usecase.dart';
 import '../../domain/usecases/refresh_token_usecase.dart';
 import '../../data/services/google_sign_in_service.dart';
-import 'package:edtech/global/core/services/app_preferences.dart';
+import '../../../../global/core/services/app_preferences.dart';
 
 /// Handles authentication: login, register, logout, Google sign-in, token refresh.
 class AuthProvider extends ChangeNotifier {
@@ -163,12 +163,8 @@ class AuthProvider extends ChangeNotifier {
         return;
       }
 
-      // NOTE: The idToken value + decoded JWT audience are already logged
-      // by GoogleSignInService.signIn() — search debug console for
-      // "GOOGLE idToken" or "aud (audience)" to find them.
       AppLogger.i(
-        'AuthProvider: Google idToken received (length=${idToken.length}), '
-        'calling signInWithGoogleUseCase...',
+        'AuthProvider: Google idToken received (length=${idToken.length})',
       );
 
       final result = await signInWithGoogleUseCase(
@@ -201,7 +197,16 @@ class AuthProvider extends ChangeNotifier {
       debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
       debugPrint('▓▓ GOOGLE SIGN-IN ERROR (search this): ${e.toString()}');
       debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
-      ToastService.showError(_errorMessage!);
+
+      final message = e.toString();
+      if (message.contains('ApiException: 10')) {
+        ToastService.showError(
+          'Google Sign-In failed. Please ensure the app is properly '
+          'configured (SHA-1 / Google Cloud Console).',
+        );
+      } else {
+        ToastService.showError(_errorMessage!);
+      }
     }
 
     _isGoogleLoading = false;

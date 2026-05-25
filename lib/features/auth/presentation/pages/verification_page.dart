@@ -3,6 +3,8 @@ import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/email_verification_provider.dart';
+import '../widgets/app_back_button.dart';
+import '../widgets/auth_button.dart';
 
 /// Page for email verification after registration.
 /// Uses [EmailVerificationProvider] for verify/resend/timer logic.
@@ -91,7 +93,7 @@ class _VerificationPageState extends State<VerificationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 20),
-                const _BackButton(),
+                const AppBackButton(),
                 const SizedBox(height: 40),
                 _HeaderSection(email: _email),
                 const SizedBox(height: 40),
@@ -99,16 +101,11 @@ class _VerificationPageState extends State<VerificationPage> {
                 const SizedBox(height: 24),
                 _ResendTimer(email: _email),
                 const SizedBox(height: 40),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: emailVerificationProvider.isLoading
-                        ? null
-                        : () => _handleVerification(emailVerificationProvider),
-                    child: emailVerificationProvider.isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text("Verify & Continue"),
-                  ),
+                AuthButton(
+                  text: "Verify & Continue",
+                  isLoading: emailVerificationProvider.isLoading,
+                  onPressed: () =>
+                      _handleVerification(emailVerificationProvider),
                 ),
               ],
             ),
@@ -135,16 +132,14 @@ class _HeaderSection extends StatelessWidget {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF1F2937)
-                : Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 12),
         Text(
           "Enter the six digit security code we sent to\n$email",
-          style: const TextStyle(
-            color: Color(0xFF6B7280),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
             fontSize: 14,
             height: 1.5,
           ),
@@ -165,10 +160,10 @@ class _OtpSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           "Enter verification code",
           style: TextStyle(
-            color: Color(0xFF374151),
+            color: Theme.of(context).colorScheme.onSurface,
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
@@ -191,11 +186,14 @@ class _OtpSection extends StatelessWidget {
                   },
                 ),
                 if (index == 2)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       "-",
-                      style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 24),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                        fontSize: 24,
+                      ),
                     ),
                   ),
               ],
@@ -254,7 +252,10 @@ class _ResendTimer extends StatelessWidget {
               provider.canResendCode
                   ? "Didn't receive the code? "
                   : "Resend code in ",
-              style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                fontSize: 14,
+              ),
             ),
             GestureDetector(
               onTap: provider.canResendCode
@@ -266,8 +267,8 @@ class _ResendTimer extends StatelessWidget {
                     : "${provider.resendTimerSeconds}s",
                 style: TextStyle(
                   color: provider.canResendCode
-                      ? const Color(0xFF2563EB)
-                      : const Color(0xFF9CA3AF),
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 ),
@@ -280,21 +281,4 @@ class _ResendTimer extends StatelessWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton();
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: IconButton(
-        icon: const Icon(Icons.keyboard_arrow_left, color: Color(0xFF374151)),
-        onPressed: () => Navigator.pop(context),
-      ),
-    );
-  }
-}

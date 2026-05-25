@@ -6,8 +6,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      primaryColor: const Color(0xFF2563EB),
-      scaffoldBackgroundColor: Colors.white,
+      primaryColor: const Color(0xFF134BBF),
+      scaffoldBackgroundColor: const Color(0xFFFCFCFD),
       textTheme: GoogleFonts.urbanistTextTheme().apply(
         bodyColor: const Color(0xFF1F2937),
         displayColor: const Color(0xFF1F2937),
@@ -18,7 +18,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF9FAFB), // Light grey
+        fillColor: Colors.white,
         hintStyle: GoogleFonts.urbanist(
           color: const Color(0xFF9CA3AF),
           fontWeight: FontWeight.w500,
@@ -30,8 +30,9 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: const Color(0xFF134BBF),
           foregroundColor: Colors.white,
+          elevation: 0,
           textStyle: GoogleFonts.urbanist(
             fontWeight: FontWeight.w600,
             fontSize: 16,
@@ -49,7 +50,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      primaryColor: const Color(0xFF3B82F6),
+      primaryColor: const Color(0xFF134BBF),
       scaffoldBackgroundColor: const Color(0xFF111827), // Dark navy/black
       textTheme: GoogleFonts.urbanistTextTheme(ThemeData.dark().textTheme).apply(
         bodyColor: Colors.white,
@@ -66,6 +67,10 @@ class AppTheme {
           color: const Color(0xFF6B7280),
           fontWeight: FontWeight.w500,
         ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide.none,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,
@@ -73,8 +78,9 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: const Color(0xFF134BBF),
           foregroundColor: Colors.white,
+          elevation: 0,
           textStyle: GoogleFonts.urbanist(
             fontWeight: FontWeight.w600,
             fontSize: 16,

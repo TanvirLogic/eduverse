@@ -1,4 +1,3 @@
-import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -38,6 +37,10 @@ class MentorHeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final iconBg = Theme.of(context).brightness == Brightness.light
+        ? const Color(0xFFF5F5F5)
+        : cs.surfaceContainerHighest;
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
@@ -58,11 +61,10 @@ class MentorHeroBanner extends StatelessWidget {
                       ? DecorationImage(
                           image: NetworkImage(coverUrl!),
                           fit: BoxFit.cover,
-                          // Use high-quality image filter for sharper rendering
                           filterQuality: FilterQuality.high,
                         )
                       : null,
-                  color: const Color(0xFFE5E7EB),
+                  color: cs.surfaceContainerHighest,
                 ),
                 child: Stack(
                   children: [
@@ -120,16 +122,12 @@ class MentorHeroBanner extends StatelessWidget {
         // Back button
         Positioned(
           top: 48,
-          left: 24,
+          left: 12,
           child: CircleAvatar(
-            backgroundColor: const Color(0xFFF9FAFB),
+            backgroundColor: iconBg,
             radius: 22,
             child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new,
-                size: 14,
-                color: Color(0xFF4B5563),
-              ),
+              icon: Icon(Icons.arrow_back_ios_new, size: 14, color: cs.onSurface),
               onPressed: onBack ?? () => Navigator.maybePop(context),
             ),
           ),
@@ -138,9 +136,9 @@ class MentorHeroBanner extends StatelessWidget {
         // Edit button
         Positioned(
           top: 48,
-          right: 24,
+          right: 12,
           child: CircleAvatar(
-            backgroundColor: const Color(0xFFF9FAFB),
+            backgroundColor: iconBg,
             radius: 22,
             child: IconButton(
               icon: Padding(
@@ -149,10 +147,7 @@ class MentorHeroBanner extends StatelessWidget {
                   Images.edit_profile,
                   width: 20,
                   height: 20,
-                  colorFilter: const ColorFilter.mode(
-                    Color(0xFF4B5563),
-                    BlendMode.srcIn,
-                  ),
+                  colorFilter: ColorFilter.mode(cs.onSurface, BlendMode.srcIn),
                 ),
               ),
               onPressed: onEdit,
@@ -174,13 +169,13 @@ class MentorHeroBanner extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: cs.surface,
                         shape: BoxShape.circle,
                       ),
                       child: CircleAvatar(
                         radius: 48,
-                        backgroundColor: const Color(0xFFF3F4F6),
+                        backgroundColor: cs.surfaceContainerHighest,
                         backgroundImage:
                             (avatarUrl != null && avatarUrl!.isNotEmpty)
                             ? NetworkImage(avatarUrl!)
@@ -233,8 +228,8 @@ class MentorHeroBanner extends StatelessWidget {
                             ),
                             child: Container(
                               padding: const EdgeInsets.all(10),
-                              decoration: const BoxDecoration(
-                                color: TextColor.appColor,
+                              decoration: BoxDecoration(
+                                color: cs.primary,
                                 shape: BoxShape.circle,
                               ),
                               child: SvgPicture.asset(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../../../global/core/constants/images/images.dart';
-import '../../../../../../global/core/constants/text/text_color.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
 /// Vertical list of completed courses from the API.
@@ -11,14 +10,15 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     if (courses.isEmpty) return const SizedBox.shrink();
 
     return Column(
       children: List.generate(courses.length * 2 - 1, (index) {
         if (index.isOdd) {
-          return const Divider(
+          return Divider(
             height: 1,
-            color: Color.fromARGB(234, 158, 158, 158),
+            color: cs.outlineVariant,
             thickness: 1,
           );
         }
@@ -31,7 +31,7 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                 width: 72,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
                   image: DecorationImage(
                     image: NetworkImage(item.image),
@@ -46,19 +46,19 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                   children: [
                     Text(
                       item.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: TextColor.primaryTextColor,
+                        color: cs.onSurface,
                         letterSpacing: -0.1,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       item.by,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: TextColor.subTextColor,
+                        color: cs.onSurface.withValues(alpha: 0.6),
                         fontWeight: FontWeight.w500,
                       ),
                     ),

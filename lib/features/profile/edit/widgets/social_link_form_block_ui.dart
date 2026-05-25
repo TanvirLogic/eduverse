@@ -216,12 +216,11 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                     fontWeight: FontWeight.w400,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFFAFAFA),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: const BorderSide(
-                      color: Color(0xFFE5E7EB),
+                      color: Color(0xFFEFEFF0),
                       width: 1,
                     ),
                   ),
@@ -243,7 +242,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
             child: SizedBox(
               height: 45,
               child: DropdownButtonFormField<String>(
-                value:
+                initialValue:
                     widget.socialPlatforms.contains(
                       widget.platformController.text.trim(),
                     )
@@ -280,12 +279,11 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                 style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: const Color(0xFFFAFAFA),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: const BorderSide(
-                      color: Color(0xFFE5E7EB),
+                      color: Color(0xFFEFEFF0),
                       width: 1,
                     ),
                   ),

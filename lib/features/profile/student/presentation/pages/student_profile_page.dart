@@ -58,46 +58,42 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           // Error state
           if (provider.errorMessage != null) {
             return Scaffold(
-              backgroundColor: Colors.white,
               appBar: const _LoadingAppBar(),
-              body: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.cloud_off,
-                        size: 48,
-                        color: Color(0xFF9CA3AF),
+              body: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      provider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                        fontSize: 14,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        provider.errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFF6B7280),
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextButton.icon(
-                        onPressed: () => provider.fetchProfile(),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Retry'),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextButton.icon(
+                      onPressed: () => provider.fetchProfile(),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
             );
           }
 
           // Loading or initial idle state
-          return const Scaffold(
-            backgroundColor: Colors.white,
-            appBar: _LoadingAppBar(),
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            appBar: const _LoadingAppBar(),
+            body: const Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -117,10 +113,9 @@ class _ProfileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: const ProfileAppBar(),
       body: RefreshIndicator(
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
         onRefresh: () => context.read<StudentProfileProvider>().fetchProfile(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -218,6 +213,10 @@ Future<void> _pickAndCropThenUpload(
   // 3. Upload the cropped result.
   if (croppedFile != null && context.mounted) {
     await provider.uploadAvatarFromFile(XFile(croppedFile.path));
+  } else {
+    // User cancelled the crop screen — reset provider state to unblock
+    // future upload attempts.
+    if (context.mounted) provider.resetState();
   }
 }
 
@@ -246,7 +245,6 @@ class _LoadingAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      backgroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: Padding(

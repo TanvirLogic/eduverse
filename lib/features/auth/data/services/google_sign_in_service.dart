@@ -37,9 +37,14 @@ class GoogleSignInService {
     // the same Web Client ID.
     // ─────────────────────────────────────────────────────────────────────
 
-    // NOT passing clientId/serverClientId → Android auto-resolves from
-    // default_web_client_id in strings.xml (= the Web Client ID).
-    _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+    // Explicitly pass the Web client ID as serverClientId (Android) and
+    // clientId (Web/PWA).  On Android this overrides the resource lookup of
+    // default_web_client_id; on the Web the clientId is required.
+    _googleSignIn = GoogleSignIn(
+      scopes: ['email', 'profile'],
+      clientId: AppConfig.googleClientId,
+      serverClientId: AppConfig.googleClientId,
+    );
   }
 
   /// Decodes the **payload** (middle segment) of a JWT idToken and returns
