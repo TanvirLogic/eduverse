@@ -6,32 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Facebook-style cover photo reposition screen.
-///
-/// Shows the picked image at the **exact banner aspect ratio** (full screen
-/// width × [bannerHeight]), so the user sees precisely what the final cover
-/// will look like. Drag vertically to reposition the focal area, then tap
-/// "Done" to extract the visible portion at full resolution.
-///
-/// ## Why this is better than a fixed-ratio crop
-///
-/// The banner display is `fullWidth × 195px`, not 16:9. A fixed-ratio crop
-/// forces the user to guess how `BoxFit.cover` will clip the edges. This
-/// screen eliminates guessing — the visible area IS the final cover.
-///
-/// ## Usage (from a page):
-///
-/// ```dart
-/// final croppedFile = await Navigator.push<CroppedFile>(
-///   context,
-///   MaterialPageRoute(
-///     builder: (_) => CoverRepositionScreen(
-///       imageFile: pickedFile,
-///       bannerHeight: 195,
-///     ),
-///   ),
-/// );
-/// ```
+/// Facebook-style cover reposition: shows the image at the exact banner aspect
+/// ratio (full width × [bannerHeight]), so the user sees precisely how
+/// BoxFit.cover will clip. Drag vertically to adjust focal area, tap "Done"
+/// to extract via manual dart:ui (no native crop — crashes on Android 16).
 class CoverRepositionScreen extends StatefulWidget {
   /// The image file picked at full phone quality.
   final XFile imageFile;

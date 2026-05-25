@@ -12,6 +12,7 @@ import '../../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../../features/auth/presentation/pages/login_page.dart';
 import '../../../features/auth/presentation/pages/register_page.dart';
 
+/// All named route constants + onGenerateRoute. Pages use AppRoutes.x, never raw strings.
 class AppRoutes {
   static const String splash = '/';
   static const String login = '/login';

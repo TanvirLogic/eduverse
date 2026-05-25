@@ -9,31 +9,13 @@ import '../error/failures.dart';
 import 'logger_service.dart';
 import 'token_service.dart';
 
-/// An [http.Client] wrapper that intercepts 401 responses to
-/// automatically refresh the access token and retry the request.
+/// [http.Client] wrapper that auto-injects Bearer tokens, intercepts 401s,
+/// refreshes the token, and retries the request. Auth endpoints (auth/) are
+/// passed through unmodified to avoid refresh loops.
 ///
-/// **Auth endpoints** (URLs starting with `auth/`) are never intercepted
-/// — they pass through directly to the inner client so that login,
-/// register, refresh, etc. work without triggering a refresh loop.
-///
-/// If the token refresh itself fails (including a 401 on the refresh
-/// endpoint), all tokens are cleared and a [SessionExpiredFailure] is
-/// thrown, forcing the user to re-authenticate.
-///
-/// ## Concurrency
-///
-/// When multiple requests receive a 401 simultaneously, only one
-/// refresh call is made. The others wait for that refresh to complete
-/// and then retry with the new token.
-///
-/// ## Usage in DI
-///
-/// Register this as the HTTP client for **all non-auth data sources**.
-/// Auth data sources should continue to use a raw [http.Client].
-///
-/// We use `implements` rather than `extends` because [http.Client] uses
-/// factory constructors and cannot be extended with a generative
-/// constructor.
+/// On refresh failure, clears all tokens and throws [SessionExpiredFailure].
+/// Uses `implements` (not `extends`) — [http.Client] has only factory
+/// constructors, making subclassing impossible.
 class AuthHttpClient implements http.Client {
   final http.Client _inner;
   final TokenService _tokenService;

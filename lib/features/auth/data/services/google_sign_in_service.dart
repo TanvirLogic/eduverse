@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:edtech/global/core/config/app_config.dart';
 import 'package:edtech/global/core/services/logger_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// Service that encapsulates the Google Sign-In SDK interactions.
@@ -64,26 +63,9 @@ class GoogleSignInService {
       final json = jsonDecode(decoded) as Map<String, dynamic>;
 
       final aud = json['aud']?.toString() ?? '⚠️ no "aud" claim';
-      final azp = json['azp']?.toString() ?? '⚠️ no "azp" claim';
       final email = json['email']?.toString() ?? '⚠️ no "email" claim';
-      final issuer = json['iss']?.toString() ?? '⚠️ no "iss" claim';
 
-      debugPrint('═══════════════════════════════════════════════════════');
-      debugPrint('  📋 idToken PAYLOAD (decoded):');
-      debugPrint('  🎯 aud (audience) = $aud');
-      debugPrint('  🆔 azp (authorized party) = $azp');
-      debugPrint('  📧 email = $email');
-      debugPrint('  🏛️  iss (issuer) = $issuer');
-      debugPrint('═══════════════════════════════════════════════════════');
-      debugPrint('');
-      debugPrint(
-        '  💡 The backend must be configured with Web Client ID = $aud',
-      );
-      debugPrint(
-        '  💡 If they differ, the backend returns "Invalid Google token" (401).',
-      );
-      debugPrint('═══════════════════════════════════════════════════════');
-
+      AppLogger.d('idToken aud=$aud, email=$email');
       return aud;
     } catch (e) {
       return '⚠️ decode error: $e';
@@ -93,32 +75,14 @@ class GoogleSignInService {
   /// Attempts a Google Sign-In and returns the idToken on success, or `null`
   /// if the user cancels.
   Future<String?> signIn() async {
-    // ═══════════════════════════════════════════════════════════════
-    //  LOG: Starting Google Sign-In
-    // ═══════════════════════════════════════════════════════════════
     AppLogger.i('Google Sign-In: opening account picker...');
-    debugPrint('═══════════════════════════════════════════════════════');
-    debugPrint('  🟢 GOOGLE SIGN-IN: Opening account picker...');
-    debugPrint('═══════════════════════════════════════════════════════');
 
     final googleUser = await _googleSignIn.signIn();
     if (googleUser == null) {
       AppLogger.i('Google Sign-In cancelled by user');
-      debugPrint('═══════════════════════════════════════════════════════');
-      debugPrint('  🟡 GOOGLE SIGN-IN: Cancelled by user');
-      debugPrint('═══════════════════════════════════════════════════════');
       return null;
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    //  LOG: User account details
-    // ═══════════════════════════════════════════════════════════════
-    debugPrint('═══════════════════════════════════════════════════════');
-    debugPrint('  ✅ GOOGLE SIGN-IN: Account selected');
-    debugPrint('  👤 Email:   ${googleUser.email}');
-    debugPrint('  👤 Name:    ${googleUser.displayName ?? "N/A"}');
-    debugPrint('  🆔 User ID: ${googleUser.id}');
-    debugPrint('═══════════════════════════════════════════════════════');
     AppLogger.i(
       'Google Sign-In: user selected — email=${googleUser.email}, '
       'name=${googleUser.displayName}',
@@ -127,33 +91,14 @@ class GoogleSignInService {
     final googleAuth = await googleUser.authentication;
     if (googleAuth.idToken == null) {
       AppLogger.w('Google Sign-In: no idToken received');
-      debugPrint('═══════════════════════════════════════════════════════');
-      debugPrint('  ❌ GOOGLE SIGN-IN: No idToken received');
-      debugPrint('═══════════════════════════════════════════════════════');
       return null;
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    //  LOG: idToken details + JWT payload decode
-    // ═══════════════════════════════════════════════════════════════
     AppLogger.i(
       'Google Sign-In: idToken received (length=${googleAuth.idToken!.length})',
     );
-    AppLogger.d('idToken: ${googleAuth.idToken}');
-    debugPrint('═══════════════════════════════════════════════════════');
-    debugPrint('  🔑 GOOGLE idToken (length=${googleAuth.idToken!.length}):');
-    debugPrint('  ${googleAuth.idToken}');
-    debugPrint('═══════════════════════════════════════════════════════');
 
-    // Decode the JWT payload to see the `aud` (audience) claim
     _decodeIdTokenAudience(googleAuth.idToken!);
-
-    debugPrint('  🏁 Sending idToken to backend API...');
-    debugPrint('     POST ${AppConfig.baseUrl}auth/google');
-    debugPrint(
-      '     Body: { idToken: <${googleAuth.idToken!.length} chars>, role: "STUDENT" }',
-    );
-    debugPrint('═══════════════════════════════════════════════════════');
 
     return googleAuth.idToken;
   }

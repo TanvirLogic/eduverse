@@ -11,7 +11,9 @@ import '../../domain/usecases/refresh_token_usecase.dart';
 import '../../data/services/google_sign_in_service.dart';
 import '../../../../global/core/services/app_preferences.dart';
 
-/// Handles authentication: login, register, logout, Google sign-in, token refresh.
+/// Orchestrates all auth operations. Messages (success/error) use ToastService
+/// (SnackBars via global key). Async persistence (token/role writes) must happen
+/// outside result.fold() — dartz fold() does not await async callbacks.
 class AuthProvider extends ChangeNotifier {
   final LoginUseCase loginUseCase;
   final RegisterUseCase registerUseCase;
@@ -174,11 +176,6 @@ class AuthProvider extends ChangeNotifier {
       result.fold(
         (failure) {
           _errorMessage = failure.message;
-          debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
-          debugPrint(
-            '▓▓ GOOGLE SIGN-IN API FAILURE (search this): ${failure.message}',
-          );
-          debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
           ToastService.showError(failure.message);
         },
         (user) {
@@ -194,9 +191,6 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       _errorMessage = "Google Sign-In Error: ${e.toString()}";
-      debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
-      debugPrint('▓▓ GOOGLE SIGN-IN ERROR (search this): ${e.toString()}');
-      debugPrint('▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓');
 
       final message = e.toString();
       if (message.contains('ApiException: 10')) {

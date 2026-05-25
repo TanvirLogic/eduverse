@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Central theme — pages should NOT override scaffoldBackgroundColor or
+/// InputDecorationTheme. Use cs (colorScheme) shorthand for on-surface colors.
 class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
@@ -16,6 +18,8 @@ class AppTheme {
         bodyMedium: GoogleFonts.urbanist(fontWeight: FontWeight.w500),
         titleLarge: GoogleFonts.urbanist(fontWeight: FontWeight.w700),
       ),
+      // All CustomTextField and TextFormField inherit this theme.
+      // Override enabledBorder per-field only if custom borderRadius needed.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,

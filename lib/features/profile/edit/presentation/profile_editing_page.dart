@@ -604,11 +604,11 @@ class GenderSelectModule extends StatelessWidget {
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           decoration: BoxDecoration(
             color: inputFill,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: cs.outlineVariant, width: 1),
+            border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(

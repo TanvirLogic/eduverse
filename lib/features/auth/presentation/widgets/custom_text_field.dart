@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+/// Themed text field with autovalidate-on-interaction.
+///
+/// When [isRequired] is true, the validator returns null for empty fields
+/// (no inline "required" message). Required checks are handled by submit
+/// handlers via ToastService to keep the UI clean.
 class CustomTextField extends StatelessWidget {
   final String label;
   final String hint;

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+/// Consistent back button (CircleAvatar + arrow_back_ios_new icon).
+/// Light: #F5F5F5 bg. Dark: surfaceContainerHighest.
 class AppBackButton extends StatelessWidget {
   final VoidCallback? onPressed;
 

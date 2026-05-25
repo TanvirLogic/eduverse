@@ -1,4 +1,5 @@
-// Entry point of the Eduverse application. Initializes providers, theme, and routing.
+// Sets up MaterialApp with global scaffoldMessengerKey for SnackBar-based
+// ToastService, light/dark themes, feature-first routing, and Provider DI.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

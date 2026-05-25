@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+/// Reusable gradient button (LinearGradient #2564EA → #134BBF) with loading
+/// spinner overlay. Replaces raw ElevatedButton across all auth pages + profile edit.
 class AuthButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;

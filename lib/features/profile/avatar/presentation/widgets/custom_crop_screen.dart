@@ -7,28 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// A full-screen custom crop UI that uses [DottedBorder] for the visible crop
-/// guide overlay, [ImagePicker] for high-quality source images, and
-/// [ImageCropper] for the actual native crop processing.
+/// Full-screen interactive crop UI with pinch-zoom, pan, and dotted-border guide.
 ///
-/// ## Usage (from a page or provider):
-///
-/// ```dart
-/// final result = await Navigator.push<CroppedFile>(
-///   context,
-///   MaterialPageRoute(
-///     builder: (_) => CustomCropScreen(
-///       imageFile: pickedFile,
-///       aspectRatio: CropAspectRatio(ratioX: 1, ratioY: 1),
-///       outputMaxWidth: 1024,
-///       outputMaxHeight: 1024,
-///       outputQuality: 95,
-///       isCircular: true,
-///       toolbarTitle: 'Crop Avatar',
-///     ),
-///   ),
-/// );
-/// ```
+/// Uses purely manual dart:ui crop (PictureRecorder + drawImageRect) — native
+/// ImageCropper.cropImage() is skipped because it crashes on Android 16 (API 36).
 class CustomCropScreen extends StatefulWidget {
   /// The image file to crop, picked at full phone quality.
   final XFile imageFile;

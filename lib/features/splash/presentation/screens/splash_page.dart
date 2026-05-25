@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
+/// Initial loading screen: tries auto-login via token refresh, then routes to
+/// the correct profile page (STUDENT/MENTOR) or login on failure.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -51,7 +53,7 @@ class _SplashPageState extends State<SplashPage> {
           children: [
             Image.asset(Images.splash, width: 200, height: 200),
             const SizedBox(height: 24),
-            // const CircularProgressIndicator(),
+
           ],
         ),
       ),

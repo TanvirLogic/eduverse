@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+/// Global SnackBar messenger — replaces deprecated fluttertoast.
+///
+/// Uses a [GlobalKey] wired to MaterialApp.scaffoldMessengerKey so providers
+/// (which have no BuildContext) can show floating SnackBars anywhere.
 class ToastService {
   static final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
@@ -19,6 +23,7 @@ class ToastService {
     _showSnackBar(message, Colors.blueAccent);
   }
 
+  /// Shows a rounded, floating SnackBar at the bottom via the global key.
   static void _showSnackBar(String message, Color backgroundColor) {
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
