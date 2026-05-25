@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'global/core/di/provider_setup.dart';
+import 'global/core/services/toast_service.dart';
 import 'global/core/theme/app_theme.dart';
 import 'global/core/routes/app_routes.dart';
 
@@ -28,6 +29,7 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
+        scaffoldMessengerKey: ToastService.scaffoldMessengerKey,
         onGenerateRoute: AppRoutes.onGenerateRoute,
         initialRoute: AppRoutes.splash,
       ),

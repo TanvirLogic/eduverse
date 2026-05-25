@@ -20,7 +20,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Secure Storage | `flutter_secure_storage` |
 | Persistent Storage | `shared_preferences` |
 | Logging | `logger` (PrettyPrinter) |
-| Toasts | `fluttertoast` via `ToastService` |
+| Messages (SnackBars) | `ToastService` (uses floating `SnackBar` via global `scaffoldMessengerKey` — no more `fluttertoast`) |
 | Fonts | `google_fonts` (Urbanist, w500 body / w700 title) |
 | Auth | `google_sign_in` |
 | SVG Rendering | `flutter_svg` |
@@ -29,6 +29,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Image Picker | `image_picker` |
 | Image Cropper | `image_cropper` |
 | Dotted Border | `dotted_border` |
+| Theme Colors | `Theme.of(context).colorScheme` via `cs` shorthand; global `InputDecorationTheme` in [`app_theme.dart`](lib/global/core/theme/app_theme.dart); scaffold bg: `#FCFCFD` (light), input fill: `Colors.white` (light) / `#1F2937` (dark), border: `#EFEFF0` |
 
 ### 8 Focused Providers (Refactored from Monolith)
 
@@ -432,7 +433,9 @@ class MyFeatureProvider extends ChangeNotifier {
 }
 ```
 
-**Important**: All toasts (success/error) are handled by providers, NOT by pages. Pages only handle navigation after provider method completes.
+**Important**: All user-facing messages (success/error/info) are handled centrally by `ToastService` which now shows floating `SnackBar`s via the global `scaffoldMessengerKey` (set in `main.dart`). Messages are fired from **providers** (which have no `BuildContext` — the global key handles it). Pages only handle navigation after provider methods complete.
+
+See [§4.17](#417-global-snackbar-system-formerly-fluttertoast) for details.
 
 ### 4.8 DI Registration Pattern
 
@@ -706,8 +709,8 @@ showAvatarOptionsBottomSheet()
         │  • DottedBorder overlay guide (circular or rectangular)
         │  • Dim cutout via ClipPath (reverse-difference)
         │  • Rule-of-thirds grid (GridPainter)
-        │  • Tries native ImageCropper.cropImage() first,
-        │    falls back to manual dart:ui crop
+        │  • Manual dart:ui crop only (native ImageCropper skipped
+        │    — crashes on Android 16 / API 36)
   2.    ▼
   CroppedFile returned to page
         │
@@ -745,8 +748,8 @@ showAvatarOptionsBottomSheet()
 | **Separate `AvatarUploadProvider` + `CoverUploadProvider`** | Avatar (1:1 square, 1024×1024, quality 95) and cover (16:9, 1920×1080, quality 92) have different crop specs, endpoint paths, and success messages. Two providers keep each focused and avoid a complex monolithic upload provider. |
 | **`_inferContentType()` mapping** | Maps file extensions to MIME types: `.jpg`/`.jpeg` → `image/jpeg`, `.png` → `image/png`, `.webp` → `image/webp`, `.gif` → `image/gif`, `.bmp` → `image/bmp`. Defaults to `image/jpeg` for unknown extensions. |
 | **Streamed S3 upload with progress** | Step 4 uses [`_streamUpload()`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) — a chunked `StreamedRequest` (64KB chunks) that updates `_uploadProgress` (0.0→1.0) after each chunk and calls `notifyListeners()`. Increased from 8KB → 64KB for faster uploads. Configurable `uploadTimeout` (default 120s) prevents hanging on slow networks. Enables real-time progress UI via `Consumer<AvatarUploadProvider>` reading `uploadProgress` / `isUploading`. |
-| **Custom crop UI via [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) + `dotted_border`** | The crop step now uses a full-screen custom widget built with all three packages: `image_picker` (full quality, no downsampling), `image_cropper` (tries native crop first as fallback), and `dotted_border` (guide overlay). The screen features an `InteractiveViewer` for pinch-zoom/pan, a dimmed cutout overlay (circular for avatar, rectangular for cover) drawn via `ClipPath` + `Path.combine(PathOperation.reverseDifference)`, a `DottedBorder` guide with `CircularDottedBorderOptions` / `RoundedRectDottedBorderOptions`, and a rule-of-thirds `GridPainter`. The native `ImageCropper.cropImage()` is attempted first; if it fails or is unsupported, a manual `dart:ui` crop using `PictureRecorder` + `drawImageRect` + `toByteData(format: ui.ImageByteFormat.png)` serves as fallback. |
-| **Full-quality image picking** | `pickImage()` on both providers now calls `_imagePicker.pickImage(source: ImageSource.gallery)` with **no `maxWidth`/`maxHeight`/`imageQuality` constraints** — images are captured at full phone camera resolution for maximum crop source quality. The old downsampling constants (`_pickMaxDimension`, `_pickQuality`) have been removed. |
+| **Custom crop UI via [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) + `dotted_border`** | The crop step uses a full-screen custom widget built with `image_picker` (capped at 4096px), `image_cropper` (type only for `CroppedFile`), and `dotted_border` (guide overlay). The screen features an `InteractiveViewer` for pinch-zoom/pan, a dimmed cutout overlay (circular for avatar, rectangular for cover) drawn via `ClipPath` + `Path.combine(PathOperation.reverseDifference)`, a `DottedBorder` guide, and a rule-of-thirds `GridPainter`. The native `ImageCropper.cropImage()` is **intentionally skipped** because it crashes on Android 16 (API 36). The crop uses purely `dart:ui` — `PictureRecorder` + `drawImageRect` + `toByteData(format: ui.ImageByteFormat.png)`. Same pattern in `CoverRepositionScreen`. |
+| **OOM-safe image picking (4096px cap)** | `pickImage()` on both providers calls `_imagePicker.pickImage(source: ImageSource.gallery, maxWidth: 4096, maxHeight: 4096)` — capped at 4096px on the longest side to prevent `OutOfMemoryError` when `instantiateImageCodec` loads the image into `dart:ui` on low-end devices (e.g., TECNO KN8). 4096px still provides excellent quality for profile avatars and cover photos. |
 | **Bottom sheet options pattern** | [`showAvatarOptionsBottomSheet()`](lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart) is a reusable function showing Facebook / View / Upload options. The Facebook option is only shown for avatars (`isAvatar: true`). The View option is only shown when `currentImageUrl` is non-null. The return value is an `AvatarOption` enum consumed by the page via a switch statement. |
 | **Camera overlay on both avatar displays** | Both [`ProfileHeaderCard`](lib/features/profile/student/presentation/widgets/profile_header_card.dart) (student) and [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) (mentor) show a camera icon overlay on the avatar, providing a visual hint that the avatar is tappable. `MentorHeroBanner` also uses `filterQuality: FilterQuality.high` on the cover `DecorationImage` for sharper rendering. |
 
@@ -1332,16 +1335,15 @@ class ProfileCourse {
 
 ```
 1. PICK IMAGE      → AvatarUploadProvider.pickImage()
-                     → ImagePicker.pickImage(source: ImageSource.gallery)
-                     (FULL phone quality — no maxWidth/maxHeight/imageQuality constraints)
+                     → ImagePicker.pickImage(source: ImageSource.gallery,
+                       maxWidth: 4096, maxHeight: 4096) (OOM-safe cap)
 2. CROP IMAGE      → CustomCropScreen (Navigator.push)
                      • InteractiveViewer (pinch-zoom + pan)
                      • DottedBorder circular guide (CircularDottedBorderOptions)
                      • Dim cutout overlay (ClipPath + CircleCutoutClipper)
                      • Rule-of-thirds grid (GridPainter)
-                     • Tries native ImageCropper.cropImage(aspectRatio: 1:1,
-                       compressQuality: 95, maxWidth: 1024, maxHeight: 1024)
-                     • Falls back to manual dart:ui crop (PictureRecorder + drawImageRect)
+                     • Manual dart:ui crop (PictureRecorder + drawImageRect)
+                       — native ImageCropper skipped (crashes on Android 16)
                      → Returns CroppedFile
 3. GET PRESIGNED URL → POST profile/avatar/upload-url {filename, contentType}
                         → returns {uploadUrl, fileUrl}
@@ -1352,9 +1354,9 @@ class ProfileCourse {
                         → server finalizes avatarUrl on user profile
 ```
 
-The flow is orchestrated by the page: `provider.pickImage()` → `Navigator.push(CustomCropScreen(...))` → `provider.uploadAvatarFromFile(croppedFile)`. The crop step uses a 1:1 circular guide for avatars. The [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) is a full-screen widget that combines all three packages (`image_picker`, `image_cropper`, `dotted_border`) into a polished zoom-and-crop experience.
+The flow is orchestrated by the page: `provider.pickImage()` → `Navigator.push(CustomCropScreen(...))` → `provider.uploadAvatarFromFile(croppedFile)`. The crop step uses a 1:1 circular guide for avatars and purely manual `dart:ui` crop — the native `ImageCropper.cropImage()` is intentionally skipped because it crashes on Android 16 (API 36).
 
-**Crash prevention**: Both `pickImage()` and `uploadAvatarFromFile()` are guarded by the `_isCropping` re-entry flag. The `_isCropping` flag is set before picking and reset in all exit paths. The native [`ImageCropperDelegate.java`](C:\Users\tanvi\AppData\Local\Pub\Cache\hosted\pub.dev\image_cropper-12.2.1\android\src\main\java\vn\hunghd\flutter\plugins\imagecropper\ImageCropperDelegate.java:140) is also patched with a try-catch around `pendingResult.success(null)` as a last-resort defense against `IllegalStateException: Reply already submitted`.
+**Crash prevention**: `pickImage()` caps at 4096px to prevent OOM when `instantiateImageCodec` loads the image. Both `pickImage()` and `uploadAvatarFromFile()` are guarded by the `_isCropping` re-entry flag. Error messages use user-friendly text (no `$e` leak) via `ToastService.showError()`.
 
 ---
 
@@ -1431,16 +1433,15 @@ The flow is orchestrated by the page: `provider.pickImage()` → `Navigator.push
 
 ```
 1. PICK IMAGE      → CoverUploadProvider.pickImage()
-                     → ImagePicker.pickImage(source: ImageSource.gallery)
-                     (FULL phone quality — no maxWidth/maxHeight/imageQuality constraints)
+                     → ImagePicker.pickImage(source: ImageSource.gallery,
+                       maxWidth: 4096, maxHeight: 4096) (OOM-safe cap)
 2. CROP IMAGE      → CustomCropScreen (Navigator.push)
                      • InteractiveViewer (pinch-zoom + pan)
                      • DottedBorder rectangular guide (RoundedRectDottedBorderOptions)
                      • Dim cutout overlay (ClipPath + RectCutoutClipper)
                      • Rule-of-thirds grid (GridPainter)
-                     • Tries native ImageCropper.cropImage(aspectRatio: 16:9,
-                       compressQuality: 92, maxWidth: 1920, maxHeight: 1080)
-                     • Falls back to manual dart:ui crop (PictureRecorder + drawImageRect)
+                     • Manual dart:ui crop (PictureRecorder + drawImageRect)
+                       — native ImageCropper skipped (crashes on Android 16)
                      → Returns CroppedFile
 3. GET PRESIGNED URL → POST profile/cover/upload-url {filename, contentType}
                           → returns {uploadUrl, fileUrl}
@@ -1453,7 +1454,7 @@ The flow is orchestrated by the page: `provider.pickImage()` → `Navigator.push
 
 The flow is orchestrated by the mentor page: `provider.pickImage()` → `Navigator.push(CustomCropScreen(isCircular: false, aspectRatio: 16:9, ...))` → `provider.uploadCoverFromFile(croppedFile)`. The crop step uses a 16:9 rectangular guide for covers — matching the 195px-tall cover banner in `MentorHeroBanner`. The cover's upload progress is visible via a `Consumer<CoverUploadProvider>` in [`MentorHeroBanner`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) which renders a dark overlay with spinner and percentage during the S3 upload phase.
 
-**Cover quality & sizing**: The cover is cropped at 1920×1080 (Full HD 16:9) — the standard banner resolution for crisp display on retina screens. Full-quality picking ensures maximum source resolution for the crop. Both `pickImage()` and `uploadCoverFromFile()` are guarded by the `_isCropping` re-entry flag to prevent the native Android crash.
+**Cover quality & sizing**: The cover is cropped at 1920×1080 (Full HD 16:9). `pickImage()` caps at 4096px to prevent OOM. Both `pickImage()` and `uploadCoverFromFile()` are guarded by the `_isCropping` re-entry flag.
 
 ---
 
@@ -1762,25 +1763,7 @@ Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 
 ---
 
-## 11. Quick Checklist for Any New Feature
-
-Before writing code, verify:
-
-- [ ] **Domain first?** Entity → Repository Interface → Use Cases
-- [ ] **Data second?** Model → Data Source → Repository Implementation
-- [ ] **Presentation last?** Provider → Pages → Widgets
-- [ ] **DI registered?** Added to `provider_setup.dart` (ProxyProvider for use cases, ChangeNotifierProvider for providers)
-- [ ] **Input validation?** All use cases validate params before calling repository
-- [ ] **Consumer optimized?** State-dependent widgets use `Consumer<T>`
-- [ ] **AppConfig used?** No hardcoded URLs or timeouts
-- [ ] **Helpers used?** `post()`/`put()`/`extractData()` from `BaseRemoteDataSource`, `safeCall<T>()` from `BaseRepository` mixin
-- [ ] **Equatable?** `Failure` extends `Equatable`
-- [ ] **Toasts centralized?** Provider handles all toasts, not pages
-- [ ] **`implements UseCase`** (not `extends UseCase`)
-
----
-
-## 12. Key Files Reference
+## 11. Key Files Reference
 
 | File | Purpose |
 |------|---------|
@@ -1790,7 +1773,7 @@ Before writing code, verify:
 | [`lib/global/core/di/provider_setup.dart`](lib/global/core/di/provider_setup.dart) | All DI registrations (use cases + providers); uses `ProxyProvider` for repos/use cases, `ChangeNotifierProvider` for UI providers; two-client strategy (raw `http.Client` for auth, `AuthHttpClient` alias for others) |
 | [`lib/global/core/usecase/usecase.dart`](lib/global/core/usecase/usecase.dart) | Base `UseCase<Type, Params>` (use `implements`, NOT `extends`) |
 | [`lib/global/core/services/logger_service.dart`](lib/global/core/services/logger_service.dart) | `AppLogger` — `logRequest()`, `logResponse()`, `logError()` |
-| [`lib/global/core/services/toast_service.dart`](lib/global/core/services/toast_service.dart) | `ToastService` for user-facing notifications |
+| [`lib/global/core/services/toast_service.dart`](lib/global/core/services/toast_service.dart) | `ToastService` for user-facing notifications — uses floating `SnackBar` via global `scaffoldMessengerKey` (set in `main.dart`); provides `showSuccess()` (green), `showError()` (red, with `_getFriendlyMessage()` sanitizer), `showInfo()` (blue); replaces deprecated `fluttertoast` |
 | [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence (static methods) |
 | [`lib/global/core/services/app_preferences.dart`](lib/global/core/services/app_preferences.dart) | SharedPreferences wrapper for email caching |
 | [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Light/dark theme with Urbanist font |
@@ -1848,13 +1831,166 @@ Before writing code, verify:
 | [`lib/features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart`](lib/features/profile/avatar/domain/usecases/confirm_cover_upload_usecase.dart) | Use case for `profile/cover/confirm` — implements `UseCase<void, ConfirmCoverUploadParams>`; validates non-empty fileUrl and valid URL format via `Uri.tryParse()` |
 | [`lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | AvatarUploadProvider — orchestrates the 5-step avatar upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 1:1 square, 1024×1024, quality 95) → `uploadAvatarFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android `IllegalStateException: Reply already submitted` from double-tap cropping; `onUploadSuccess` callback |
 | [`lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | CoverUploadProvider — orchestrates the 5-step cover photo upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 16:9, 1920×1080, quality 92) → `uploadCoverFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android crash; `onUploadSuccess` callback |
-| [`lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) | CustomCropScreen — full-screen interactive crop widget using `image_picker`, `image_cropper`, and `dotted_border` packages; features `InteractiveViewer` (pinch-zoom/pan), `DottedBorder` overlay guide, dim cutout overlay via `ClipPath` reverse-difference, rule-of-thirds grid; tries native `ImageCropper.cropImage()` first, falls back to manual `dart:ui` crop using `PictureRecorder` + `drawImageRect` |
+| [`lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) | CustomCropScreen — full-screen interactive crop widget using `InteractiveViewer` (pinch-zoom/pan), `DottedBorder` overlay guide, dim cutout via `ClipPath` reverse-difference, rule-of-thirds grid; uses **manual `dart:ui` crop only** (native `ImageCropper` skipped — crashes on Android 16) using `PictureRecorder` + `drawImageRect` + `toByteData` |
 | [`lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart`](lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart) | CoverRepositionScreen — Facebook-style cover reposition screen; shows image at exact banner aspect ratio (full width × bannerHeight) with vertical drag to adjust focal area; eliminates 16:9 guesswork for `BoxFit.cover` clipping |
 | [`lib/features/profile/student/presentation/widgets/video_player_screen.dart`](lib/features/profile/student/presentation/widgets/video_player_screen.dart) | VideoPlayerScreen — full-screen video player using `video_player`; play/pause, seek bar, back button, title; opened when user taps full-screen button on inline player |
+| [`lib/features/auth/presentation/widgets/custom_text_field.dart`](lib/features/auth/presentation/widgets/custom_text_field.dart) | Shared `CustomTextField` — wraps `TextFormField` with theme-aware decoration (border `#EFEFF0`, fill from `InputDecorationTheme`, label uses `cs.onSurface`); `AutovalidateMode.onUserInteraction` for format errors; special wrapper that skips "required" validators when field is empty (handled via toast on submit) |
+| [`lib/features/auth/presentation/widgets/auth_button.dart`](lib/features/auth/presentation/widgets/auth_button.dart) | Shared `AuthButton` — `Ink`/`InkWell` with `LinearGradient(#2564EA → #134BBF)`; loading spinner overlay; 24px border radius; replaces raw `ElevatedButton` across all auth pages |
+| [`lib/features/auth/presentation/widgets/app_back_button.dart`](lib/features/auth/presentation/widgets/app_back_button.dart) | Shared `AppBackButton` — `CircleAvatar` with `#F5F5F5` bg (light) / dark surface (dark); `arrow_back_ios_new` icon; 15px border radius |
+| [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Central theme definition — `scaffoldBackgroundColor: #FCFCFD` (light), `InputDecorationTheme` with `enabledBorder: #EFEFF0`, `fillColor: Colors.white` (light) / `#1F2937` (dark); dark theme scaffold: `#111827` |
+---
+
+## 12. SnackBar System & Message Patterns (Replaces fluttertoast)
+
+### 12.1 Architecture
+
+All user-facing messages use `ToastService` which now shows **floating `SnackBar`**s through the global `scaffoldMessengerKey` (not `fluttertoast`):
+
+```
+main.dart
+  └── MaterialApp(scaffoldMessengerKey: ToastService.scaffoldMessengerKey)
+         └── Provider calls ToastService.showError/Success/Info()
+               └── scaffoldMessengerKey.currentState.showSnackBar(...)
+```
+
+### 12.2 ToastService API
+
+### 12.3 Error Sanitization
+
+### 12.4 Rules for Messages
+
+### 12.5 Conversion History
+
+All 50+ message calls across providers and pages were converted:
+- `fluttertoast` → SnackBars via global key
+- 6 raw `SnackBar` usages → `ToastService`
+- All `'Failed to ...: $e'` patterns → user-friendly text
+- All leaky technical messages sanitized
 
 ---
 
-## 13. How to Use This File
+## 13. Theme System & Shared Widgets
+
+### 13.1 Central Theme ([`app_theme.dart`](lib/global/core/theme/app_theme.dart))
+
+The app defines light and dark themes centrally. All pages inherit these — no per-page `scaffoldBackgroundColor` overrides:
+
+```dart
+// Light theme
+scaffoldBackgroundColor: const Color(0xFFFCFCFD),
+InputDecorationTheme(
+  filled: true,
+  fillColor: Colors.white,
+  enabledBorder: OutlineInputBorder(
+    borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+    borderRadius: BorderRadius.circular(15),
+  ),
+  // ...
+)
+
+// Dark theme
+scaffoldBackgroundColor: const Color(0xFF111827),
+InputDecorationTheme(
+  fillColor: const Color(0xFF1F2937),
+  // ...
+)
+```
+
+### 13.2 Shared Color Tokens
+
+| Token | Light | Dark | Used For |
+|-------|-------|------|----------|
+| `scaffoldBackgroundColor` | `#FCFCFD` | `#111827` | Page backgrounds |
+| `inputDecorationTheme.fillColor` | `Colors.white` | `#1F2937` | Text field fills |
+| `enabledBorder` | `#EFEFF0` | `#EFEFF0` | Field borders |
+| Back button bg | `#F5F5F5` | `cs.surfaceContainerHighest` | AppBackButton circle |
+| AuthButton gradient | `#2564EA → #134BBF` | Same | All gradient buttons |
+
+### 13.3 Shared Widgets
+
+| Widget | File | Purpose |
+|--------|------|---------|
+| [`CustomTextField`](lib/features/auth/presentation/widgets/custom_text_field.dart) | Replaces raw `TextFormField` in auth pages. Theme-aware, auto-validate format errors, skips "required" on empty (handled by submit handler). |
+| [`AuthButton`](lib/features/auth/presentation/widgets/auth_button.dart) | Gradient button (`#2564EA → #134BBF`) with loading spinner. Replaces 5 raw `ElevatedButton`s in auth pages + profile edit Save button. |
+| [`AppBackButton`](lib/features/auth/presentation/widgets/app_back_button.dart) | Consistent back button: `CircleAvatar(bg: #F5F5F5/dark surface) + arrow_back_ios_new`. Used in all auth pages. |
+
+### 13.4 CS (`colorScheme`) Shorthand
+
+All pages use `final cs = Theme.of(context).colorScheme` to reference theme colors. No hardcoded colors aside from the shared tokens above:
+- `cs.onSurface` — primary text color
+- `cs.primary` — accent/links
+- `cs.error` — error text
+- `cs.surface` — dropdown/card bg
+- `cs.outlineVariant` — subtle dividers
+
+---
+
+## 14. Validation & Form Patterns
+
+### 14.1 Two-Tier Validation
+
+| Tier | When | How | Style |
+|------|------|-----|-------|
+| **Format errors** | On user interaction | `AutovalidateMode.onUserInteraction` via `CustomTextField` | Field-level red text |
+| **Required fields** | On submit only | Manual check before `formKey.validate()` | `ToastService.showError('X is required')` |
+
+### 14.2 Implementation
+
+```dart
+// In submit handler — check required fields first
+if (nameController.text.trim().isEmpty) {
+  ToastService.showError('Full name is required');
+  return;
+}
+// ... (check all required fields)
+
+// Then validate format
+if (formKey.currentState!.validate()) {
+  await provider.register(...);
+}
+```
+
+### 14.3 Validator Examples
+
+| Field | Format Validator |
+|-------|-----------------|
+| Email | `RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')` + `"Please enter a valid email (e.g., name@example.com)"` |
+| Phone (BD) | `RegExp(r'^01[3-9]\d{8}$')` + `"Enter a valid 11-digit Bangladeshi number"` |
+| Password | Min 8 chars + "Add at least one uppercase letter" + "Add at least one number" |
+| Name | `value.trim().split(' ').length < 2` + `"Please enter at least two names"` |
+
+### 14.4 Key Rule
+
+- `CustomTextField` uses `AutovalidateMode.onUserInteraction` internally
+- When `isRequired: true`, the validator returns `null` for empty fields (no "required" message shown inline)
+- "Required" messages are shown as **toasts** in the submit handler, not as field errors
+- This keeps the UI clean: format errors appear as the user types, but "required" only appears on premature submit
+
+---
+
+## 15. Quick Checklist for Any New Feature
+
+Before writing code, verify:
+
+- [ ] **Domain first?** Entity → Repository Interface → Use Cases
+- [ ] **Data second?** Model → Data Source → Repository Implementation
+- [ ] **Presentation last?** Provider → Pages → Widgets
+- [ ] **DI registered?** Added to `provider_setup.dart` (ProxyProvider for use cases, ChangeNotifierProvider for providers)
+- [ ] **Input validation?** All use cases validate params before calling repository
+- [ ] **Consumer optimized?** State-dependent widgets use `Consumer<T>`
+- [ ] **AppConfig used?** No hardcoded URLs or timeouts
+- [ ] **Helpers used?** `post()`/`put()`/`extractData()` from `BaseRemoteDataSource`, `safeCall<T>()` from `BaseRepository` mixin
+- [ ] **Equatable?** `Failure` extends `Equatable`
+- [ ] **Messages centralized?** Provider handles all messages via `ToastService` (not raw SnackBars or fluttertoast)
+- [ ] **`implements UseCase`** (not `extends UseCase`)
+- [ ] **Theme-aware?** Uses `cs.*` colors, no hardcoded colors except shared tokens (`#EFEFF0`, `#F5F5F5`, `#FCFCFD`)
+- [ ] **Shared widgets used?** `CustomTextField` for inputs, `AuthButton` for gradient buttons, `AppBackButton` for back navigation
+- [ ] **OOM-safe?** Image picking capped at `maxWidth: 4096, maxHeight: 4096`
+- [ ] **No native ImageCropper?** Only manual `dart:ui` crop — `ImageCropper.cropImage()` crashes on Android 16
+
+---
+
+## 16. How to Use This File
 
 1. **Give this file to the AI**: "Read `AI_CODING_GUIDE.md` to understand the project architecture and coding standards."
 2. **Then give your task**: "Now add a Change Password feature following the patterns in the guide."
@@ -1863,4 +1999,15 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-25 (Removed `_withDummyVideos` override from both profile providers — videos now come directly from the API `image` field; added `_isVideoUrl()` detection in `VideosHorizontalListView` to show thumbnails for image URLs and activate inline player for video URLs; documented video data flow pattern in §4.15)*
+*Last updated: 2026-05-26*
+- Converted all messages from `fluttertoast` to `SnackBar` via global `scaffoldMessengerKey`; removed `fluttertoast` dependency
+- Added `ToastService._getFriendlyMessage()` sanitizer for technical errors
+- Cleaned up all `$e` leak messages across providers → user-friendly text
+- Replaced all raw `SnackBar`/`ScaffoldMessenger.of(context)` calls → `ToastService`
+- Fixed native `ImageCropper` crash on Android 16: manual `dart:ui` crop only (skips native)
+- Capped `image_picker` calls at 4096px to prevent OOM on low-end devices
+- Centralized theme in `app_theme.dart`: `scaffoldBackgroundColor: #FCFCFD` (light), `InputDecorationTheme` with `enabledBorder: #EFEFF0`, `fillColor: Colors.white` / `#1F2937` (dark)
+- Added shared widgets: `CustomTextField` (auto-validate on interaction), `AuthButton` (gradient), `AppBackButton` (consistent style)
+- Replaced all hardcoded colors with `cs.*`, shared tokens (`#EFEFF0`, `#F5F5F5`, `#FCFCFD`), or theme `InputDecorationTheme`
+- Validation: `AutovalidateMode.onUserInteraction` for format errors; "required" only on submit via toast
+- Converted raw `ElevatedButton`s to `AuthButton` (gradient) across all auth + profile edit pages

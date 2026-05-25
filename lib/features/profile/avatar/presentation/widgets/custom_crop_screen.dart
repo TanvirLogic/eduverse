@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dotted_border/dotted_border.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -102,9 +103,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to load image: $e')));
+      ToastService.showError('Failed to load image. Please try again.');
       Navigator.pop(context);
     }
   }
@@ -140,11 +139,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
 
     if (mounted) {
       setState(() => _isProcessing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to crop image. Please try again.'),
-        ),
-      );
+      ToastService.showError('Failed to crop image. Please try again.');
     }
   }
 

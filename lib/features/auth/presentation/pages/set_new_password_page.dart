@@ -37,13 +37,8 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
       final code = passwordResetProvider.resetCode ?? "";
 
       if (email.isEmpty || code.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Session expired. Please restart the forgot password process.',
-            ),
-            backgroundColor: Colors.redAccent,
-          ),
+        ToastService.showError(
+          'Session expired. Please restart the forgot password process.',
         );
         Navigator.pushNamedAndRemoveUntil(
           context,

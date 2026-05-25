@@ -596,7 +596,7 @@ class GenderSelectModule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final scBg = Theme.of(context).scaffoldBackgroundColor;
+    final inputFill = Theme.of(context).inputDecorationTheme.fillColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -606,7 +606,7 @@ class GenderSelectModule extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            color: scBg,
+            color: inputFill,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: cs.outlineVariant, width: 1),
           ),

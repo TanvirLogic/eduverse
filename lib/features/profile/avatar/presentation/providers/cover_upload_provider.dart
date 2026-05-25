@@ -110,7 +110,7 @@ class CoverUploadProvider extends ChangeNotifier {
     } catch (e) {
       _isCropping = false;
       notifyListeners();
-      ToastService.showError('Failed to pick image: $e');
+      ToastService.showError('Failed to open gallery. Please try again.');
       return null;
     }
   }
@@ -133,7 +133,7 @@ class CoverUploadProvider extends ChangeNotifier {
       _isLoading = false;
       _uploadProgress = 0.0;
       _errorMessage = e.toString();
-      ToastService.showError('Failed to upload cover photo: $e');
+      ToastService.showError('Failed to upload cover photo. Please try again.');
       notifyListeners();
     }
   }
@@ -175,7 +175,7 @@ class CoverUploadProvider extends ChangeNotifier {
       _isLoading = false;
       _uploadProgress = 0.0;
       _errorMessage = e.toString();
-      ToastService.showError('Failed to upload cover photo: $e');
+      ToastService.showError('Failed to upload cover photo. Please try again.');
       notifyListeners();
     }
   }
@@ -194,7 +194,7 @@ class CoverUploadProvider extends ChangeNotifier {
         maxHeight: 4096,
       );
     } catch (e) {
-      ToastService.showError('Failed to pick image: $e');
+      ToastService.showError('Failed to open gallery. Please try again.');
       return null;
     }
 
@@ -248,7 +248,7 @@ class CoverUploadProvider extends ChangeNotifier {
     } catch (e) {
       _isCropping = false;
       notifyListeners();
-      ToastService.showError('Failed to crop image: $e');
+      ToastService.showError('Failed to crop image. Please try again.');
       return null;
     }
   }

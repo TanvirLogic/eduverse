@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -86,9 +87,7 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to load image: $e')));
+      ToastService.showError('Failed to load image. Please try again.');
       Navigator.pop(context);
     }
   }
@@ -121,9 +120,7 @@ class _CoverRepositionScreenState extends State<CoverRepositionScreen> {
 
     if (mounted) {
       setState(() => _isProcessing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to extract. Please try again.')),
-      );
+      ToastService.showError('Failed to extract image. Please try again.');
     }
   }
 
