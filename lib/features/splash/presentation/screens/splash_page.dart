@@ -23,21 +23,13 @@ class _SplashPageState extends State<SplashPage> {
   void _handleStartUp() async {
     final authProvider = context.read<AuthProvider>();
 
-    // Wait for the splash duration
     await Future.delayed(const Duration(seconds: 3));
 
-    // Try to refresh token
     final bool isLoggedIn = await authProvider.tryRefreshToken();
 
     if (mounted) {
       if (isLoggedIn) {
-        final role = await authProvider.getUserRole();
-        if (!mounted) return;
-        if (role == 'MENTOR') {
-          Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
-        } else {
-          Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
-        }
+        Navigator.pushReplacementNamed(context, AppRoutes.home);
       } else {
         Navigator.pushReplacementNamed(context, AppRoutes.login);
       }

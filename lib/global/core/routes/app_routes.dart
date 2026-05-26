@@ -1,7 +1,10 @@
+import 'package:edtech/features/nav_bar/presentation/widgets/main_nav_shell.dart';
 import 'package:edtech/features/auth/presentation/pages/password_success_page.dart';
 import 'package:edtech/features/auth/presentation/pages/reset_verification_page.dart';
 import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
+import 'package:edtech/features/nav_bar/presentation/widgets/upload_course_page.dart';
+import 'package:edtech/features/nav_bar/presentation/widgets/upload_video_page.dart';
 import 'package:edtech/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart';
 import 'package:edtech/features/profile/edit/presentation/profile_editing_page.dart';
 import 'package:edtech/features/profile/mentor/presentation/pages/mentor_profile_page.dart';
@@ -27,6 +30,9 @@ class AppRoutes {
   static const String mentorProfilePage = '/mentor-profile';
   static const String editProfilePage = '/edit-profile';
   static const String fullScreenImage = '/full-screen-image';
+  static const String uploadVidoePage = '/upload-video-page';
+  static const String uploadCoursePage ='/upload-course-page';
+
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -48,6 +54,8 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const ResetVerificationPage());
       case resetPassword:
         return MaterialPageRoute(builder: (_) => const SetNewPasswordPage());
+      case home:
+        return MaterialPageRoute(builder: (_) => const MainNavShell());
       case passwordSuccess:
         return MaterialPageRoute(builder: (_) => const PasswordSuccessPage());
       case profilePage:
@@ -56,6 +64,10 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const MentorProfilePage());
       case editProfilePage:
         return MaterialPageRoute(builder: (_) => const EditProfilePage());
+      case uploadVidoePage:
+        return MaterialPageRoute(builder: (_)=> const UploadVideoPage());
+      case uploadCoursePage:
+        return MaterialPageRoute(builder: (_)=> const UploadCoursePage());
       case fullScreenImage:
         final args = settings.arguments as Map<String, dynamic>;
         final imageUrl = args['imageUrl'] as String;

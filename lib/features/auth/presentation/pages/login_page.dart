@@ -62,16 +62,8 @@ class _LoginPageState extends State<LoginPage> {
 
       if (mounted) {
         if (authProvider.user?.token != null) {
-          final role = await authProvider.getUserRole();
           if (!mounted) return;
-          if (role == 'MENTOR') {
-            Navigator.pushReplacementNamed(
-              context,
-              AppRoutes.mentorProfilePage,
-            );
-          } else {
-            Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
-          }
+          Navigator.pushReplacementNamed(context, AppRoutes.home);
         } else if (authProvider.errorMessage == 'EMAIL_NOT_VERIFIED') {
           // Info toast handled by VerificationPage/AuthProvider
           Navigator.pushNamed(
@@ -313,19 +305,8 @@ class _GoogleButton extends StatelessWidget {
               : () async {
                   await authProvider.signInWithGoogle();
                   if (context.mounted && authProvider.user?.token != null) {
-                    final role = await authProvider.getUserRole();
                     if (!context.mounted) return;
-                    if (role == 'MENTOR') {
-                      Navigator.pushReplacementNamed(
-                        context,
-                        AppRoutes.mentorProfilePage,
-                      );
-                    } else {
-                      Navigator.pushReplacementNamed(
-                        context,
-                        AppRoutes.profilePage,
-                      );
-                    }
+                    Navigator.pushReplacementNamed(context, AppRoutes.home);
                   }
                 },
           style: OutlinedButton.styleFrom(
