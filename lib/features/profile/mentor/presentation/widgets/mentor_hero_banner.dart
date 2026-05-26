@@ -228,8 +228,8 @@ class MentorHeroBanner extends StatelessWidget {
                             ),
                             child: Container(
                               padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: cs.primary,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF2564EA),
                                 shape: BoxShape.circle,
                               ),
                               child: SvgPicture.asset(

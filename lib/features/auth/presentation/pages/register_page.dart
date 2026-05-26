@@ -541,7 +541,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
             if (widget.formKey.currentState!.validate()) {
 
               // Explicit mapping for clarity
-              final genderInt = (widget.selectedGender == 'Female') ? 1 : 0;
+              final genderInt = (widget.selectedGender == 'Male') ? 1 : 0;
 
               // Role is already in the correct format (STUDENT, MENTOR)
               final roleEnum = widget.selectedRole.toUpperCase();

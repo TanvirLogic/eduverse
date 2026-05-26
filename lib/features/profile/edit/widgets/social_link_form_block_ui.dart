@@ -1,15 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// A self-contained social links form block that renders a dynamic list of
-/// (platform, URL) rows with add/remove capabilities.
-///
-/// Each row provides a URL/paste-link text field and a platform dropdown
-/// populated from [socialPlatforms] (e.g. 'github', 'linkedin', etc. from
-/// the /profile/me API response). Rows can be deleted by swiping right or
-/// left, with a confirmation alert.
-///
-/// The parent supplies the parallel controller lists (same length), plus
-/// [onAdd] and [onRemove] callbacks for state management.
 class SocialLinksFormBlockUi extends StatelessWidget {
   final List<TextEditingController> platformControllers;
   final List<TextEditingController> urlControllers;
@@ -28,6 +18,7 @@ class SocialLinksFormBlockUi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     assert(
       platformControllers.length == urlControllers.length,
       'platformControllers and urlControllers must have the same length',
@@ -36,20 +27,19 @@ class SocialLinksFormBlockUi extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Label header with required indicator ──
         Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             Text(
               "Social links",
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF374151),
+                color: cs.onSurface,
                 letterSpacing: -0.2,
               ),
             ),
-            Text(
+            const Text(
               "*",
               style: TextStyle(
                 color: Color(0xFFEF4444),
@@ -60,19 +50,15 @@ class SocialLinksFormBlockUi extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-
-        // ── Action instructions subtitle ──
-        const Text(
+        Text(
           "To Delete Social link Swipe right or left",
           style: TextStyle(
-            color: Color(0xFF2563EB),
+            color: cs.primary,
             fontSize: 12,
             fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 14),
-
-        // ── Dynamic list of social link rows ──
         ...List.generate(platformControllers.length, (index) {
           return Padding(
             key: ValueKey('social_link_padding_$index'),
@@ -86,7 +72,6 @@ class SocialLinksFormBlockUi extends StatelessWidget {
             ),
           );
         }),
-        // ── "Add a Social link +" button ──
         UnconstrainedBox(
           alignment: Alignment.centerLeft,
           child: GestureDetector(
@@ -94,23 +79,23 @@ class SocialLinksFormBlockUi extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cs.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+                border: Border.all(color: cs.outlineVariant, width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
+                children: [
                   Text(
                     "Add a Social link",
                     style: TextStyle(
-                      color: Color(0xFF374151),
+                      color: cs.onSurface,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  SizedBox(width: 8),
-                  Icon(Icons.add, size: 18, color: Color(0xFF2563EB)),
+                  const SizedBox(width: 8),
+                  Icon(Icons.add, size: 18, color: cs.primary),
                 ],
               ),
             ),
@@ -146,18 +131,21 @@ class _SocialLinkFormRow extends StatefulWidget {
 class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final inputFill = Theme.of(context).inputDecorationTheme.fillColor;
+
     return Dismissible(
       key: widget.key ?? const ValueKey('dismissible_row'),
       direction: DismissDirection.horizontal,
       background: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFFFEE2E2),
+          color: cs.error.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.center,
-        child: const Icon(
+        child: Icon(
           Icons.delete_outline,
-          color: Color(0xFFEF4444),
+          color: cs.error,
           size: 28,
         ),
       ),
@@ -168,27 +156,27 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
-            title: const Text(
+            title: Text(
               "Delete Social Link",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cs.onSurface),
             ),
-            content: const Text(
+            content: Text(
               "Are you sure you want to delete this social link?",
-              style: TextStyle(fontSize: 14),
+              style: TextStyle(fontSize: 14, color: cs.onSurface),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text(
+                child: Text(
                   "Cancel",
-                  style: TextStyle(color: Color(0xFF6B7280)),
+                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6)),
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text(
+                child: Text(
                   "Delete",
-                  style: TextStyle(color: Color(0xFFEF4444)),
+                  style: TextStyle(color: cs.error),
                 ),
               ),
             ],
@@ -200,22 +188,22 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Left Input Box: Paste Profile Link Text field
           Expanded(
             flex: 3,
             child: SizedBox(
               height: 45,
               child: TextFormField(
                 controller: widget.urlController,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
+                style: TextStyle(fontSize: 14, color: cs.onSurface),
                 decoration: InputDecoration(
                   hintText: "Paste your Profile Link",
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF9CA3AF),
+                  hintStyle: TextStyle(
+                    color: cs.onSurface.withValues(alpha: 0.5),
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
                   ),
                   filled: true,
+                  fillColor: inputFill,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -226,8 +214,8 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2563EB),
+                    borderSide: BorderSide(
+                      color: cs.primary,
                       width: 1.5,
                     ),
                   ),
@@ -236,7 +224,6 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
             ),
           ),
           const SizedBox(width: 8),
-          // Right Box: Platform dropdown
           Expanded(
             flex: 2,
             child: SizedBox(
@@ -249,11 +236,11 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                     ? widget.platformController.text.trim()
                     : null,
                 isExpanded: true,
-                hint: const Text(
+                hint: Text(
                   "Platform",
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Color(0xFF9CA3AF),
+                    color: cs.onSurface.withValues(alpha: 0.5),
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
                   ),
@@ -264,9 +251,9 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                     child: Text(
                       platform,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: Color(0xFF1F2937),
+                        color: cs.onSurface,
                       ),
                     ),
                   );
@@ -276,9 +263,10 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                     widget.platformController.text = value;
                   }
                 },
-                style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
+                style: TextStyle(fontSize: 14, color: cs.onSurface),
                 decoration: InputDecoration(
                   filled: true,
+                  fillColor: inputFill,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -289,15 +277,15 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2563EB),
+                    borderSide: BorderSide(
+                      color: cs.primary,
                       width: 1.5,
                     ),
                   ),
                 ),
-                icon: const Icon(
+                icon: Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF4B5563),
+                  color: cs.onSurface.withValues(alpha: 0.6),
                 ),
               ),
             ),
