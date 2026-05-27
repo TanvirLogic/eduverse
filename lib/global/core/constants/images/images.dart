@@ -1,11 +1,11 @@
 class Images {
   static const String googleIcon = 'assets/images/Google.png';
-  static const String appIcon = 'assets/images/app_icon.png';
-  static const String splash = 'assets/images/splash_icon.png';
   static const String passwordSuccess = 'assets/images/password_success.png';
-  // ignore: constant_identifier_names
-  static const String latest_icon = 'assets/images/icon.svg';
-  // ignore: constant_identifier_names
+  static const String notification_icon = 'assets/images/course_icons/notification.svg';
+  static const String eduverseP = 'assets/images/eduverse.png';
+  static const String eduverseLogo = 'assets/images/eduverse_logo.png';
+
+
 
   // ============================ Profile Section Icons ======================== //
   static const String edit_profile = 'assets/images/edit_profile.svg';
@@ -14,7 +14,6 @@ class Images {
   static const String video_icon = 'assets/images/video_icon.svg';
   static const String location = 'assets/images/location.svg';
   // ============================= Social Icons ================================ //
-
   static const String website_icon = 'assets/images/website.svg';
   static const String facebook_icon = 'assets/images/facebook.svg';
   static const String github_icon = 'assets/images/github.svg';
@@ -34,4 +33,13 @@ class Images {
   static const String uploadCourse = 'assets/images/course_icons/upload_course_icon.png';
   static const String postVideo = 'assets/images/course_icons/post_video_icon.png';
   static const String uploadIcon = 'assets/images/course_icons/upload_icon.svg';
+
+
+  // ========================= Course Section Icons ============================== //
+
+  static const String bookNoC = 'assets/images/course_icons/book_nocolor.svg';
+  static const String dollar = 'assets/images/course_icons/dollar_icon.svg';
+  static const String languageIcon = 'assets/images/course_icons/language_icon.svg';
+  static const String language = 'assets/images/course_icons/language_icon.svg';
+
 }

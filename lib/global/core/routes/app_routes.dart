@@ -1,10 +1,13 @@
-import 'package:edtech/features/nav_bar/presentation/widgets/main_nav_shell.dart';
 import 'package:edtech/features/auth/presentation/pages/password_success_page.dart';
 import 'package:edtech/features/auth/presentation/pages/reset_verification_page.dart';
 import 'package:edtech/features/auth/presentation/pages/set_new_password_page.dart';
 import 'package:edtech/features/auth/presentation/pages/verification_page.dart';
-import 'package:edtech/features/nav_bar/presentation/widgets/upload_course_page.dart';
-import 'package:edtech/features/nav_bar/presentation/widgets/upload_video_page.dart';
+import 'package:edtech/features/courses/presentation/pages/course_details_page.dart';
+import 'package:edtech/features/courses/presentation/pages/enrolled_course_page.dart';
+import 'package:edtech/features/courses/presentation/pages/payment_success_page.dart';
+import 'package:edtech/features/courses/presentation/pages/upload_course_page.dart';
+import 'package:edtech/features/courses/presentation/pages/upload_video_page.dart';
+import 'package:edtech/features/home/presentation/pages/main_nav_shell.dart';
 import 'package:edtech/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart';
 import 'package:edtech/features/profile/edit/presentation/profile_editing_page.dart';
 import 'package:edtech/features/profile/mentor/presentation/pages/mentor_profile_page.dart';
@@ -32,6 +35,9 @@ class AppRoutes {
   static const String fullScreenImage = '/full-screen-image';
   static const String uploadVidoePage = '/upload-video-page';
   static const String uploadCoursePage ='/upload-course-page';
+  static const String courseDetails = '/course-details';
+  static const String enrolledCourse = '/enrolled-course';
+  static const String paymentSuccess = '/payment-success';
 
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -68,6 +74,12 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_)=> const UploadVideoPage());
       case uploadCoursePage:
         return MaterialPageRoute(builder: (_)=> const UploadCoursePage());
+      case courseDetails:
+        return MaterialPageRoute(builder: (_) => const CourseDetailsPage());
+      case enrolledCourse:
+        return MaterialPageRoute(builder: (_) => const EnrolledCoursePage());
+      case paymentSuccess:
+        return MaterialPageRoute(builder: (_) => const PaymentSuccessPage());
       case fullScreenImage:
         final args = settings.arguments as Map<String, dynamic>;
         final imageUrl = args['imageUrl'] as String;

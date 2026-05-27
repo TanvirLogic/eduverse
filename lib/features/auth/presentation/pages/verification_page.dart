@@ -3,8 +3,8 @@ import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/email_verification_provider.dart';
-import '../widgets/app_back_button.dart';
-import '../widgets/auth_button.dart';
+import '../../../../global/core/widgets/app_back_button.dart';
+import '../../../../global/core/widgets/auth_button.dart';
 
 /// Page for email verification after registration.
 /// Uses [EmailVerificationProvider] for verify/resend/timer logic.

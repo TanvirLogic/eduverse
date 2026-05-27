@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
-import '../widgets/auth_button.dart';
-import '../widgets/app_back_button.dart';
+import '../../../../global/core/widgets/auth_button.dart';
+import '../../../../global/core/widgets/app_back_button.dart';
 import '../widgets/custom_text_field.dart';
 
 class RegisterPage extends StatefulWidget {

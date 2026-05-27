@@ -3,7 +3,7 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
-import '../widgets/auth_button.dart';
+import '../../../../global/core/widgets/auth_button.dart';
 
 class PasswordSuccessPage extends StatelessWidget {
   const PasswordSuccessPage({super.key});

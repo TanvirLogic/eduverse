@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
-import '../widgets/auth_button.dart';
+import '../../../../global/core/widgets/auth_button.dart';
 import '../widgets/custom_text_field.dart';
 
 class LoginPage extends StatefulWidget {
@@ -131,7 +131,7 @@ class _AppLogo extends StatelessWidget {
       child: Container(
         height: 80,
         width: 80,
-        child: Image.asset(Images.appIcon),
+        child: Image.asset(Images.eduverseLogo, fit: BoxFit.contain, filterQuality: FilterQuality.high),
       ),
     );
   }

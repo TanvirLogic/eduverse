@@ -43,7 +43,7 @@ class _SplashPageState extends State<SplashPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(Images.splash, width: 200, height: 200),
+            Image.asset(Images.eduverseP, width: 200, height: 200, fit: BoxFit.contain, filterQuality: FilterQuality.high),
             const SizedBox(height: 24),
 
           ],
