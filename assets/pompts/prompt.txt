@@ -24,3 +24,33 @@ Implement a [feature name] feature.
 API: POST /path
 Request: { "field": "value" }
 Response: { "success": true, "data": { ... } }
+
+
+
+
+
+When you want to add a feature:
+
+"Implement X. Read AI_CODING_GUIDE.md and project_performance_planner.md before starting."
+
+This ensures I follow your architecture, patterns, and performance rules.
+
+When the backend is ready:
+
+"The /profile/me endpoint now returns real data. Wire it up — remove mock data, follow the existing pattern in [file]."
+
+For bug fixes:
+
+"Bug: when I tap X on Y page, it crashes/shows wrong data. Here's the error: [paste it]."
+
+For refactoring:
+
+"Refactor X file to match the Y pattern. Read AI_CODING_GUIDE.md first."
+
+How to Grow the Project
+Phase	What to do
+Now	Point me at any page in the planner's quick-wins table (e.g. "fix image caching")
+Adding features	Give me a feature name + which page it goes on + the API spec if available
+Backend integration	Hand me the endpoint URL + response JSON + the page to wire it into
+Polish	"Add shimmer loading to StudentProfilePage" / "Fix the rebuild in register_page"
+Always include "Read AI_CODING_GUIDE.md" and I'll follow your exact patterns.

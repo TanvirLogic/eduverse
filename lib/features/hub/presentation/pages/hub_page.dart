@@ -1,14 +1,94 @@
+import 'package:edtech/features/auth/presentation/providers/auth_provider.dart';
+import 'package:edtech/features/profile/mentor/presentation/providers/mentor_profile_provider.dart';
+import 'package:edtech/features/profile/student/domain/entities/user_profile_entity.dart';
+import 'package:edtech/features/profile/student/presentation/providers/student_profile_provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:edtech/global/core/constants/text/text_color.dart';
+import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 
-class HubPage extends StatelessWidget {
+class HubPage extends StatefulWidget {
   const HubPage({super.key});
+
+  @override
+  State<HubPage> createState() => _HubPageState();
+}
+
+class _HubPageState extends State<HubPage> {
+  bool _fetchTriggered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchProfile());
+  }
+
+  Future<void> _fetchProfile() async {
+    if (_fetchTriggered) return;
+    _fetchTriggered = true;
+
+    final role = await context.read<AuthProvider>().getUserRole();
+    if (role == 'MENTOR') {
+      context.read<MentorProfileProvider>().fetchProfile();
+    } else {
+      context.read<StudentProfileProvider>().fetchProfile();
+    }
+  }
+
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Logout',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      // Clear all cached profile state so the next session starts fresh
+      context.read<StudentProfileProvider>().clearProfile();
+      context.read<MentorProfileProvider>().clearProfile();
+      _fetchTriggered = false;
+
+      await context.read<AuthProvider>().logout();
+      if (context.mounted) {
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          AppRoutes.login,
+          (_) => false,
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = cs.brightness == Brightness.dark;
+    final profile = context.watch<StudentProfileProvider>().profile ??
+        context.watch<MentorProfileProvider>().profile;
+
+    // After logout → re-login, the HubPage widget is alive (IndexedStack) so
+    // initState won't re-run.  Schedule a fetch now if no profile was loaded.
+    if (profile == null && !_fetchTriggered) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fetchProfile());
+    }
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -17,14 +97,23 @@ class HubPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _HubHeader(cs: cs, isDark: isDark),
+            _HubHeader(cs: cs, isDark: isDark, profile: profile),
             const SizedBox(height: 16),
             _SettingsGroupCard(
               title: 'General Settings',
               cs: cs,
               isDark: isDark,
               children: [
-                _MenuRowTile(icon: Icons.person_outline_rounded, label: 'Profile Details', cs: cs, isDark: isDark),
+                _MenuRowTile(
+                  icon: Icons.person_outline_rounded,
+                  label: 'Profile Details',
+                  onTap: () => AppRoutes.navigateToProfile(
+                    context,
+                    profile?.role ?? 'STUDENT',
+                  ),
+                  cs: cs,
+                  isDark: isDark,
+                ),
                 _MenuRowTile(icon: Icons.lock_open_outlined, label: 'Password & Security', cs: cs, isDark: isDark),
               ],
             ),
@@ -45,9 +134,16 @@ class HubPage extends StatelessWidget {
               cs: cs,
               isDark: isDark,
               children: [
-                _ToggleRowTile(icon: Icons.dark_mode_outlined, label: 'Dark Mode', initialValue: false, cs: cs, isDark: isDark),
-                _ToggleRowTile(icon: Icons.notifications_none_rounded, label: 'Notification', initialValue: true, cs: cs, isDark: isDark),
-                _ToggleRowTile(icon: Icons.mail_outline_rounded, label: 'Email Notification', initialValue: false, cs: cs, isDark: isDark),
+                _ToggleRowTile(
+                  icon: Icons.dark_mode_outlined,
+                  label: 'Dark Mode',
+                  value: context.watch<ThemeProvider>().isDarkMode,
+                  onChanged: (_) => context.read<ThemeProvider>().toggleTheme(),
+                  cs: cs,
+                  isDark: isDark,
+                ),
+                _ToggleRowTile(icon: Icons.notifications_none_rounded, label: 'Notification', value: true, cs: cs, isDark: isDark),
+                _ToggleRowTile(icon: Icons.mail_outline_rounded, label: 'Email Notification', value: false, cs: cs, isDark: isDark),
               ],
             ),
             const SizedBox(height: 16),
@@ -62,7 +158,11 @@ class HubPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 32),
-            _LogoutButton(cs: cs, isDark: isDark),
+            _LogoutButton(
+              cs: cs,
+              isDark: isDark,
+              onPressed: () => _showLogoutDialog(context),
+            ),
             const SizedBox(height: 16),
           ],
         ),
@@ -74,11 +174,22 @@ class HubPage extends StatelessWidget {
 class _HubHeader extends StatelessWidget {
   final ColorScheme cs;
   final bool isDark;
+  final UserProfileEntity? profile;
 
-  const _HubHeader({required this.cs, required this.isDark});
+  const _HubHeader({required this.cs, required this.isDark, this.profile});
+
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final name = profile?.name ?? 'User';
+    final avatarUrl = profile?.avatarUrl;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
       child: Row(
@@ -88,7 +199,7 @@ class _HubHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Good Morning',
+                  _greeting,
                   style: GoogleFonts.urbanist(
                     fontSize: 13,
                     color: cs.onSurface.withValues(alpha: 0.6),
@@ -97,7 +208,7 @@ class _HubHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Md Maruf Hassan',
+                  name,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w500,
                     fontSize: 20,
@@ -110,9 +221,17 @@ class _HubHeader extends StatelessWidget {
           CircleAvatar(
             radius: 24,
             backgroundColor: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
-            backgroundImage: const NetworkImage(
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=150',
-            ),
+            backgroundImage: avatarUrl != null ? CachedNetworkImageProvider(avatarUrl) : null,
+            child: avatarUrl == null
+                ? Text(
+                    name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                    style: GoogleFonts.urbanist(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
+                  )
+                : null,
           ),
         ],
       ),
@@ -238,14 +357,16 @@ class _MenuRowTile extends StatelessWidget {
 class _ToggleRowTile extends StatefulWidget {
   final IconData icon;
   final String label;
-  final bool initialValue;
+  final bool? value;
+  final ValueChanged<bool>? onChanged;
   final ColorScheme cs;
   final bool isDark;
 
   const _ToggleRowTile({
     required this.icon,
     required this.label,
-    required this.initialValue,
+    this.value,
+    this.onChanged,
     required this.cs,
     required this.isDark,
   });
@@ -257,10 +378,12 @@ class _ToggleRowTile extends StatefulWidget {
 class _ToggleRowTileState extends State<_ToggleRowTile> {
   late bool _toggle;
 
+  bool get _effectiveValue => widget.onChanged != null ? (widget.value ?? false) : _toggle;
+
   @override
   void initState() {
     super.initState();
-    _toggle = widget.initialValue;
+    _toggle = widget.value ?? false;
   }
 
   @override
@@ -288,10 +411,15 @@ class _ToggleRowTileState extends State<_ToggleRowTile> {
           Transform.scale(
             scale: 0.85,
             child: Switch.adaptive(
-              value: _toggle,
+              value: _effectiveValue,
               activeColor: TextColor.appColor,
               activeTrackColor: TextColor.appColor.withValues(alpha: 0.2),
-              onChanged: (value) => setState(() => _toggle = value),
+              onChanged: (value) {
+                widget.onChanged?.call(value);
+                if (widget.onChanged == null) {
+                  setState(() => _toggle = value);
+                }
+              },
             ),
           ),
         ],
@@ -303,13 +431,14 @@ class _ToggleRowTileState extends State<_ToggleRowTile> {
 class _LogoutButton extends StatelessWidget {
   final ColorScheme cs;
   final bool isDark;
+  final VoidCallback? onPressed;
 
-  const _LogoutButton({required this.cs, required this.isDark});
+  const _LogoutButton({required this.cs, required this.isDark, this.onPressed});
 
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
-      onPressed: () {},
+      onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
         backgroundColor: const Color(0xFFFEF2F2),

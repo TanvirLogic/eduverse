@@ -196,6 +196,8 @@ class _OtpBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final inputFill = Theme.of(context).inputDecorationTheme.fillColor;
     return SizedBox(
       width: 44,
       height: 56,
@@ -206,9 +208,22 @@ class _OtpBox extends StatelessWidget {
         keyboardType: TextInputType.number,
         maxLength: 1,
         onChanged: onChanged,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           counterText: "",
           contentPadding: EdgeInsets.zero,
+          filled: true,
+          fillColor: inputFill,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: cs.primary, width: 2),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );
@@ -226,19 +241,8 @@ class _ResendTimer extends StatelessWidget {
           child: GestureDetector(
             onTap: provider.canResendCode
                 ? () async {
-                    // Start timer locally
                     provider.startResendTimer();
-
-                    // Trigger the resend API call (forgotPassword acts as resend)
                     await provider.forgotPassword(provider.resetEmail ?? "");
-
-                    if (context.mounted) {
-                      if (provider.errorMessage != null) {
-                        ToastService.showError(provider.errorMessage!);
-                      } else {
-                        ToastService.showSuccess("Reset code resent!");
-                      }
-                    }
                   }
                 : null,
             child: Text(

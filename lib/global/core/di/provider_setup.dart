@@ -42,6 +42,7 @@ import '../../../features/auth/presentation/providers/password_reset_provider.da
 import '../services/app_preferences.dart';
 import '../services/auth_http_client.dart';
 import '../services/token_service.dart';
+import '../theme/theme_provider.dart';
 import '../../../features/auth/data/services/google_sign_in_service.dart';
 
 /// Centralized provider setup for Dependency Injection and State Management.
@@ -189,6 +190,8 @@ class ProviderSetup {
   ];
 
   static final List<SingleChildWidget> _uiProviders = [
+    // ── ThemeProvider: dark mode toggle with SharedPreferences persistence ──
+    ChangeNotifierProvider(create: (_) => ThemeProvider()),
     // ── AuthProvider: login, register, logout, Google sign-in, token refresh ──
     ChangeNotifierProvider(
       create: (context) => AuthProvider(

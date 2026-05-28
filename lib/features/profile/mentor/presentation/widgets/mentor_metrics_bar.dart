@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../../global/core/constants/images/images.dart';
-import '../../../../../global/core/constants/text/text_color.dart';
 
 /// Metrics bar showing video count, course count, and location.
 class MentorMetricsBar extends StatelessWidget {
@@ -19,6 +18,7 @@ class MentorMetricsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -26,17 +26,17 @@ class MentorMetricsBar extends StatelessWidget {
           Images.video_icon,
           width: 16,
           height: 16,
-          colorFilter: const ColorFilter.mode(
-            Color(0xFF2563EB),
+          colorFilter: ColorFilter.mode(
+            cs.primary,
             BlendMode.srcIn,
           ),
         ),
         const SizedBox(width: 4),
         Text(
           '$videoCount Video',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: TextColor.primaryTextColor,
+            color: cs.onSurface,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -45,17 +45,17 @@ class MentorMetricsBar extends StatelessWidget {
           Images.book_icon,
           width: 16,
           height: 16,
-          colorFilter: const ColorFilter.mode(
-            Color(0xFF2563EB),
+          colorFilter: ColorFilter.mode(
+            cs.primary,
             BlendMode.srcIn,
           ),
         ),
         const SizedBox(width: 4),
         Text(
           '$courseCount Course',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: TextColor.primaryTextColor,
+            color: cs.onSurface,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -65,17 +65,17 @@ class MentorMetricsBar extends StatelessWidget {
             Images.location,
             width: 16,
             height: 16,
-            colorFilter: const ColorFilter.mode(
-              Color(0xFF2563EB),
+            colorFilter: ColorFilter.mode(
+              cs.primary,
               BlendMode.srcIn,
             ),
           ),
           const SizedBox(width: 4),
           Text(
             location!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: TextColor.primaryTextColor,
+              color: cs.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),

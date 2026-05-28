@@ -112,15 +112,17 @@ class AuthRemoteDataSourceImpl extends BaseRemoteDataSource
 
   @override
   Future<void> forgotPassword(String email) async {
-    await post(AuthEndpoints.forgotPassword, body: {'email': email});
+    final body = await post(AuthEndpoints.forgotPassword, body: {'email': email});
+    extractData(body);
   }
 
   @override
   Future<void> verifyResetOtp(String email, String code) async {
-    await post(
+    final body = await post(
       AuthEndpoints.verifyResetOtp,
       body: {'email': email, 'code': code},
     );
+    extractData(body);
   }
 
   @override
@@ -129,10 +131,11 @@ class AuthRemoteDataSourceImpl extends BaseRemoteDataSource
     String code,
     String newPassword,
   ) async {
-    await post(
+    final body = await post(
       AuthEndpoints.resetPassword,
-      body: {'email': email, 'code': code, 'password': newPassword},
+      body: {'email': email, 'code': code, 'newPassword': newPassword},
     );
+    extractData(body);
   }
 
   @override

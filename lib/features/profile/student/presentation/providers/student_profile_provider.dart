@@ -47,6 +47,15 @@ class StudentProfileProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears cached profile data. Called on logout so stale data from a previous
+  /// session doesn't leak into the next login.
+  void clearProfile() {
+    _profile = null;
+    _errorMessage = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   /// Update the cached profile with fresh data after a successful edit.
   ///
   /// Called by [EditProfilePage] after the save API call completes, so that

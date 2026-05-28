@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../domain/entities/user_profile_entity.dart';
@@ -232,7 +233,7 @@ class _VideoCard extends StatelessWidget {
             if (_isVideoUrl(video.image))
               const ColoredBox(color: Color(0xFF374151))
             else
-              Image.network(video.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF374151))),
+              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF374151))),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

@@ -107,7 +107,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final List<_SocialLinkEntry> _socialLinks = [];
 
   // 3. Gender state
-  String? _selectedGender; // "1" = Male, "0" = Female
+  String? _selectedGender; // "Male" or "Female" — stored as label for dropdown
 
   // 4. Username validation error (red sms)
   String? _usernameError;
@@ -142,7 +142,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _countryController = TextEditingController(text: profile?.country ?? '');
 
     if (profile?.gender != null) {
-      _selectedGender = profile!.gender.toString();
+      _selectedGender = profile!.gender == 1 ? 'Male' : 'Female';
     }
 
     // Pre-fill existing social links — now uses SocialLink objects directly
@@ -216,16 +216,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
       country: _countryController.text.trim().isNotEmpty
           ? _countryController.text.trim()
           : null,
-      gender: _selectedGender,
-      socialLinks: _socialLinks
-          .map((entry) {
-            return SocialLinkParam(
-              platform: entry.platformController.text.trim(),
-              url: entry.urlController.text.trim(),
-            );
-          })
-          .where((link) => link.platform.isNotEmpty || link.url.isNotEmpty)
-          .toList(),
+      gender: _selectedGender != null
+          ? (_selectedGender == 'Male' ? '1' : '0')
+          : null,
+      socialLinks: () {
+        final links = _socialLinks
+            .map((entry) {
+              return SocialLinkParam(
+                platform: entry.platformController.text.trim(),
+                url: entry.urlController.text.trim(),
+              );
+            })
+            .where((link) => link.platform.isNotEmpty || link.url.isNotEmpty)
+            .toList();
+        return links.isEmpty ? null : links;
+      }(),
     );
 
     await provider.updateProfile(params);
@@ -623,8 +628,8 @@ class GenderSelectModule extends StatelessWidget {
                 ),
               ),
               items: const [
-                DropdownMenuItem(value: "1", child: Text("Male")),
-                DropdownMenuItem(value: "0", child: Text("Female")),
+                DropdownMenuItem(value: "Male", child: Text("Male")),
+                DropdownMenuItem(value: "Female", child: Text("Female")),
               ],
               onChanged: onChanged,
               style: TextStyle(

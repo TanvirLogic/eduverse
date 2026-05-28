@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 /// Full-screen image viewer for avatars and cover photos.
@@ -44,72 +45,36 @@ class _FullScreenImageViewerState extends State<FullScreenImageViewer> {
               child: widget.heroTag != null
                   ? Hero(
                       tag: widget.heroTag!,
-                      child: Image.network(
-                        widget.imageUrl,
+                      child: CachedNetworkImage(
+                        imageUrl: widget.imageUrl,
                         fit: BoxFit.contain,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Center(
-                            child: CircularProgressIndicator(
-                              value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                  : null,
-                              color: Colors.white70,
-                            ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.white54,
-                                size: 48,
-                              ),
-                              SizedBox(height: 12),
-                              Text(
-                                'Failed to load image',
-                                style: TextStyle(color: Colors.white54),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    )
-                  : Image.network(
-                      widget.imageUrl,
-                      fit: BoxFit.contain,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Center(
-                          child: CircularProgressIndicator(
-                            value: loadingProgress.expectedTotalBytes != null
-                                ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                : null,
-                            color: Colors.white70,
-                          ),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Column(
+                        placeholder: (context, url) => const Center(
+                          child: CircularProgressIndicator(color: Colors.white70),
+                        ),
+                        errorWidget: (context, url, error) => const Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.broken_image_outlined,
-                              color: Colors.white54,
-                              size: 48,
-                            ),
+                            Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
                             SizedBox(height: 12),
-                            Text(
-                              'Failed to load image',
-                              style: TextStyle(color: Colors.white54),
-                            ),
+                            Text('Failed to load image', style: TextStyle(color: Colors.white54)),
                           ],
-                        );
-                      },
+                        ),
+                      ),
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: widget.imageUrl,
+                      fit: BoxFit.contain,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(color: Colors.white70),
+                      ),
+                      errorWidget: (context, url, error) => const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+                          SizedBox(height: 12),
+                          Text('Failed to load image', style: TextStyle(color: Colors.white54)),
+                        ],
+                      ),
                     ),
             ),
           ),

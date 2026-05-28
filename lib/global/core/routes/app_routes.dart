@@ -39,6 +39,12 @@ class AppRoutes {
   static const String enrolledCourse = '/enrolled-course';
   static const String paymentSuccess = '/payment-success';
 
+  /// Navigates to the correct profile page based on [role] ("STUDENT" or "MENTOR").
+  /// Call from any page that needs to show the user's own profile.
+  static Future<void> navigateToProfile(BuildContext context, String role) {
+    final route = role == 'MENTOR' ? mentorProfilePage : profilePage;
+    return Navigator.pushNamed(context, route);
+  }
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {

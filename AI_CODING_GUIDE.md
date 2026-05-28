@@ -1,6 +1,8 @@
 # AI Coding Guide — Eduverse (edtech) Project
 
 > **Purpose**: Give this file to any AI (including me) before asking them to add a feature or implement an API. It explains the project's architecture, patterns, and conventions so the AI can code correctly from the start.
+>
+> **Also read**: [`project_performance_planner.md`](project_performance_planner.md) — performance optimization guide, API integration patterns, and anti-patterns to avoid.
 
 ---
 
@@ -30,16 +32,18 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Image Cropper | `image_cropper` |
 | Dotted Border | `dotted_border` |
 | Theme Colors | `Theme.of(context).colorScheme` via `cs` shorthand; global `InputDecorationTheme` in [`app_theme.dart`](lib/global/core/theme/app_theme.dart); scaffold bg: `#FCFCFD` (light), input fill: `Colors.white` (light) / `#1F2937` (dark), border: `#EFEFF0` |
+| Dark Mode | [`ThemeProvider`](lib/global/core/theme/theme_provider.dart) — `ChangeNotifier` that persists to `SharedPreferences`, wired via `Consumer` in `main.dart` setting `themeMode` on `MaterialApp` |
 
-### 8 Focused Providers (Refactored from Monolith)
+### 9 Focused Providers (Refactored from Monolith)
 
 | Provider | File | Responsibilities |
 |----------|------|-----------------|
+| `ThemeProvider` | [`theme_provider.dart`](lib/global/core/theme/theme_provider.dart) | Dark mode toggle with `SharedPreferences` persistence; exposes `themeMode` / `isDarkMode`; registered first in `_uiProviders`; consumed via `Consumer<ThemeProvider>` in `main.dart` to set `themeMode` on `MaterialApp` |
 | `AuthProvider` | [`auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Login, register, logout, Google sign-in, token refresh, password visibility |
 | `EmailVerificationProvider` | [`email_verification_provider.dart`](lib/features/auth/presentation/providers/email_verification_provider.dart) | Verify email, resend code, 30s cooldown timer |
 | `PasswordResetProvider` | [`password_reset_provider.dart`](lib/features/auth/presentation/providers/password_reset_provider.dart) | Forgot password, verify reset OTP, reset password, 30s timer |
-| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint; videos come from API directly (no dummy injection) |
-| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student); exposes `refreshProfile()` for edit-then-sync; videos come from API directly (no dummy injection) |
+| `StudentProfileProvider` | [`student_profile_provider.dart`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) | Fetch student profile from `profile/me` endpoint; exposes `clearProfile()` for logout state reset; videos come from API directly (no dummy injection) |
+| `MentorProfileProvider` | [`mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | Fetch mentor profile from `profile/me` endpoint (shared endpoint with student); exposes `refreshProfile()` for edit-then-sync and `clearProfile()` for logout; videos come from API directly (no dummy injection) |
 | `EditProfileProvider` | [`edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Update profile fields (name, username, bio, social links, etc.) via `profile/update` endpoint (PUT) |
 | `EditProfilePage` | [`profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Reads profile data from **both** `StudentProfileProvider` and `MentorProfileProvider` (fallback chain) to pre-fill form fields — works regardless of which profile page navigated to it |
 | `AvatarUploadProvider` | [`avatar_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/avatar_upload_provider.dart) | Complete 5-step avatar upload flow: `pickImage()` (full phone quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop with dotted_border guide, 1:1 square, 1024×1024, quality 95) → `uploadAvatarFromFile()` → get presigned S3 URL → streamed S3 upload (64KB chunks) → confirm; try-catch wrapping around pick/crop prevents OOM crashes; **re-entry guard** (`_isCropping` flag) prevents native Android `IllegalStateException: Reply already submitted` caused by double-tap; configurable upload timeout (120s); `onUploadSuccess` callback pattern for syncing updated avatar URL back to profile providers |
@@ -66,8 +70,18 @@ lib/
 │   │   └── presentation/
 │   │       ├── pages/                # login, register, verification, etc.
 │   │       ├── providers/            # AuthProvider, EmailVerificationProvider, PasswordResetProvider
-│   │       └── widgets/              # CustomTextField, AuthButton
-│   ├── home/                         # Home screen
+│   │       └── widgets/              # CustomTextField (AuthButton & AppBackButton moved to global)
+│   ├── hub/                          # Hub/Settings tab (index 3 in MainNavShell)
+│   │   └── presentation/
+│   │       └── pages/                # hub_page.dart (StatefulWidget, fetches profile on init)
+│   ├── social/                       # Social feed tab (index 0 in MainNavShell)
+│   │   └── presentation/
+│   │       └── pages/                # social_page.dart
+│   ├── courses/                      # Courses tab + course details
+│   │   └── presentation/
+│   │       ├── pages/                # courses_page.dart, course_details_page.dart, enrolled_course_page.dart
+│   │       └── widgets/              # course_expandable_container.dart, lesson_row_tile.dart, etc.
+│   ├── home/                         # MainNavShell + bottom nav hosting
 │   ├── splash/                       # Splash page (auto-login via token refresh)
 │   ├── profile/
 │   │   ├── avatar/                   # Shared avatar & cover upload feature (used by both student & mentor)
@@ -116,7 +130,7 @@ lib/
 └── global/
     └── core/
         ├── config/                   # AppConfig (baseUrl, googleClientId, requestTimeout)
-        ├── constants/ images/        # Image asset paths
+        ├── constants/                # TextColor, Images, etc.
         ├── data/                     # Shared base classes
         │   ├── base_remote_data_source.dart  # BaseRemoteDataSource with post()/get()/put()/extractData()
         │   └── base_repository.dart          # BaseRepository mixin with safeCall<T>()
@@ -124,7 +138,8 @@ lib/
         ├── error/                    # Failure (Equatable), ServerFailure, ValidationFailure, CacheFailure
         ├── routes/                   # AppRoutes (named routes + onGenerateRoute)
         ├── services/                 # AppLogger, ToastService, SecureStorage, AppPreferences, TokenService, AuthHttpClient
-        ├── theme/                    # AppTheme (light + dark, Urbanist font)
+        ├── theme/                    # AppTheme (light + dark), ThemeProvider (dark mode persistence)
+        ├── widgets/                  # Shared global widgets: AuthButton, AppBackButton, DashedBorder, SvgImage
         └── usecase/                  # UseCase<Type, Params> abstract + NoParams
 ```
 
@@ -486,8 +501,13 @@ ProxyProvider<AuthRepository, LoginUseCase>(
 ),
 ```
 
-**Tier 4 — UI Providers** (`ChangeNotifierProvider`): Depend on use cases + services.
+**Tier 4 — UI Providers** (`ChangeNotifierProvider`): Depend on use cases + services. The first entry is always `ThemeProvider` (no deps), followed by feature providers:
+
 ```dart
+// 1. ThemeProvider — no dependencies, registered first for global availability
+ChangeNotifierProvider(create: (_) => ThemeProvider()),
+
+// 2. Feature providers — depend on use cases via Provider.of<>(context, listen: false)
 ChangeNotifierProvider(
   create: (context) => AuthProvider(
     loginUseCase: Provider.of<LoginUseCase>(context, listen: false),
@@ -532,6 +552,21 @@ Widget build(BuildContext context) {
 ```
 
 Example from the actual codebase: [`login_page.dart`](lib/features/auth/presentation/pages/login_page.dart) wraps the password field (depends on `isPasswordObscure`) and login button (depends on `isLoginLoading`) in separate `Consumer<AuthProvider>` widgets.
+
+#### Dual-Provider Watch in HubPage
+
+The [`HubPage`](lib/features/hub/presentation/pages/hub_page.dart) reads profile data from **both** `StudentProfileProvider` and `MentorProfileProvider` using `context.watch` at the top of `build()`. Since HubPage lives in `MainNavShell`'s `IndexedStack`, it stays alive and watches both providers for changes:
+
+```dart
+final profile = context.watch<StudentProfileProvider>().profile ??
+    context.watch<MentorProfileProvider>().profile;
+```
+
+**Role-aware fetching**: The initial fetch uses `AuthProvider.getUserRole()` to decide which provider to call — `MentorProfileProvider` for MENTOR, `StudentProfileProvider` for STUDENT. This prevents fetching a mentor's data into the student provider (and vice versa).
+
+**Re-fetch on re-login**: After logout → re-login, `initState` does NOT re-run (IndexedStack). A check in `build()` schedules a `_fetchProfile()` callback via `addPostFrameCallback` when `profile == null && !_fetchTriggered`.
+
+This means the entire HubPage rebuilds when either provider updates. For a page this small, the overhead is acceptable — the alternative (wrapping only the header in `Consumer`) adds complexity without measurable benefit. When the page grows, consider scoping the watch to just `_HubHeader`.
 
 ### 4.10 Edit-Then-Sync Pattern — Syncing Provider State After Edits
 
@@ -641,7 +676,7 @@ request.send()  →  isAuthEndpoint?  →  YES → _inner.send() (skip)
 
 ### 4.12 Role-Based Routing Pattern
 
-The app supports two user roles (`STUDENT` / `MENTOR`) and routes users to the correct profile page after login or splash auto-login.
+The app supports two user roles (`STUDENT` / `MENTOR`) and navigates to the correct profile page based on the role.
 
 **Architecture**:
 
@@ -649,18 +684,23 @@ The app supports two user roles (`STUDENT` / `MENTOR`) and routes users to the c
 2. **Role mapping** — The login API returns `role` as a String (`"STUDENT"` or `"MENTOR"`). [`UserModel.fromJson()`](lib/features/auth/data/models/user_model.dart:359) maps it to `int` (0 = STUDENT, 1 = MENTOR). [`UserEntity`](lib/features/auth/domain/entities/user_entity.dart) exposes `isMentor` / `isStudent` getters.
 3. **Proxy layer** — [`TokenService`](lib/global/core/services/token_service.dart) exposes `saveUserRole()`, `getUserRole()`, and `clearUserRole()` as convenience methods (delegating to `SecureStorage`), so providers never import `SecureStorage` directly.
 4. **Saving on auth success** — [`AuthProvider._saveUserRole()`](lib/features/auth/presentation/providers/auth_provider.dart) saves the role immediately after login, register, or Google sign-in completes successfully. [`AuthProvider.logout()`](lib/features/auth/presentation/providers/auth_provider.dart:261) calls `tokenService.clearUserRole()`.
-5. **Routing decision** — Both [`SplashPage`](lib/features/splash/presentation/screens/splash_page.dart) (after `tryRefreshToken()`) and [`LoginPage`](lib/features/auth/presentation/pages/login_page.dart) (after successful login) call `authProvider.getUserRole()` and navigate accordingly:
-   - `role == 'MENTOR'` > `AppRoutes.mentorProfilePage`
-   - `role == 'STUDENT'` > `AppRoutes.profilePage`
+5. **Navigation helper** — [`AppRoutes.navigateToProfile()`](lib/global/core/routes/app_routes.dart) is a static helper that pushes `/profile` for `"STUDENT"` or `/mentor-profile` for `"MENTOR"`:
 
 ```dart
-// In splash_page.dart — after tryRefreshToken() succeeds:
-final role = await authProvider.getUserRole();
-if (role == 'MENTOR') {
-  Navigator.pushReplacementNamed(context, AppRoutes.mentorProfilePage);
-} else {
-  Navigator.pushReplacementNamed(context, AppRoutes.profilePage);
+static Future<void> navigateToProfile(BuildContext context, String role) {
+  final route = role == 'MENTOR' ? mentorProfilePage : profilePage;
+  return Navigator.pushNamed(context, route);
 }
+```
+
+6. **Routing decision** — After login/splash, the app navigates to `AppRoutes.home` (`MainNavShell`). The HubPage inside it reads the user's role and navigates to the correct profile:
+
+```dart
+// In hub_page.dart — Profile Details tap:
+onTap: () => AppRoutes.navigateToProfile(
+  context,
+  profile?.role ?? 'STUDENT',
+),
 ```
 
 **`AuthProvider.getUserRole()` fallback logic**:
@@ -1040,8 +1080,56 @@ Key details:
 - **Native crash prevention**: Both providers use a `_isCropping` re-entry guard in `pickImage()` — set to `true` before the picker opens, reset to `false` in all exit paths (success/cancel/error). The guard is checked at the top of `pickImage()` to silently reject double-taps. Additionally, `uploadAvatarFromFile()` / `uploadCoverFromFile()` reset `_isCropping = false` before setting `_isLoading = true`, preventing the native Android `IllegalStateException: Reply already submitted` when transitioning from the custom crop screen to the upload pipeline. The native `ImageCropperDelegate.java` has also been patched with a try-catch around `pendingResult.success(null)` as a last-resort defense (re-apply after `flutter pub upgrade`).
 - The `_streamUpload()` method in both providers uses 64KB chunks with `Future.delayed(8ms)` to yield to the event loop, enabling smooth UI updates while keeping uploads fast.
 
+### 4.17 ThemeProvider Pattern (Dark Mode Persistence)
+
+[`ThemeProvider`](lib/global/core/theme/theme_provider.dart) is a `ChangeNotifier` that persists the user's dark mode preference to `SharedPreferences`. It is the **first** provider registered in `_uiProviders` so it's available to all downstream widgets.
+
+```dart
+// theme_provider.dart (simplified)
+class ThemeProvider extends ChangeNotifier {
+  static const String _keyDarkMode = 'dark_mode';
+  ThemeMode _themeMode = ThemeMode.light;
+
+  ThemeMode get themeMode => _themeMode;
+  bool get isDarkMode => _themeMode == ThemeMode.dark;
+
+  ThemeProvider() { _loadTheme(); }
+
+  Future<void> _loadTheme() async { /* read from SharedPreferences */ }
+  Future<void> toggleTheme() async { /* flip + persist + notify */ }
+}
+```
+
+**Wiring in main.dart** (the `MaterialApp` is wrapped in `Consumer<ThemeProvider>`):
+
+```dart
+Consumer<ThemeProvider>(
+  builder: (context, themeProvider, _) => MaterialApp(
+    theme: AppTheme.lightTheme,
+    darkTheme: AppTheme.darkTheme,
+    themeMode: themeProvider.themeMode,
+  ),
+)
+```
+
+**Usage in HubPage** — the Dark Mode toggle reads `isDarkMode` from the provider and calls `toggleTheme()` on change. The `_ToggleRowTile` widget supports both **controlled** (with `value` + `onChanged`) and **uncontrolled** (local `setState`) modes:
+
+```dart
+_ToggleRowTile(
+  icon: Icons.dark_mode_outlined,
+  label: 'Dark Mode',
+  value: context.watch<ThemeProvider>().isDarkMode,
+  onChanged: (_) => context.read<ThemeProvider>().toggleTheme(),
+  cs: cs,
+  isDark: isDark,
+),
+```
+
+When `onChanged` is non-null, the tile is controlled — it reads `value` externally and calls `onChanged` on toggle. When `onChanged` is null (e.g., Notification, Email toggles), it uses local `setState` for internal state.
+
 ---
 
+---
 
 Registered in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart) following the 4-tier pattern:
 
@@ -1102,6 +1190,127 @@ MentorHeroBanner(
   onEdit: () => Navigator.pushNamed(context, AppRoutes.editProfilePage),
 );
 ```
+
+---
+
+### 4.18 Logout Clear Pattern — Preventing Stale Provider State Across Logins
+
+Providers registered at the app level (in `provider_setup.dart`) **persist across logins** because they sit above the Navigator in the widget tree. When user A (STUDENT) logs out and user B (MENTOR) logs in, cached providers like `StudentProfileProvider` still hold user A's profile, causing stale data leaks (wrong name/avatar in HubPage).
+
+**The fix**: Clear all cached provider state on logout, then re-fetch on the next login.
+
+#### Step 1: Expose `clearProfile()` on cached-data providers
+
+```dart
+// In StudentProfileProvider / MentorProfileProvider:
+void clearProfile() {
+  _profile = null;
+  _errorMessage = null;
+  _isLoading = false;
+  notifyListeners();
+}
+```
+
+Both [`StudentProfileProvider`](lib/features/profile/student/presentation/providers/student_profile_provider.dart) and [`MentorProfileProvider`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) expose this method.
+
+#### Step 2: Clear on logout (in HubPage)
+
+```dart
+// In HubPage's logout handler — before calling AuthProvider.logout():
+context.read<StudentProfileProvider>().clearProfile();
+context.read<MentorProfileProvider>().clearProfile();
+_fetchTriggered = false;           // allow re-fetch on next login
+
+await context.read<AuthProvider>().logout();
+// ... navigate to login
+```
+
+#### Step 3: Role-aware re-fetch on next login
+
+Because HubPage lives in an `IndexedStack`, `initState` does NOT re-run after logout → re-login. A re-fetch trigger is added in `build()`:
+
+```dart
+@override
+Widget build(BuildContext context) {
+  final profile = context.watch<StudentProfileProvider>().profile ??
+      context.watch<MentorProfileProvider>().profile;
+
+  if (profile == null && !_fetchTriggered) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchProfile());
+  }
+  // ...
+}
+```
+
+Where `_fetchProfile()` uses `AuthProvider.getUserRole()` to decide which provider to call:
+
+```dart
+Future<void> _fetchProfile() async {
+  if (_fetchTriggered) return;
+  _fetchTriggered = true;
+
+  final role = await context.read<AuthProvider>().getUserRole();
+  if (role == 'MENTOR') {
+    context.read<MentorProfileProvider>().fetchProfile();
+  } else {
+    context.read<StudentProfileProvider>().fetchProfile();
+  }
+}
+```
+
+Previously it always fetched into `StudentProfileProvider` — correct for STUDENT but wrong for MENTOR (data would go into the wrong provider, and the fallback chain would show stale student data).
+
+### 4.19 OTP Code Input Box Pattern
+
+Both [`VerificationPage`](lib/features/auth/presentation/pages/verification_page.dart) and [`ResetVerificationPage`](lib/features/auth/presentation/pages/reset_verification_page.dart) use six individual `TextField` widgets for OTP entry. Each field has a **visible border** using `OutlineInputBorder`:
+
+```dart
+class _OtpBox extends StatelessWidget {
+  // ...
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final inputFill = Theme.of(context).inputDecorationTheme.fillColor;
+    return SizedBox(
+      width: 44,
+      height: 56,
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        textAlign: TextAlign.center,
+        keyboardType: TextInputType.number,
+        maxLength: 1,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          counterText: "",
+          contentPadding: EdgeInsets.zero,
+          filled: true,
+          fillColor: inputFill,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: cs.primary, width: 2),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+Key details:
+- 6 individual boxes arranged in a `Row` with auto-advancing focus (on entering a digit, focus moves to the next box)
+- A `-` separator between boxes 2 and 3 (`index == 2`)
+- Theme-aware fill color from `InputDecorationTheme`
+- `1` character max per box (`maxLength: 1`)
+- `counterText: ""` hides the built-in character counter
 
 ---
 
@@ -1166,6 +1375,7 @@ The `profile/update` endpoint accepts a `PUT` request (via `BaseRemoteDataSource
 - All top-level fields (`name`, `username`, `profession`, `dob`, `bio`, `country`, `phone`, `gender`) are optional — only provided fields are included in the payload
 - `socialLinks` is an optional array of objects with `platform` (string) and `url` (string) keys
 - `gender` values: `"1"` for Male, `"0"` for Female
+- **API inconsistency**: The `profile/update` endpoint requires `gender` as a `String` (`"1"`/`"0"`), but the `auth/register` endpoint accepts `gender` as `int` (`1`/`0`). The edit page dropdown shows `"Male"`/`"Female"` to the user, then converts to string `"1"`/`"0"` on save. The register page sends the same labels as `int` via `"Male" → 1, "Female" → 0`. The `UserProfileEntity` stores gender as `int?` (API response), so init pre-fill converts `int → label`.
 - `dob` format: `"YYYY-MM-DD"` string
 - Empty optional fields are omitted from the payload entirely (not sent as empty strings)
 
@@ -1610,6 +1820,11 @@ class SessionExpiredFailure extends Failure {
 | `AppRoutes.mentorProfilePage` | `/mentor-profile` | `MentorProfilePage` |
 | `AppRoutes.editProfilePage` | `/edit-profile` | `EditProfilePage` |
 | `AppRoutes.fullScreenImage` | `/full-screen-image` | `FullScreenImageViewer` (args: `{imageUrl: String, heroTag: String?}`) |
+| `AppRoutes.courseDetails` | `/course-details` | `CourseDetailsPage` |
+| `AppRoutes.enrolledCourse` | `/enrolled-course` | `EnrolledCoursePage` |
+| `AppRoutes.paymentSuccess` | `/payment-success` | `PaymentSuccessPage` |
+| `AppRoutes.uploadVidoePage` | `/upload-video-page` | `UploadVideoPage` |
+| `AppRoutes.uploadCoursePage` | `/upload-course-page` | `UploadCoursePage` |
 
 **Role-based routing**: After login or splash auto-login, [`authProvider.getUserRole()`](lib/features/auth/presentation/providers/auth_provider.dart) determines which profile page to navigate to — `AppRoutes.mentorProfilePage` for MENTOR role, `AppRoutes.profilePage` for STUDENT role. See [§4.12](#412-role-based-routing-pattern).
 
@@ -1640,6 +1855,7 @@ Routing is configured in [`main.dart`](lib/main.dart) using `onGenerateRoute: Ap
 | Not handling 401 mid-session (raw `http.Client` without interceptor) | Expired tokens cause silent 401 failures — data sources manually handle Bearer tokens inconsistently, and there's no automatic refresh | Use `AuthHttpClient` (injected via DI) which automatically attaches Bearer tokens, intercepts 401s, refreshes the session, and retries the request; non-auth endpoints never handle tokens manually |
 | Async persistence inside `result.fold()` callback | `dartz`'s `fold()` does NOT await async callbacks. If token/role writes to SecureStorage are inside `fold()`'s success callback as `async` lambdas, the writes are fire-and-forget. The caller navigates to the profile page before tokens are durably stored, so `AuthHttpClient.send()` reads `null` from SecureStorage and sends the request **without a Bearer token**, causing "OperationError" from the server. | **Never put `await`-dependent side effects inside `fold()` callbacks.** Extract the sync result assignment (`_user = user`) inside `fold()`, then move all async persistence (`await _saveTokens()`, `await _saveUserRole()`) **after** `fold()` returns. Guard with `if (_user != null && _errorMessage == null)` to only persist on success. |
 | Edit form fields not pre-filled when navigating from mentor profile page | [`EditProfilePage`](lib/features/profile/edit/presentation/profile_editing_page.dart:47) reads exclusively from `StudentProfileProvider` to pre-fill fields. When a mentor user navigates to the edit page (where `MentorProfileProvider` has data but `StudentProfileProvider` is `null`), all form fields appear empty. | Use a fallback chain: `context.read<StudentProfileProvider>().profile ?? context.read<MentorProfileProvider>().profile` — this reads from whichever provider has the data without requiring a single merged provider. |
+| Sending `int` for `gender` to the `profile/update` endpoint | The register endpoint accepts `int` (`1`/`0`), but the update endpoint expects `String` (`"1"`/`"0"`). Sending `int` causes `"gender must be a string"` error. | Always send `String` `"1"`/`"0"` to `profile/update` via `UpdateProfileParams.gender` (which is `String?`). The edit page converts the dropdown's `"Male"`/`"Female"` labels to string `"1"`/`"0"` on save. The register page is unaffected — its endpoint accepts `int`. |
 
 ---
 
@@ -1777,7 +1993,11 @@ Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 | [`lib/global/core/services/secure_storage.dart`](lib/global/core/services/secure_storage.dart) | Token persistence (static methods) |
 | [`lib/global/core/services/app_preferences.dart`](lib/global/core/services/app_preferences.dart) | SharedPreferences wrapper for email caching |
 | [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Light/dark theme with Urbanist font |
-| [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute; includes `AppRoutes.fullScreenImage` (`/full-screen-image`) extracting `imageUrl` (String) and `heroTag` (String?) from route args for `FullScreenImageViewer` |
+| [`lib/global/core/theme/theme_provider.dart`](lib/global/core/theme/theme_provider.dart) | `ThemeProvider` — dark mode toggle persisted to `SharedPreferences`; registered first in `_uiProviders` |
+| [`lib/global/core/widgets/auth_button.dart`](lib/global/core/widgets/auth_button.dart) | Global gradient button (`0xFF2564EA → 0xFF134BBF`) with loading spinner; moved from auth feature to shared global |
+| [`lib/global/core/widgets/app_back_button.dart`](lib/global/core/widgets/app_back_button.dart) | Global back button with `Icons.keyboard_arrow_left`, `#F5F5F5` light bg; moved from auth feature to shared global |
+| [`lib/global/core/constants/text/text_color.dart`](lib/global/core/constants/text/text_color.dart) | `TextColor` constants: `primaryTextColor = 0xFF2D3748`, `appColor = 0xFF134BBF`, `subTextColor = 0xFF6B7280` |
+| [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute; includes `AppRoutes.fullScreenImage` (`/full-screen-image`) extracting `imageUrl` (String) and `heroTag` (String?) from route args for `FullScreenImageViewer`; exposes `AppRoutes.navigateToProfile(context, role)` static helper for role-based profile navigation |
 | [`lib/features/auth/data/datasources/auth_endpoints.dart`](lib/features/auth/data/datasources/auth_endpoints.dart) | All auth endpoint path constants |
 | [`lib/features/auth/data/datasources/auth_remote_data_source.dart`](lib/features/auth/data/datasources/auth_remote_data_source.dart) | Reference data source extending `BaseRemoteDataSource` with `post()`/`get()`/`put()`/`extractData()` |
 | [`lib/features/auth/data/repositories/auth_repository_impl.dart`](lib/features/auth/data/repositories/auth_repository_impl.dart) | Reference repository using `BaseRepository` mixin with `safeCall<T>()` |
@@ -1809,6 +2029,8 @@ Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 | [`lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart`](lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart) | MentorRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `MentorRemoteDataSource.getProfile()` |
 | [`lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart`](lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart) | GetMentorProfileUseCase — implements `UseCase<UserProfileEntity, NoParams>`; no validation needed (no params) |
 | [`lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | MentorProfileProvider — ChangeNotifier with `fetchProfile()`, exposes `profile` getter with pass-throughs for `videos`/`courses`/`socialLinks` |
+| [`lib/features/hub/presentation/pages/hub_page.dart`](lib/features/hub/presentation/pages/hub_page.dart) | HubPage — `StatefulWidget` (tab index 3 in `MainNavShell`); role-aware profile fetch via `AuthProvider.getUserRole()` (MENTOR → `MentorProfileProvider`, else → `StudentProfileProvider`); clears both profile providers on logout and resets fetch flag; re-fetches on re-login via `build()` + `addPostFrameCallback` trigger; shows real-time greeting + name + avatar from profile data; wires Dark Mode toggle to `ThemeProvider`; Profile Details uses `AppRoutes.navigateToProfile(context, role)` |
+| [`project_performance_planner.md`](project_performance_planner.md) | Performance optimization guide — 7 P0 items, API integration patterns, widget optimization rules, anti-patterns. Read before implementing new features or connecting backend. |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; accepts `onCoverTap` (wraps cover Container in GestureDetector) and `onAvatarTap` callbacks; wraps cover in `Consumer<CoverUploadProvider>` and avatar in `Consumer<AvatarUploadProvider>` for upload progress overlays (dark overlay + spinner + percentage); blocks taps during upload; shares `Images` constants with student |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart`](lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart) | MentorIdentityHeader — name, username, profession, bio, and stats row |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart`](lib/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart) | MentorMetricsBar — video count with `video_icon.svg` and course count with `book_icon.svg` using SvgPicture.asset + ColorFilter |
@@ -1816,9 +2038,9 @@ Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 | [`lib/global/core/services/token_service.dart`](lib/global/core/services/token_service.dart) | Proxy methods for role persistence: `saveUserRole()`, `getUserRole()`, `clearUserRole()` (delegates to SecureStorage) |
 | [`lib/features/auth/presentation/providers/auth_provider.dart`](lib/features/auth/presentation/providers/auth_provider.dart) | Reference provider — now includes `_saveUserRole()` and `getUserRole()` for role-based routing; saves role after login/register/google-sign-in; clears role on logout |
 | [`lib/features/splash/presentation/screens/splash_page.dart`](lib/features/splash/presentation/screens/splash_page.dart) | SplashPage — role-based routing: reads role via `authProvider.getUserRole()` and navigates to mentor or student profile accordingly |
-| [`lib/features/profile/student/domain/usecases/update_profile_usecase.dart`](lib/features/profile/student/domain/usecases/update_profile_usecase.dart) | Use case for `profile/update`; implements `UseCase<UserProfileEntity, UpdateProfileParams>` with nullable-field params class (`toJson()` omits nulls) and `SocialLinkParam`; validates non-empty name/username |
+| [`lib/features/profile/student/domain/usecases/update_profile_usecase.dart`](lib/features/profile/student/domain/usecases/update_profile_usecase.dart) | Use case for `profile/update`; implements `UseCase<UserProfileEntity, UpdateProfileParams>` with nullable-field params class (`toJson()` omits nulls) and `SocialLinkParam`; validates non-empty name/username. **Gender is `String?`** — the update API expects `"1"`/`"0"` strings, not `int`. |
 | [`lib/features/profile/student/presentation/providers/edit_profile_provider.dart`](lib/features/profile/student/presentation/providers/edit_profile_provider.dart) | Provider for profile editing; calls `UpdateProfileUseCase` with `UpdateProfileParams`, handles loading/error/success states, shows toasts, exposes `isSuccess` for navigation |
-| [`lib/features/profile/edit/presentation/profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Edit profile UI page with `Consumer<EditProfileProvider>` integration; gender dropdown (`GenderSelectModule`, maps Male→"1"/Female→"0"); dynamic social link rows with add/remove via `_SocialLinkEntry` controllers; pre-fills from `StudentProfileProvider.profile` in `didChangeDependencies`; loading spinner on save button; auto-navigates back on success |
+| [`lib/features/profile/edit/presentation/profile_editing_page.dart`](lib/features/profile/edit/presentation/profile_editing_page.dart) | Edit profile UI page with `Consumer<EditProfileProvider>` integration; gender dropdown (`GenderSelectModule`) shows `"Male"`/`"Female"`, saves as `String` `"1"`/`"0"` (update API constraint — see §5 gender inconsistency note); dynamic social link rows with add/remove via `_SocialLinkEntry` controllers; pre-fills from `StudentProfileProvider.profile` ↔ `MentorProfileProvider.profile` (fallback chain) in `didChangeDependencies`; loading spinner on save button; auto-navigates back on success |
 | [`lib/features/profile/avatar/data/datasources/avatar_remote_data_source.dart`](lib/features/profile/avatar/data/datasources/avatar_remote_data_source.dart) | Shared avatar & cover data source — `getUploadUrl()`/`getCoverUploadUrl()` post to `profile/avatar/upload-url`/`profile/cover/upload-url`, `confirmUpload()`/`confirmCoverUpload()` put to `profile/avatar/confirm`/`profile/cover/confirm`; both reuse `AvatarUploadUrlModel.fromJson()` |
 | [`lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart`](lib/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart) | `showAvatarOptionsBottomSheet()` — reusable bottom sheet with `AvatarOption.facebook`, `AvatarOption.view`, `AvatarOption.upload` options; Facebook shown only when `isAvatar == true`; View shown only when `currentImageUrl` is non-null; returns `Future<AvatarOption?>`; uses named params: `context`, `currentImageUrl`, `isAvatar` |
 | [`lib/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart`](lib/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart) | `FullScreenImageViewer` — full-screen image viewer with `InteractiveViewer` (minScale: 1.0, maxScale: 4.0) for pinch-to-zoom; `Hero` widget support via `heroTag`; dark backdrop with close button; loading spinner with error fallback |
@@ -1999,7 +2221,7 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-26*
+*Last updated: 2026-05-28*
 - Converted all messages from `fluttertoast` to `SnackBar` via global `scaffoldMessengerKey`; removed `fluttertoast` dependency
 - Added `ToastService._getFriendlyMessage()` sanitizer for technical errors
 - Cleaned up all `$e` leak messages across providers → user-friendly text
@@ -2011,3 +2233,9 @@ Before writing code, verify:
 - Replaced all hardcoded colors with `cs.*`, shared tokens (`#EFEFF0`, `#F5F5F5`, `#FCFCFD`), or theme `InputDecorationTheme`
 - Validation: `AutovalidateMode.onUserInteraction` for format errors; "required" only on submit via toast
 - Converted raw `ElevatedButton`s to `AuthButton` (gradient) across all auth + profile edit pages
+- Documented gender API inconsistency: `profile/update` expects `String` (`"1"`/`"0"`), `auth/register` expects `int` (`1`/`0`); added §5 request-body note and §9 pitfall
+- Added `AppRoutes.navigateToProfile()` static helper for role-based profile navigation (§4.12)
+- Added `clearProfile()` to `StudentProfileProvider` and `MentorProfileProvider` for logout state reset (§4.18)
+- Rewrote HubPage `_fetchProfile()` to be role-aware (reads `AuthProvider.getUserRole()` → fetches correct provider) and re-runnable after logout (re-fetch trigger in `build()` for IndexedStack)
+- Updated HubPage "Profile Details" to use `AppRoutes.navigateToProfile(context, profile?.role)` instead of hardcoded `/profile`
+- Added visible `OutlineInputBorder` (12px radius, `#EFEFF0` stroke) to OTP code input fields in both `verification_page.dart` and `reset_verification_page.dart` (§4.19)

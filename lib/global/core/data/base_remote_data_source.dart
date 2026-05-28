@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -46,6 +47,7 @@ class BaseRemoteDataSource {
       return json.decode(response.body) as Map<String, dynamic>;
     } catch (e) {
       AppLogger.logError('GET', url, e.toString());
+      if (e is TimeoutException) throw ServerFailure('timeout');
       if (e is Exception) rethrow;
       throw Exception('Connection Error: Please check your internet');
     }
@@ -77,6 +79,7 @@ class BaseRemoteDataSource {
       return json.decode(response.body) as Map<String, dynamic>;
     } catch (e) {
       AppLogger.logError('POST', url, e.toString());
+      if (e is TimeoutException) throw ServerFailure('timeout');
       if (e is ServerFailure) rethrow;
       throw ServerFailure('Connection Error: Please check your internet');
     }
@@ -108,6 +111,7 @@ class BaseRemoteDataSource {
       return json.decode(response.body) as Map<String, dynamic>;
     } catch (e) {
       AppLogger.logError('PUT', url, e.toString());
+      if (e is TimeoutException) throw ServerFailure('timeout');
       if (e is Exception) rethrow;
       throw Exception('Connection Error: Please check your internet');
     }

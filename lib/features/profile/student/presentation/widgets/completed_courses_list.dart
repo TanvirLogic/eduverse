@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../../../../global/core/constants/images/images.dart';
 import '../../domain/entities/user_profile_entity.dart';
@@ -34,7 +35,7 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                   color: cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
                   image: DecorationImage(
-                    image: NetworkImage(item.image),
+                    image: CachedNetworkImageProvider(item.image),
                     fit: BoxFit.cover,
                   ),
                 ),

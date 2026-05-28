@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../../global/core/constants/text/text_color.dart';
 
 /// Displays the mentor's name, username, and role.
 class MentorIdentityHeader extends StatelessWidget {
@@ -16,31 +15,30 @@ class MentorIdentityHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       spacing: 2,
       children: [
         Text(
           name,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: TextColor.primaryTextColor,
-            // letterSpacing: 1,
+            color: cs.onSurface,
           ),
         ),
         Text(
           "@$username",
-          style: const TextStyle(
-            color: TextColor.appColor,
+          style: TextStyle(
+            color: cs.primary,
             fontWeight: FontWeight.w500,
             fontSize: 14,
-            // letterSpacing: 0.7,
           ),
         ),
         Text(
           role,
-          style: const TextStyle(
-            color: TextColor.primaryTextColor,
+          style: TextStyle(
+            color: cs.onSurface,
             fontSize: 12,
             fontWeight: FontWeight.bold,
           ),

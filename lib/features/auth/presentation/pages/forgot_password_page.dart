@@ -3,6 +3,7 @@ import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/password_reset_provider.dart';
+import '../widgets/custom_text_field.dart';
 import '../../../../global/core/widgets/app_back_button.dart';
 import '../../../../global/core/widgets/auth_button.dart';
 
@@ -17,7 +18,6 @@ class ForgotPasswordPage extends StatefulWidget {
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final _emailController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
 
   @override
   void dispose() {
@@ -26,19 +26,22 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   }
 
   void _handleForgotPassword() async {
-    if (_formKey.currentState!.validate()) {
-      final passwordResetProvider = context.read<PasswordResetProvider>();
-      await passwordResetProvider.forgotPassword(_emailController.text.trim());
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      ToastService.showError('Email address is required');
+      return;
+    }
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(email)) {
+      ToastService.showError('Please enter a valid email address');
+      return;
+    }
 
-      if (mounted) {
-        if (passwordResetProvider.errorMessage != null) {
-          ToastService.showError(passwordResetProvider.errorMessage!);
-        } else {
-          ToastService.showSuccess('Verification code sent successfully!');
-          // NAVIGATE TO RESET VERIFICATION PAGE
-          Navigator.pushNamed(context, AppRoutes.resetVerification);
-        }
-      }
+    final passwordResetProvider = context.read<PasswordResetProvider>();
+    await passwordResetProvider.forgotPassword(email);
+
+    if (mounted && passwordResetProvider.errorMessage == null) {
+      Navigator.pushNamed(context, AppRoutes.resetVerification);
     }
   }
 
@@ -49,22 +52,19 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  const AppBackButton(),
-                  const SizedBox(height: 40),
-                  const _HeaderSection(),
-                  const SizedBox(height: 32),
-                  _ForgotForm(
-                    emailController: _emailController,
-                    onSendPressed: _handleForgotPassword,
-                  ),
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const AppBackButton(),
+                const SizedBox(height: 40),
+                const _HeaderSection(),
+                const SizedBox(height: 32),
+                _ForgotForm(
+                  emailController: _emailController,
+                  onSendPressed: _handleForgotPassword,
+                ),
+              ],
             ),
           ),
         ),
@@ -121,29 +121,11 @@ class _ForgotForm extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          "Email Address",
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
+        CustomTextField(
+          label: "Email Address",
+          hint: "joy411935@gmail.com",
           controller: emailController,
-          decoration: InputDecoration(hintText: "joy411935@gmail.com"),
           keyboardType: TextInputType.emailAddress,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Email address is required';
-            }
-            final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-            if (!emailRegex.hasMatch(value)) {
-              return 'Please enter a valid email address';
-            }
-            return null;
-          },
         ),
         const SizedBox(height: 20),
         Text(

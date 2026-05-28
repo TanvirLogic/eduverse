@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -59,7 +60,7 @@ class MentorHeroBanner extends StatelessWidget {
                 decoration: BoxDecoration(
                   image: (coverUrl != null && coverUrl!.isNotEmpty)
                       ? DecorationImage(
-                          image: NetworkImage(coverUrl!),
+                          image: CachedNetworkImageProvider(coverUrl!),
                           fit: BoxFit.cover,
                           filterQuality: FilterQuality.high,
                         )
@@ -178,7 +179,7 @@ class MentorHeroBanner extends StatelessWidget {
                         backgroundColor: cs.surfaceContainerHighest,
                         backgroundImage:
                             (avatarUrl != null && avatarUrl!.isNotEmpty)
-                            ? NetworkImage(avatarUrl!)
+                            ? CachedNetworkImageProvider(avatarUrl!)
                             : null,
                       ),
                     ),

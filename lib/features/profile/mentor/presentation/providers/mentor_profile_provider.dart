@@ -45,6 +45,15 @@ class MentorProfileProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears cached profile data. Called on logout so stale data from a previous
+  /// session doesn't leak into the next login.
+  void clearProfile() {
+    _profile = null;
+    _errorMessage = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   Future<void> fetchProfile() async {
     _isLoading = true;
     _errorMessage = null;

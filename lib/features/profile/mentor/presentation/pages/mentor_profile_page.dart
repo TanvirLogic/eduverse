@@ -1,7 +1,6 @@
 import 'package:edtech/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart';
 import 'package:edtech/features/profile/avatar/presentation/widgets/custom_crop_screen.dart';
 import 'package:edtech/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart';
-import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -173,8 +172,8 @@ class _MentorProfileBody extends StatelessWidget {
                     if (profile.bio != null && profile.bio!.isNotEmpty)
                       Text(
                         profile.bio!,
-                        style: const TextStyle(
-                          color: TextColor.subTextColor,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           height: 1.4,

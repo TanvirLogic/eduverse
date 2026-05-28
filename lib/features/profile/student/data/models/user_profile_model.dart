@@ -71,6 +71,13 @@ class UserProfileModel extends UserProfileEntity {
       parsedDob = DateTime.tryParse(profile['dob'].toString());
     }
 
+    String normalizeRole(dynamic role) {
+      if (role == null) return '';
+      if (role == 0 || role == '0' || role == 'STUDENT') return 'STUDENT';
+      if (role == 1 || role == '1' || role == 'MENTOR') return 'MENTOR';
+      return role.toString();
+    }
+
     return UserProfileModel(
       id: profile['id'] is int
           ? profile['id'] as int
@@ -81,7 +88,7 @@ class UserProfileModel extends UserProfileEntity {
       phone: profile['phone']?.toString(),
       dob: parsedDob,
       gender: profile['gender'] is int ? profile['gender'] as int : null,
-      role: profile['role']?.toString() ?? '',
+      role: normalizeRole(profile['role']),
       avatarUrl: profile['avatarUrl']?.toString(),
       coverUrl: profile['coverUrl']?.toString(),
       bio: profile['bio']?.toString(),
