@@ -34,34 +34,46 @@ class AuthHttpClient implements http.Client {
 
   // ── Auth endpoint detection ──────────────────────────────────────────
 
-  /// Auth endpoints whose URL paths start with this prefix are
-  /// never intercepted by the 401 handler.
-  static const String _authPrefix = 'auth/';
+  /// Public auth endpoints that do NOT require a Bearer token and should
+  /// never trigger 401 interception / token refresh.
+  static const _noAuthPaths = <String>{
+    'auth/login',
+    'auth/register',
+    'auth/forgot-password',
+    'auth/verify-reset-otp',
+    'auth/reset-password',
+    'auth/google',
+    'auth/verify-email',
+    'auth/resend-email-verification',
+  };
 
-  /// Returns `true` if [url] belongs to the auth feature and should
-  /// bypass 401 interception entirely.
-  bool _isAuthEndpoint(Uri url) {
-    final path = url.path;
+  String _relativePath(Uri url) {
     final basePath = Uri.parse(AppConfig.baseUrl).path;
-    final relative = path.startsWith(basePath)
+    final path = url.path;
+    return path.startsWith(basePath)
         ? path.substring(basePath.length)
         : path;
-    return relative.startsWith(_authPrefix);
+  }
+
+  /// Returns `true` if [url] is a public auth endpoint that should
+  /// bypass token injection and 401 interception.
+  bool _isNoAuthEndpoint(Uri url) {
+    final relative = _relativePath(url);
+    return _noAuthPaths.contains(relative);
   }
 
   // ── Core send() — the interceptor ────────────────────────────────────
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    // ── Auth endpoints: pass through untouched ────────────────────────
-    if (_isAuthEndpoint(request.url)) {
-      return _inner.send(request);
-    }
+    final isNoAuth = _isNoAuthEndpoint(request.url);
 
-    // ── Non-auth endpoints: attach the current access token ──────────
-    final token = await _tokenService.getAccessToken();
-    if (token != null) {
-      request.headers['Authorization'] = 'Bearer $token';
+    // ── Authenticated endpoints: attach the current access token ──────
+    if (!isNoAuth) {
+      final token = await _tokenService.getAccessToken();
+      if (token != null) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
     }
 
     // Send the request
@@ -69,6 +81,9 @@ class AuthHttpClient implements http.Client {
 
     // If not 401, return immediately
     if (response.statusCode != 401) return response;
+
+    // No-auth endpoints (login, register, etc.) never retry on 401
+    if (isNoAuth) return response;
 
     // 401 — attempt token refresh
     AppLogger.w(
@@ -117,8 +132,7 @@ class AuthHttpClient implements http.Client {
       if (refreshToken == null) return false;
 
       // Use _inner directly — never re-enter AuthHttpClient for the
-      // refresh call itself (even though _isAuthEndpoint would let it
-      // through, this is more explicit and safer).
+      // refresh call itself.
       final response = await _inner.post(
         Uri.parse('${AppConfig.baseUrl}auth/refresh'),
         headers: {'Content-Type': 'application/json'},

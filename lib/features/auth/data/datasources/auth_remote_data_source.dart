@@ -16,6 +16,7 @@ abstract class AuthRemoteDataSource {
   Future<void> forgotPassword(String email);
   Future<void> verifyResetOtp(String email, String code);
   Future<void> resetPassword(String email, String code, String newPassword);
+  Future<void> changePassword(String currentPassword, String newPassword);
   Future<UserModel> signInWithGoogle(String idToken, String role);
 }
 
@@ -134,6 +135,15 @@ class AuthRemoteDataSourceImpl extends BaseRemoteDataSource
     final body = await post(
       AuthEndpoints.resetPassword,
       body: {'email': email, 'code': code, 'newPassword': newPassword},
+    );
+    extractData(body);
+  }
+
+  @override
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    final body = await post(
+      AuthEndpoints.changePassword,
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
     );
     extractData(body);
   }

@@ -48,6 +48,12 @@ class AuthRepositoryImpl with BaseRepository implements AuthRepository {
   ) => safeCall(() => remoteDataSource.resetPassword(email, code, newPassword));
 
   @override
+  Future<Either<Failure, void>> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) => safeCall(() => remoteDataSource.changePassword(currentPassword, newPassword));
+
+  @override
   Future<Either<Failure, UserEntity>> signInWithGoogle(
     String idToken,
     String role,

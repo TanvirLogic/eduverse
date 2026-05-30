@@ -17,6 +17,10 @@ abstract class AuthRepository {
     String code,
     String newPassword,
   );
+  Future<Either<Failure, void>> changePassword(
+    String currentPassword,
+    String newPassword,
+  );
   Future<Either<Failure, UserEntity>> signInWithGoogle(
     String idToken,
     String role,

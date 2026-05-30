@@ -39,6 +39,8 @@ import '../../../features/profile/student/presentation/providers/edit_profile_pr
 import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/auth/presentation/providers/email_verification_provider.dart';
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
+import '../../../features/hub/domain/usecases/change_password_usecase.dart';
+import '../../../features/hub/presentation/providers/change_password_provider.dart';
 import '../services/app_preferences.dart';
 import '../services/auth_http_client.dart';
 import '../services/token_service.dart';
@@ -80,19 +82,23 @@ class ProviderSetup {
 
   // ── Data Sources ──────────────────────────────────────────────────────
   //
-  // IMPORTANT: AuthRemoteDataSource **must** be registered first so it
-  // resolves to the raw http.Client (the one registered in
-  // _externalDependencies).  After that we override http.Client with
-  // AuthHttpClient so all other data sources get the wrapped client.
+  // AuthHttpClient uses a whitelist (_noAuthPaths) to skip token injection
+  // for public endpoints (login, register, etc.).  All other endpoints
+  // automatically receive the Bearer token + 401 interception.
+  // Because the override below is registered first, AuthRemoteDataSource
+  // also benefits from the whitelist — it can safely call both public and
+  // authenticated auth endpoints.
   static final List<SingleChildWidget> _dataSources = [
-    // Auth data source — receives the raw http.Client (no interception)
-    ProxyProvider<http.Client, AuthRemoteDataSource>(
-      update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
-    ),
-
-    // Override http.Client → AuthHttpClient for all subsequent data sources
+    // Override http.Client → AuthHttpClient for all data sources
     ProxyProvider<AuthHttpClient, http.Client>(
       update: (_, authClient, __) => authClient,
+    ),
+
+    // Auth data source — receives AuthHttpClient (whitelist skips public
+    // auth endpoints, Bearer token is injected for authenticated ones
+    // like change-password / logout).
+    ProxyProvider<http.Client, AuthRemoteDataSource>(
+      update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
     ),
 
     // Student data source — receives AuthHttpClient (wrapped with 401 interception)
@@ -164,6 +170,9 @@ class ProviderSetup {
     ),
     ProxyProvider<AuthRepository, RefreshTokenUseCase>(
       update: (_, repository, __) => RefreshTokenUseCase(repository),
+    ),
+    ProxyProvider<AuthRepository, ChangePasswordUseCase>(
+      update: (_, repository, __) => ChangePasswordUseCase(repository),
     ),
     ProxyProvider<StudentRepository, GetProfileUseCase>(
       update: (_, repository, __) => GetProfileUseCase(repository),
@@ -277,6 +286,15 @@ class ProviderSetup {
           listen: false,
         ),
         confirmAvatarUploadUseCase: Provider.of<ConfirmAvatarUploadUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── ChangePasswordProvider: change current password via auth/change-password ──
+    ChangeNotifierProvider(
+      create: (context) => ChangePasswordProvider(
+        changePasswordUseCase: Provider.of<ChangePasswordUseCase>(
           context,
           listen: false,
         ),

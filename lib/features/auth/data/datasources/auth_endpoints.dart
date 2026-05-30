@@ -9,5 +9,6 @@ class AuthEndpoints {
   static const String forgotPassword = 'auth/forgot-password';
   static const String verifyResetOtp = 'auth/verify-reset-otp';
   static const String resetPassword = 'auth/reset-password';
+  static const String changePassword = 'auth/change-password';
   static const String googleAuth = 'auth/google';
 }
