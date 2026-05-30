@@ -18,7 +18,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Architecture | Feature-First Clean Architecture |
 | State Management | Provider (`ChangeNotifierProvider` + `ProxyProvider`) |
 | Functional Errors | `dartz` (`Either<Failure, Type>`) |
-| Networking | `http` package + `AuthHttpClient` (401 interceptor wrapper) |
+| Networking | `http` package + `AuthHttpClient` (401 interceptor wrapper with whitelist-based bypass) |
 | Secure Storage | `flutter_secure_storage` |
 | Persistent Storage | `shared_preferences` |
 | Logging | `logger` (PrettyPrinter) |
@@ -31,6 +31,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Image Picker | `image_picker` |
 | Image Cropper | `image_cropper` |
 | Dotted Border | `dotted_border` |
+| Image Caching | `cached_network_image` — replaces all raw `NetworkImage`/`Image.network` across the app |
 | Theme Colors | `Theme.of(context).colorScheme` via `cs` shorthand; global `InputDecorationTheme` in [`app_theme.dart`](lib/global/core/theme/app_theme.dart); scaffold bg: `#FCFCFD` (light), input fill: `Colors.white` (light) / `#1F2937` (dark), border: `#EFEFF0` |
 | Dark Mode | [`ThemeProvider`](lib/global/core/theme/theme_provider.dart) — `ChangeNotifier` that persists to `SharedPreferences`, wired via `Consumer` in `main.dart` setting `themeMode` on `MaterialApp` |
 
@@ -252,43 +253,44 @@ class BaseRemoteDataSource {
     'Content-Type': 'application/json',
   };
 
+  // TimeoutException is caught before the generic `catch` and thrown
+  // as ServerFailure('timeout') — ToastService._getFriendlyMessage()
+  // translates "timeout" → "The server is taking too long to respond.
+  // Please try again later."
   Future<Map<String, dynamic>> get(
     String endpoint, {
     Map<String, String>? extraHeaders,
   }) async { ... }
 
-  Future<Map<String, dynamic>> post(
-    String endpoint, {
-    Map<String, dynamic>? body,
-    Map<String, String>? extraHeaders,
-  }) async { ... }
+  Future<Map<String, dynamic>> post(...) async { ... }
+  Future<Map<String, dynamic>> put(...) async { ... }
 
-  Future<Map<String, dynamic>> put(
-    String endpoint, {
-    Map<String, dynamic>? body,
-    Map<String, String>? extraHeaders,
-  }) async { ... }
-
+  /// Parses the common `{ success, data, message, errors }` envelope.
+  /// Throws [ServerFailure] when `success` is not `true` — including
+  /// for endpoints like `change-password` that return
+  /// `{"success":false, "message":"Incorrect password"}`.
   Map<String, dynamic> extractData(Map<String, dynamic> responseBody) {
     if (responseBody['success'] == true) {
       return responseBody['data'] as Map<String, dynamic>? ?? {};
     }
     final message = responseBody['message']?.toString() ?? 'Request failed';
     if (responseBody['errors'] != null) {
-    final errors = responseBody['errors'] as Map<String, dynamic>;
-    for (final value in errors.values) {
-      if (value is List && value.isNotEmpty) {
-        throw ServerFailure(value.first.toString());
+      final errors = responseBody['errors'] as Map<String, dynamic>;
+      for (final value in errors.values) {
+        if (value is List && value.isNotEmpty) {
+          throw ServerFailure(value.first.toString());
+        }
       }
     }
+    throw ServerFailure(message);
   }
-  throw ServerFailure(message);
-}
 ```
+
+> **CRITICAL**: Every data source method (including `forgotPassword()`, `verifyResetOtp()`, `resetPassword()`) **must** call `extractData()` on the raw response. Without it, `success:false` responses (e.g. "Email not found") would silently succeed because the HTTP status is 200. The `extractData()` call converts these into `ServerFailure` which propagates through `BaseRepository.safeCall()` → provider → error toast.
 
 #### Bearer Token via AuthHttpClient (Automatic, Transparent)
 
-Bearer token injection is now handled **transparently** by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) — a custom `http.Client` wrapper registered in DI. Data sources no longer need to import `TokenService` or manually add `Authorization` headers.
+Bearer token injection is now handled **transparently** by [`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) — a custom `http.Client` wrapper registered in DI. **All data sources, including `AuthRemoteDataSourceImpl`, receive the `AuthHttpClient`-wrapped client** (previously `AuthRemoteDataSourceImpl` got the raw client; this was changed so authenticated auth endpoints like `auth/change-password` get the Bearer token). Data sources no longer need to import `TokenService` or manually add `Authorization` headers.
 
 The [`StudentRemoteDataSource`](lib/features/profile/student/data/datasources/student_remote_data_source.dart) is simplified — it only takes `http.Client`:
 
@@ -458,12 +460,14 @@ In [`provider_setup.dart`](lib/global/core/di/provider_setup.dart), dependencies
 
 **Tier 1 — External Dependencies** (`Provider<T>`): No dependencies on other providers.
 ```dart
-// 1. Raw HTTP client — for auth endpoints (no 401 interception)
+// 1. Raw HTTP client — for AuthHttpClient to wrap
 Provider<http.Client>(create: (_) => http.Client()),
 
 Provider<TokenService>(create: (_) => TokenService()),
 
-// 2. Auth-wrapped HTTP client (401 interceptor) — for all other data sources
+// 2. Auth-wrapped HTTP client (401 interceptor + Bearer token injection)
+//    Uses whitelist (_noAuthPaths) to skip auth for public endpoints
+//    (login, register, forgot-password, etc.)
 ProxyProvider2<http.Client, TokenService, AuthHttpClient>(
   update: (_, rawClient, tokenService, __) =>
       AuthHttpClient(inner: rawClient, tokenService: tokenService),
@@ -472,16 +476,18 @@ ProxyProvider2<http.Client, TokenService, AuthHttpClient>(
 Provider<GoogleSignInService>(create: (_) => GoogleSignInService()),
 ```
 
-**Tier 2 — Data Sources** (`ProxyProvider`): Depend on external deps. Note the **two-client strategy** — `AuthRemoteDataSourceImpl` gets the raw `http.Client`, then `http.Client` is overridden with `AuthHttpClient` for all subsequent data sources.
+**Tier 2 — Data Sources** (`ProxyProvider`): Depend on external deps. **All data sources, including `AuthRemoteDataSourceImpl`, receive `AuthHttpClient`** — the override is registered first, then all data sources consume `http.Client` which now resolves to `AuthHttpClient`. Public auth endpoints (login, register, etc.) are whitelisted in `AuthHttpClient._noAuthPaths` and bypass token injection; authenticated endpoints like `auth/change-password` and `auth/logout` get the Bearer token automatically.
 ```dart
-// Auth data source — receives the raw http.Client (no 401 interception)
-ProxyProvider<http.Client, AuthRemoteDataSource>(
-  update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
-),
-
-// Override: http.Client → AuthHttpClient alias for all subsequent data sources
+// Override: http.Client → AuthHttpClient for ALL data sources
+// (registered first so AuthRemoteDataSource also benefits)
 ProxyProvider<AuthHttpClient, http.Client>(
   update: (_, authClient, __) => authClient,
+),
+
+// Auth data source — receives AuthHttpClient (whitelist skips public
+// auth endpoints, Bearer token injected for authenticated ones)
+ProxyProvider<http.Client, AuthRemoteDataSource>(
+  update: (_, client, __) => AuthRemoteDataSourceImpl(client: client),
 ),
 
 // Student data source — receives AuthHttpClient (wrapped with 401 interception)
@@ -620,9 +626,9 @@ socialPlatforms:
 
 > **Why not a single provider?** Both `StudentProfileProvider` and `MentorProfileProvider` fetch from the same `profile/me` endpoint but are separate `ChangeNotifier`s with independent lifecycle. Using a fallback chain instead of merging them avoids breaking the existing feature-first separation and keeps each provider focused on its own profile page's needs.
 
-### 4.11 Auth Interceptor Pattern — `AuthHttpClient`
+### 4.11 Auth Interceptor Pattern — `AuthHttpClient` (Whitelist-Based)
 
-[`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) is a custom `http.Client` implementation that wraps a raw inner client with automatic Bearer token injection, 401 interception, token refresh, and request retry. It is used for **all API calls except auth endpoints** (login, register, refresh, etc.).
+[`AuthHttpClient`](lib/global/core/services/auth_http_client.dart) is a custom `http.Client` implementation that wraps a raw inner client with automatic Bearer token injection, 401 interception, token refresh, and request retry. It uses a **whitelist** (`_noAuthPaths`) to determine which endpoints bypass token injection — this is more precise than the old blanket `auth/` prefix check, ensuring endpoints like `auth/change-password` and `auth/logout` correctly receive the Bearer token.
 
 ```dart
 class AuthHttpClient implements http.Client {
@@ -636,41 +642,53 @@ class AuthHttpClient implements http.Client {
     required TokenService tokenService,
   }) : _inner = inner, _tokenService = tokenService;
 
-  static const String _authPrefix = 'auth/';
+  /// Public auth endpoints that do NOT require a Bearer token.
+  static const _noAuthPaths = <String>{
+    'auth/login',
+    'auth/register',
+    'auth/forgot-password',
+    'auth/verify-reset-otp',
+    'auth/reset-password',
+    'auth/google',
+    'auth/verify-email',
+    'auth/resend-email-verification',
+  };
 ```
 
 #### Key Behaviors
 
 | Behavior | Implementation |
 |----------|---------------|
-| **Auth endpoint bypass** | [`_isAuthEndpoint()`](lib/global/core/services/auth_http_client.dart:35) strips the base URL path and checks if the relative path starts with `auth/`. If yes, the request passes through directly to `_inner` — no token, no 401 handling. |
-| **Automatic Bearer token** | Before every non-auth request, [`send()`](lib/global/core/services/auth_http_client.dart:57) reads the access token from `TokenService` and attaches `Authorization: Bearer <token>`. |
-| **401 interception** | If the response status is 401, [`_refreshAndRetry()`](lib/global/core/services/auth_http_client.dart:86) is called — reads the refresh token from storage, calls `auth/refresh`, saves the new token pair, and retries the original request once. |
-| **Concurrency coalescing** | If multiple requests hit 401 simultaneously, only the first triggers a refresh. Subsequent 401s queue via a [`Completer<bool>`](lib/global/core/services/auth_http_client.dart:108) and are resolved when the refresh completes. |
-| **Force logout on refresh failure** | If the refresh API itself returns 401, tokens are cleared via `_tokenService.clearTokens()` and a [`SessionExpiredFailure`](lib/global/core/error/failures.dart:35) is thrown — forcing the UI to navigate to login. |
+| **Whitelist bypass** | [`_isNoAuthEndpoint()`](lib/global/core/services/auth_http_client.dart:60) strips the base URL path and checks if the relative path is in `_noAuthPaths`. If yes, the request passes through directly to `_inner` — no token, no 401 handling. |
+| **Automatic Bearer token** | Before every non-whitelisted request, [`send()`](lib/global/core/services/auth_http_client.dart:68) reads the access token from `TokenService` and attaches `Authorization: Bearer <token>`. |
+| **401 interception** | If the response status is 401 and the endpoint is NOT whitelisted, [`_refreshToken()`](lib/global/core/services/auth_http_client.dart:120) is called — reads the refresh token from storage, calls `auth/refresh`, saves the new token pair, and retries the original request once. |
+| **Concurrency coalescing** | If multiple requests hit 401 simultaneously, only the first triggers a refresh. Subsequent 401s queue via `Completer<bool>` and are resolved when the refresh completes. |
+| **Force logout on refresh failure** | If the refresh API itself fails (non-200 or invalid response), tokens are cleared via `_tokenService.clearTokens()` and a `SessionExpiredFailure` is thrown — forcing the UI to navigate to login. |
 
 #### Core Send Flow
 
 ```
-request.send()  →  isAuthEndpoint?  →  YES → _inner.send() (skip)
-                                      →  NO  → attach Bearer token → _inner.send()
-                                                ↓
-                                          status 200? → return response
-                                                ↓ (401)
-                                          isRefreshing? → NO → _refreshToken()
-                                                           ↓
-                                                    success? → YES → retry request
-                                                              ↓ (NO)
+request.send()  →  isNoAuthEndpoint?  →  YES → _inner.send() (skip)
+                                        →  NO  → attach Bearer token → _inner.send()
+                                                  ↓
+                                            status 200? → return response
+                                                  ↓ (401)
+                                            isNoAuth? → YES → return response (don't retry public endpoints)
+                                                  ↓ (NO)
+                                            isRefreshing? → NO → _refreshToken()
+                                                             ↓
+                                                      success? → YES → retry request with new token
+                                                                ↓ (NO)
                                                     clearTokens() + throw SessionExpiredFailure()
 ```
 
 #### DI Setup
 
-`AuthHttpClient` is registered in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart) using a **two-client strategy**:
+`AuthHttpClient` is registered in [`provider_setup.dart`](lib/global/core/di/provider_setup.dart) using a **single-client strategy** (all data sources, including `AuthRemoteDataSourceImpl`, receive the wrapped client):
 
-1. **Raw `http.Client`** — registered first via `Provider<http.Client>`. Used by `AuthRemoteDataSourceImpl` (no 401 interception needed for auth endpoints).
+1. **Raw `http.Client`** — registered first via `Provider<http.Client>`.
 2. **`AuthHttpClient`** — wraps the raw client via `ProxyProvider2<http.Client, TokenService, AuthHttpClient>`.
-3. **Override alias** — `ProxyProvider<AuthHttpClient, http.Client>` maps `AuthHttpClient → http.Client` so all subsequent data sources (like `StudentRemoteDataSource`) automatically receive the wrapped client.
+3. **Override alias** — `ProxyProvider<AuthHttpClient, http.Client>` maps `AuthHttpClient → http.Client` **first in `_dataSources`**, so **every** data source (including `AuthRemoteDataSourceImpl`) receives the wrapped client. The whitelist ensures public auth endpoints still bypass token injection.
 
 > **Important**: `AuthHttpClient` uses `implements http.Client` (not `extends`) because `http.Client` only provides factory constructors, making subclassing impossible.
 
@@ -1330,6 +1348,7 @@ All endpoints are defined as constants in [`auth_endpoints.dart`](lib/features/a
 | `AuthEndpoints.verifyResetOtp` | `auth/verify-reset-otp` |
 | `AuthEndpoints.resetPassword` | `auth/reset-password` |
 | `AuthEndpoints.googleAuth` | `auth/google` |
+| `AuthEndpoints.changePassword` | `auth/change-password` |
 
 **Base URL**: `http://108.181.195.154:3000/api/v1/` in [`AppConfig.baseUrl`](lib/global/core/config/app_config.dart)
 **Timeout**: 30 seconds for all endpoints (`AppConfig.requestTimeout`)
@@ -1465,6 +1484,7 @@ class ProfileCourse {
 - Videos and courses are domain entities (`ProfileVideo`/`ProfileCourse`) in [`user_profile_entity.dart`](lib/features/profile/student/domain/entities/user_profile_entity.dart), not presentation-only data classes.
 - `id` is `int` (API returns integer, not string).
 - `avatarUrl`, `coverUrl`, `bio`, `profession`, `country`, `phone`, `dob`, `gender` are all nullable.
+- **Role normalization**: The profile API returns `role` as `int` (`0`/`1`) or `String` (`"STUDENT"`/`"MENTOR"`). [`UserProfileModel.fromJson()`](lib/features/profile/student/data/models/user_profile_model.dart) uses a `normalizeRole()` helper to convert `0`/`"0"`/`"STUDENT"` → `"STUDENT"` and `1`/`"1"`/`"MENTOR"` → `"MENTOR"`. This ensures `AppRoutes.navigateToProfile(context, 'MENTOR')` works correctly regardless of what the API returns.
 - `socialPlatforms` comes from the top-level `data` array.
 - `socialLinks` comes from the `profile` sub-object. Each entry is a `SocialLink` domain entity (`{platform, url}`), not a bare string. `SocialLink` has `fromJson()`/`toJson()` serialization.
 - `SocialLinksRow` now accepts `List<SocialLink> socialLinks` instead of `List<String> platforms`. Tapping an icon launches the URL via `url_launcher` (`LaunchMode.externalApplication`).
@@ -1825,6 +1845,7 @@ class SessionExpiredFailure extends Failure {
 | `AppRoutes.paymentSuccess` | `/payment-success` | `PaymentSuccessPage` |
 | `AppRoutes.uploadVidoePage` | `/upload-video-page` | `UploadVideoPage` |
 | `AppRoutes.uploadCoursePage` | `/upload-course-page` | `UploadCoursePage` |
+| `AppRoutes.passwordAndSecurity` | `/password-and-security` | `PasswordAndSecurityPage` |
 
 **Role-based routing**: After login or splash auto-login, [`authProvider.getUserRole()`](lib/features/auth/presentation/providers/auth_provider.dart) determines which profile page to navigate to — `AppRoutes.mentorProfilePage` for MENTOR role, `AppRoutes.profilePage` for STUDENT role. See [§4.12](#412-role-based-routing-pattern).
 
@@ -1856,35 +1877,59 @@ Routing is configured in [`main.dart`](lib/main.dart) using `onGenerateRoute: Ap
 | Async persistence inside `result.fold()` callback | `dartz`'s `fold()` does NOT await async callbacks. If token/role writes to SecureStorage are inside `fold()`'s success callback as `async` lambdas, the writes are fire-and-forget. The caller navigates to the profile page before tokens are durably stored, so `AuthHttpClient.send()` reads `null` from SecureStorage and sends the request **without a Bearer token**, causing "OperationError" from the server. | **Never put `await`-dependent side effects inside `fold()` callbacks.** Extract the sync result assignment (`_user = user`) inside `fold()`, then move all async persistence (`await _saveTokens()`, `await _saveUserRole()`) **after** `fold()` returns. Guard with `if (_user != null && _errorMessage == null)` to only persist on success. |
 | Edit form fields not pre-filled when navigating from mentor profile page | [`EditProfilePage`](lib/features/profile/edit/presentation/profile_editing_page.dart:47) reads exclusively from `StudentProfileProvider` to pre-fill fields. When a mentor user navigates to the edit page (where `MentorProfileProvider` has data but `StudentProfileProvider` is `null`), all form fields appear empty. | Use a fallback chain: `context.read<StudentProfileProvider>().profile ?? context.read<MentorProfileProvider>().profile` — this reads from whichever provider has the data without requiring a single merged provider. |
 | Sending `int` for `gender` to the `profile/update` endpoint | The register endpoint accepts `int` (`1`/`0`), but the update endpoint expects `String` (`"1"`/`"0"`). Sending `int` causes `"gender must be a string"` error. | Always send `String` `"1"`/`"0"` to `profile/update` via `UpdateProfileParams.gender` (which is `String?`). The edit page converts the dropdown's `"Male"`/`"Female"` labels to string `"1"`/`"0"` on save. The register page is unaffected — its endpoint accepts `int`. |
+| Missing `extractData()` in data source method | Without `extractData()`, `success:false` responses (HTTP 200 with `{"success":false,"message":"Email not found"}`) silently succeed instead of throwing `ServerFailure`. The repository returns `Right(data)` and the user sees no error. | **Every** data source method that calls `post()`/`get()`/`put()` **must** chain `.then(extractData)` or assign the raw response and pass it to `extractData()`. |
+| `AuthRemoteDataSourceImpl` registered **before** the `AuthHttpClient` override in DI | If `AuthRemoteDataSourceImpl` is registered before `ProxyProvider<AuthHttpClient, http.Client>`, it receives the **raw** `http.Client` — no Bearer token injection for authenticated auth endpoints like `auth/change-password` and `auth/logout`. The API returns 401 "Unauthorized". | Register the `http.Client → AuthHttpClient` override **first** in `_dataSources`, then register `AuthRemoteDataSourceImpl`. The whitelist in `AuthHttpClient._noAuthPaths` ensures public endpoints (login, register, etc.) still bypass token injection. |
+| Not catching `TimeoutException` before generic `catch` in `BaseRemoteDataSource` | `client.post().timeout()` throws `TimeoutException` when the server doesn't respond within 30s. If caught by a generic `catch(e) { throw ServerFailure('Connection Error: ...') }`, the user sees "check your internet" instead of the more accurate "server is taking too long". | `BaseRemoteDataSource` catches `TimeoutException` **first** via `if (e is TimeoutException) throw ServerFailure('timeout')`. `ToastService._getFriendlyMessage()` translates "timeout" → "The server is taking too long to respond. Please try again later." |
+| Blank `NetworkImage` in dark mode / offline | Raw `NetworkImage`/`Image.network` has no caching layer. On slow connections or when offline, images show blank space. Also, no built-in retry mechanism. | Use `CachedNetworkImage` / `CachedNetworkImageProvider` from the `cached_network_image` package — provides disk caching, placeholder, error widget, and retry. All image widgets across the app have been migrated. |
+| Sending empty/optional fields incorrectly to `auth/reset-password` | The reset-password endpoint (`POST /auth/reset-password`) expects body `{email, code, newPassword}`. Using the wrong key name (e.g. `'password'` instead of `'newPassword'`) causes a 400 error. | Always check the exact key names in the API contract. The reset-password endpoint uses `'newPassword'` (not `'password'`). |
 
 ---
 
-## 10. Step-by-Step: Adding a New API Endpoint
+## 10. Step-by-Step: Adding a New API Endpoint (Change Password Example)
 
-This section shows how to add a new endpoint following existing patterns. Let's say you need to add `POST /auth/change-password`.
+This section shows how a new endpoint is added following existing patterns, using the actual `POST /auth/change-password` implementation as a reference.
 
-### Step 1: Add to [`AuthEndpoints`](lib/features/auth/data/datasources/auth_endpoints.dart)
+### Architecture Decision
+
+Change-password is an **authenticated auth endpoint**. Unlike login/register (public), it needs:
+- Bearer token injection
+- Separate UI page (not inside an existing auth page)
+
+The implementation places the **use case + provider** in the **hub** feature (which owns the Password & Security page), while the **data source + repository** live in the **auth** feature (which owns the auth endpoint interfaces).
+
+```
+PasswordAndSecurityPage (hub/presentation/pages)
+  → ChangePasswordProvider (hub/presentation/providers)
+    → ChangePasswordUseCase (hub/domain/usecases)
+      → AuthRepository.changePassword() (auth/domain/repositories)
+        → AuthRemoteDataSource.changePassword() (auth/data/datasources)
+```
+
+### Step 1: Add endpoint constant ([`AuthEndpoints`](lib/features/auth/data/datasources/auth_endpoints.dart))
 ```dart
 static const String changePassword = 'auth/change-password';
 ```
 
-### Step 2: Add to [`AuthRemoteDataSource`](lib/features/auth/data/datasources/auth_remote_data_source.dart)
+### Step 2: Register in `_noAuthPaths` whitelist?
+**No** — `auth/change-password` is intentionally **not** in `_noAuthPaths`. The whitelist is only for endpoints that don't need a token (login, register, forgot-password, etc.). `AuthHttpClient` will automatically inject the Bearer token and handle 401s.
+
+### Step 3: Add to data source interface + implementation ([`AuthRemoteDataSource`](lib/features/auth/data/datasources/auth_remote_data_source.dart))
 ```dart
-// Add to abstract interface
+// Abstract interface
 Future<void> changePassword(String currentPassword, String newPassword);
 
-// Add to implementation (extends BaseRemoteDataSource → uses post()/extractData())
+// Implementation (extends BaseRemoteDataSource → post() + extractData())
 @override
 Future<void> changePassword(String currentPassword, String newPassword) async {
-  final body = await post(
+  final response = await post(
     AuthEndpoints.changePassword,
     body: {'currentPassword': currentPassword, 'newPassword': newPassword},
   );
-  extractData(body);
+  extractData(response);
 }
 ```
 
-### Step 3: Add to [`AuthRepository`](lib/features/auth/domain/repositories/auth_repository.dart)
+### Step 4: Add to repository interface ([`AuthRepository`](lib/features/auth/domain/repositories/auth_repository.dart))
 ```dart
 Future<Either<Failure, void>> changePassword(
   String currentPassword,
@@ -1892,7 +1937,7 @@ Future<Either<Failure, void>> changePassword(
 );
 ```
 
-### Step 4: Implement in [`AuthRepositoryImpl`](lib/features/auth/data/repositories/auth_repository_impl.dart)
+### Step 5: Implement in [`AuthRepositoryImpl`](lib/features/auth/data/repositories/auth_repository_impl.dart)
 ```dart
 @override
 Future<Either<Failure, void>> changePassword(
@@ -1902,7 +1947,7 @@ Future<Either<Failure, void>> changePassword(
     safeCall(() => remoteDataSource.changePassword(currentPassword, newPassword));
 ```
 
-### Step 5: Create Use Case
+### Step 6: Create Use Case in [`lib/features/hub/domain/usecases/`](lib/features/hub/domain/usecases/change_password_usecase.dart)
 ```dart
 class ChangePasswordParams {
   final String currentPassword;
@@ -1936,46 +1981,77 @@ class ChangePasswordUseCase implements UseCase<void, ChangePasswordParams> {
 }
 ```
 
-### Step 6: Register in DI
+### Step 7: Create Provider in [`lib/features/hub/presentation/providers/`](lib/features/hub/presentation/providers/change_password_provider.dart)
 ```dart
-// In _useCases list
+class ChangePasswordProvider extends ChangeNotifier {
+  final ChangePasswordUseCase changePasswordUseCase;
+  ChangePasswordProvider({required this.changePasswordUseCase});
+
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+  bool _isSuccess = false;
+  bool get isSuccess => _isSuccess;
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    _isLoading = true;
+    _isSuccess = false;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await changePasswordUseCase(
+      ChangePasswordParams(currentPassword: currentPassword, newPassword: newPassword),
+    );
+
+    result.fold(
+      (failure) {
+        _isLoading = false;
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+        notifyListeners();
+      },
+      (_) {
+        _isLoading = false;
+        _isSuccess = true;
+        ToastService.showSuccess('Password changed successfully');
+        notifyListeners();
+      },
+    );
+  }
+}
+```
+
+### Step 8: Register in DI ([`provider_setup.dart`](lib/global/core/di/provider_setup.dart))
+```dart
+// In _useCases
 ProxyProvider<AuthRepository, ChangePasswordUseCase>(
   update: (_, repo, __) => ChangePasswordUseCase(repo),
 ),
 
-// In _uiProviders, add to AuthProvider constructor:
-// changePasswordUseCase: Provider.of<ChangePasswordUseCase>(context, listen: false),
+// In _uiProviders
+ChangeNotifierProvider(
+  create: (context) => ChangePasswordProvider(
+    changePasswordUseCase: Provider.of<ChangePasswordUseCase>(context, listen: false),
+  ),
+),
 ```
 
-### Step 7: Add method to Provider
+### Step 9: Create UI Page ([`password_and_security_page.dart`](lib/features/hub/presentation/pages/password_and_security_page.dart))
+- Uses `SafeArea` (no AppBar) with `AppBackButton` as first child
+- Uses `CustomTextField` for inputs, `AuthButton` for submit
+- Watches `ChangePasswordProvider.isLoading` for button state
+- On `isSuccess == true`, pops the page via `Navigator.maybePop`
+- No "Change Email" section — password only
+
+### Step 10: Add route + wire menu tile
 ```dart
-Future<void> changePassword(String currentPassword, String newPassword) async {
-  _isLoading = true;
-  _errorMessage = null;
-  notifyListeners();
+// In AppRoutes — add route
+static const String passwordAndSecurity = '/password-and-security';
 
-  final result = await changePasswordUseCase(
-    ChangePasswordParams(currentPassword: currentPassword, newPassword: newPassword),
-  );
-
-  result.fold(
-    (failure) {
-      _isLoading = false;
-      _errorMessage = failure.message;
-      ToastService.showError(failure.message);
-      notifyListeners();
-    },
-    (_) {
-      _isLoading = false;
-      ToastService.showSuccess('Password changed successfully');
-      notifyListeners();
-    },
-  );
-}
+// In hub_page.dart — "Password & Security" menu tile navigates:
+Navigator.pushNamed(context, AppRoutes.passwordAndSecurity);
 ```
-
-### Step 8: Create UI Page
-Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 
 ---
 
@@ -2029,7 +2105,10 @@ Use `Consumer<AuthProvider>` for the submit button (depends on `isLoading`).
 | [`lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart`](lib/features/profile/mentor/data/repositories/mentor_repository_impl.dart) | MentorRepositoryImpl with BaseRepository mixin — `safeCall()` wrapping `MentorRemoteDataSource.getProfile()` |
 | [`lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart`](lib/features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart) | GetMentorProfileUseCase — implements `UseCase<UserProfileEntity, NoParams>`; no validation needed (no params) |
 | [`lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart`](lib/features/profile/mentor/presentation/providers/mentor_profile_provider.dart) | MentorProfileProvider — ChangeNotifier with `fetchProfile()`, exposes `profile` getter with pass-throughs for `videos`/`courses`/`socialLinks` |
-| [`lib/features/hub/presentation/pages/hub_page.dart`](lib/features/hub/presentation/pages/hub_page.dart) | HubPage — `StatefulWidget` (tab index 3 in `MainNavShell`); role-aware profile fetch via `AuthProvider.getUserRole()` (MENTOR → `MentorProfileProvider`, else → `StudentProfileProvider`); clears both profile providers on logout and resets fetch flag; re-fetches on re-login via `build()` + `addPostFrameCallback` trigger; shows real-time greeting + name + avatar from profile data; wires Dark Mode toggle to `ThemeProvider`; Profile Details uses `AppRoutes.navigateToProfile(context, role)` |
+| [`lib/features/hub/presentation/pages/hub_page.dart`](lib/features/hub/presentation/pages/hub_page.dart) | HubPage — `StatefulWidget` (tab index 3 in `MainNavShell`); role-aware profile fetch via `AuthProvider.getUserRole()` (MENTOR → `MentorProfileProvider`, else → `StudentProfileProvider`); clears both profile providers on logout and resets fetch flag; re-fetches on re-login via `build()` + `addPostFrameCallback` trigger; shows real-time greeting + name + avatar from profile data; wires Dark Mode toggle to `ThemeProvider`; Profile Details uses `AppRoutes.navigateToProfile(context, role)`; "Password & Security" navigates to `AppRoutes.passwordAndSecurity` |
+| [`lib/features/hub/domain/usecases/change_password_usecase.dart`](lib/features/hub/domain/usecases/change_password_usecase.dart) | ChangePasswordUseCase — validates non-empty current/new password, min 6 chars, must differ; delegates to AuthRepository |
+| [`lib/features/hub/presentation/providers/change_password_provider.dart`](lib/features/hub/presentation/providers/change_password_provider.dart) | ChangePasswordProvider — ChangeNotifier with `isLoading` and `isSuccess` states; shows error/success toasts |
+| [`lib/features/hub/presentation/pages/password_and_security_page.dart`](lib/features/hub/presentation/pages/password_and_security_page.dart) | PasswordAndSecurityPage — SafeArea (no AppBar), AppBackButton, 3 CustomTextFields + AuthButton; on success shows toast + pops |
 | [`project_performance_planner.md`](project_performance_planner.md) | Performance optimization guide — 7 P0 items, API integration patterns, widget optimization rules, anti-patterns. Read before implementing new features or connecting backend. |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart`](lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart) | MentorHeroBanner — gradient cover background with avatar overlay and edit icon; accepts `onCoverTap` (wraps cover Container in GestureDetector) and `onAvatarTap` callbacks; wraps cover in `Consumer<CoverUploadProvider>` and avatar in `Consumer<AvatarUploadProvider>` for upload progress overlays (dark overlay + spinner + percentage); blocks taps during upload; shares `Images` constants with student |
 | [`lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart`](lib/features/profile/mentor/presentation/widgets/mentor_identity_header.dart) | MentorIdentityHeader — name, username, profession, bio, and stats row |
@@ -2133,8 +2212,8 @@ InputDecorationTheme(
 | Widget | File | Purpose |
 |--------|------|---------|
 | [`CustomTextField`](lib/features/auth/presentation/widgets/custom_text_field.dart) | Replaces raw `TextFormField` in auth pages. Theme-aware, auto-validate format errors, skips "required" on empty (handled by submit handler). |
-| [`AuthButton`](lib/features/auth/presentation/widgets/auth_button.dart) | Gradient button (`#2564EA → #134BBF`) with loading spinner. Replaces 5 raw `ElevatedButton`s in auth pages + profile edit Save button. |
-| [`AppBackButton`](lib/features/auth/presentation/widgets/app_back_button.dart) | Consistent back button: `CircleAvatar(bg: #F5F5F5/dark surface) + arrow_back_ios_new`. Used in all auth pages. |
+| [`AuthButton`](lib/global/core/widgets/auth_button.dart) | Global gradient button (`#2564EA → #134BBF`) with loading spinner. Replaces 5 raw `ElevatedButton`s in auth pages + profile edit Save button + hub password-and-security page. Moved from auth feature to global. |
+| [`AppBackButton`](lib/global/core/widgets/app_back_button.dart) | Global back button: `CircleAvatar(bg: #F5F5F5/dark surface) + arrow_back_ios_new`. Used in all auth pages + password-and-security page. Moved from auth feature to global. |
 
 ### 13.4 CS (`colorScheme`) Shorthand
 
@@ -2209,6 +2288,11 @@ Before writing code, verify:
 - [ ] **Shared widgets used?** `CustomTextField` for inputs, `AuthButton` for gradient buttons, `AppBackButton` for back navigation
 - [ ] **OOM-safe?** Image picking capped at `maxWidth: 4096, maxHeight: 4096`
 - [ ] **No native ImageCropper?** Only manual `dart:ui` crop — `ImageCropper.cropImage()` crashes on Android 16
+- [ ] **`extractData()` called?** Every data source method that calls `post()`/`get()`/`put()` passes the result to `extractData()`
+- [ ] **DI order correct?** `http.Client → AuthHttpClient` override registered **before** `AuthRemoteDataSourceImpl`
+- [ ] **TimeoutException handled?** `BaseRemoteDataSource.get()/post()/put()` catches `TimeoutException` and throws `ServerFailure('timeout')`
+- [ ] **Image caching used?** Use `CachedNetworkImage` / `CachedNetworkImageProvider` instead of raw `NetworkImage` / `Image.network`
+- [ ] **API key names match contract?** Check exact JSON key names in the API spec (e.g. `'newPassword'` not `'password'` for reset/change-password endpoints)
 
 ---
 
@@ -2221,7 +2305,7 @@ Before writing code, verify:
 
 ---
 
-*Last updated: 2026-05-28*
+*Last updated: 2026-05-30*
 - Converted all messages from `fluttertoast` to `SnackBar` via global `scaffoldMessengerKey`; removed `fluttertoast` dependency
 - Added `ToastService._getFriendlyMessage()` sanitizer for technical errors
 - Cleaned up all `$e` leak messages across providers → user-friendly text
@@ -2239,3 +2323,10 @@ Before writing code, verify:
 - Rewrote HubPage `_fetchProfile()` to be role-aware (reads `AuthProvider.getUserRole()` → fetches correct provider) and re-runnable after logout (re-fetch trigger in `build()` for IndexedStack)
 - Updated HubPage "Profile Details" to use `AppRoutes.navigateToProfile(context, profile?.role)` instead of hardcoded `/profile`
 - Added visible `OutlineInputBorder` (12px radius, `#EFEFF0` stroke) to OTP code input fields in both `verification_page.dart` and `reset_verification_page.dart` (§4.19)
+- **AuthHttpClient whitelist**: Changed from blanket `auth/` prefix bypass to explicit `_noAuthPaths` set — `auth/change-password` and `auth/logout` now receive Bearer token + 401 interception (§4.11)
+- **DI order fix**: `AuthRemoteDataSourceImpl` now registered **after** the `http.Client → AuthHttpClient` override so it receives the wrapped client with Bearer token injection. Whitelist ensures public auth endpoints still bypass. (§4.8)
+- **TimeoutException**: Added explicit `TimeoutException` catch in `BaseRemoteDataSource.get()/post()/put()` — throws `ServerFailure('timeout')` before generic catch
+- **Role normalization**: `UserProfileModel.fromJson()` uses `normalizeRole()` to handle `int`/`String` `0`/`1` → `"STUDENT"`/`"MENTOR"` strings
+- **cached_network_image**: Added package dependency; replaced all `NetworkImage`/`Image.network` across hub, courses, and profile widgets with `CachedNetworkImageProvider`/`CachedNetworkImage`
+- **Change-password API**: Full implementation across auth data source/repository + hub use case/provider + DI wiring + `password_and_security_page.dart` integration (§10)
+- **password_and_security_page**: Refactored with global widgets (`AppBackButton`, `CustomTextField`, `AuthButton`), SafeArea (no AppBar), no "Change Email" section, aligned padding with login page
