@@ -65,7 +65,7 @@ class PostOptionsOverlay extends StatelessWidget {
                   const SizedBox(height: 4),
                   GestureDetector(
                     onTap: () {
-                      Navigator.pushNamed(context, AppRoutes.uploadVidoePage);
+                      Navigator.pushNamed(context, AppRoutes.uploadVideoPage);
                     },
                     child: _PostOptionCard(
                       icon: Images.postVideo,

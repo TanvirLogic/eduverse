@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../../global/core/widgets/auth_button.dart';
 
 class InstructorProfileCard extends StatelessWidget {
   final bool isDark;
@@ -40,7 +40,7 @@ class InstructorProfileCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'Senior Full-Stack Developer',
-                  style: GoogleFonts.urbanist(
+                  style: TextStyle(
                     color: isDark ? cs.onSurface.withValues(alpha: 0.7) : const Color(0xFF6B7280),
                     fontSize: 13,
                   ),
@@ -50,33 +50,12 @@ class InstructorProfileCard extends StatelessWidget {
           ),
           SizedBox(
             width: 83,
-            height: 22,
-            child: Material(
-              borderRadius: BorderRadius.circular(11),
-              child: Ink(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF2564EA), Color(0xFF134BBF)],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
-                  onTap: () {},
-                  child: Center(
-                    child: Text(
-                      'View Profile',
-                      style: GoogleFonts.urbanist(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            height: 28,
+            child: AuthButton(
+              text: 'View Profile',
+              onPressed: () {},
+              height: 28,
+              borderRadius: 14,
             ),
           ),
         ],

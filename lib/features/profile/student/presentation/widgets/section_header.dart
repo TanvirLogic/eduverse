@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Reusable section header with optional "See All" link.
 class SectionHeader extends StatelessWidget {
   final String title;
   final bool showSeeAll;
@@ -13,6 +12,7 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -23,10 +23,19 @@ class SectionHeader extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
+              color: cs.onSurface,
               letterSpacing: 1,
             ),
           ),
+          if (showSeeAll)
+            Text(
+              'See All',
+              style: TextStyle(
+                fontSize: 13,
+                color: cs.primary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
         ],
       ),
     );

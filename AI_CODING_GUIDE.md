@@ -6,7 +6,552 @@
 
 ---
 
-## 1. Project Overview
+## 17. Ad-Supported Video Playback Architecture (YouTube-Style)
+
+### 17.1 Overview
+
+Eduverse supports **YouTube-style ad-supported video playback**. Ads are **not** from a third-party SDK (AdMob, etc.) — the backend provides both the main video URL and ad video URLs in a single API response. The app orchestrates the playback timeline: pre-roll ad → main video → optional mid-roll ads → end.
+
+```
+API Response
+  │
+  ├── videoUrl         →  Main lesson/content video
+  ├── title / duration
+  └── ads[]            →  List of ad placements
+       ├── type: "pre_roll"       (plays before main video)
+       ├── type: "mid_roll"       (plays at atTimestamp)
+       ├── adUrl                  (the ad video file)
+       ├── skipAfterSeconds       (when the skip button appears)
+       └── durationSeconds        (total ad length)
+```
+
+### 17.2 Backend Contract (Expected API Shape)
+
+The backend endpoint for fetching a lesson video should return:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "data": {
+    "videoUrl": "https://cdn.eduverse.com/videos/algebra-101-lesson1.mp4",
+    "title": "Introduction to Algebra",
+    "duration": 600,
+    "thumbnail": "https://cdn.eduverse.com/thumbnails/algebra-101-lesson1.jpg",
+
+    "ads": [
+      {
+        "id": "ad_pre_001",
+        "type": "pre_roll",
+        "adUrl": "https://cdn.eduverse.com/ads/sponsor-30s.mp4",
+        "skipAfterSeconds": 5,
+        "durationSeconds": 30
+      },
+      {
+        "id": "ad_mid_001",
+        "type": "mid_roll",
+        "atTimestamp": 120,
+        "adUrl": "https://cdn.eduverse.com/ads/course-promo-20s.mp4",
+        "skipAfterSeconds": 5,
+        "durationSeconds": 20
+      }
+    ]
+  }
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `videoUrl` | string | Yes | Direct URL to the main video file (MP4, HLS, etc.) |
+| `title` | string | Yes | Display title for the video player |
+| `duration` | number | No | Total video duration in seconds (for progress bar) |
+| `thumbnail` | string | No | Thumbnail image URL for the video card/placeholder |
+| `ads` | array | No | List of ad placements. Omit/empty array → no ads |
+| `ads[].id` | string | Yes | Unique ad identifier (for tracking/skip persistance) |
+| `ads[].type` | string | Yes | `"pre_roll"` or `"mid_roll"` |
+| `ads[].adUrl` | string | Yes | URL to the ad video file |
+| `ads[].skipAfterSeconds` | number | Yes | Seconds after which the "Skip" button appears (YouTube: 5s) |
+| `ads[].durationSeconds` | number | Yes | Total length of the ad in seconds |
+| `ads[].atTimestamp` | number | Only for mid_roll | When during the main video this ad triggers (in seconds) |
+
+### 17.3 Ad Playback Flow (YouTube-Style)
+
+```
+User taps video thumbnail
+        │
+        ▼
+  VideoWithAdsProvider.loadVideo(videoId)
+        │  Fetches videoUrl + ads[] from API
+        ▼
+  ┌─────────────────────────────────────────┐
+  │         PRE-ROLL AD PHASE               │
+  │                                         │
+  │  ▶ Ad video starts playing              │
+  │  ┌─────────────────┐                    │
+  │  │ Countdown: 5...4...3...2...1         │  ← skipAfterSeconds timer
+  │  │ [Skip Ad] button appears             │  ← after timer expires
+  │  └─────────────────┘                    │
+  │                                         │
+  │  User taps "Skip Ad"  OR  ad finishes   │
+  └─────────────────────────────────────────┘
+        │
+        ▼
+  ┌─────────────────────────────────────────┐
+  │         MAIN VIDEO PHASE                │
+  │                                         │
+  │  ▶ Main video starts/resumes            │
+  │  ◉ Normal playback controls             │
+  │  ⏱ Provider tracks current position     │
+  └─────────────────────────────────────────┘
+        │
+        ▼  (when position reaches mid_roll's atTimestamp)
+        │
+  ┌─────────────────────────────────────────┐
+  │         MID-ROLL AD PHASE               │
+  │                                         │
+  │  ▶ Main video paused                    │
+  │  ▶ Ad video plays (same skip flow)      │
+  │  ┌─────────────────┐                    │
+  │  │ Countdown: 5...4...3...2...1         │
+  │  │ [Skip Ad] button appears             │
+  │  └─────────────────┘                    │
+  │                                         │
+  │  User taps "Skip"  OR  ad finishes      │
+  └─────────────────────────────────────────┘
+        │
+        ▼
+  ┌─────────────────────────────────────────┐
+  │   MAIN VIDEO RESUMES FROM PAUSE         │
+  │                                         │
+  │  ...multiple mid-rolls possible...      │
+  │                                         │
+  │  When main video ends → show end screen │
+  └─────────────────────────────────────────┘
+```
+
+### 17.4 Provider State Machine
+
+The [`VideoWithAdsProvider`](#) manages a strict state machine:
+
+```
+                  ┌──────────┐
+                  │   IDLE   │
+                  └────┬─────┘
+                       │ loadVideo()
+                       ▼
+                  ┌──────────┐
+                  │ LOADING  │  ← Fetch video+ad data from API
+                  └────┬─────┘
+                       │ data loaded
+                       ▼
+            ┌─────────────────────┐
+            │ AD_PLAYING (pre)    │  ← hasAds && pre_roll exists
+            └──────────┬──────────┘
+                       │ ad skipped/finished
+                       ▼
+            ┌─────────────────────┐
+            │  VIDEO_PLAYING      │  ← Main video playing
+            └──────────┬──────────┘
+                       │ mid_roll ad triggered (atTimestamp reached)
+                       ▼
+            ┌─────────────────────┐
+            │ AD_PLAYING (mid)    │  ← Mid-roll ad
+            └──────────┬──────────┘
+                       │ ad skipped/finished
+                       ▼
+            ┌─────────────────────┐
+            │  VIDEO_PLAYING      │  ← Resume
+            └──────────┬──────────┘
+                       │ (repeat for each mid_roll)
+                       │ video ends
+                       ▼
+                  ┌──────────┐
+                  │ FINISHED │
+                  └──────────┘
+```
+
+| State | Description |
+|-------|-------------|
+| `VideoPlayerState.idle` | Initial state, no video loaded |
+| `VideoPlayerState.loading` | Fetching video+ad data from the backend |
+| `VideoPlayerState.adPlaying` | An ad is currently playing (pre-roll or mid-roll). Provider tracks `currentAdIndex` and `adType` |
+| `VideoPlayerState.videoPlaying` | Main content video is playing. Provider tracks `videoPosition` to check for mid-roll triggers |
+| `VideoPlayerState.finished` | Video has ended (optionally show end screen) |
+
+### 17.5 Skip Mechanism (YouTube-Style Countdown)
+
+When an ad starts playing:
+
+1. A timer begins counting down from `skipAfterSeconds`
+2. During the countdown, the UI shows: **"Skip ad in X"** (dimmed, non-tappable)
+3. When the timer reaches 0, a **"Skip Ad"** button appears (tappable, highlighted)
+4. If the user taps "Skip" → ad stops → main video resumes
+5. If the ad plays to completion (reaches `durationSeconds`) → automatically transition to main video
+
+```dart
+// Conceptual skip-timer logic inside VideoWithAdsProvider:
+Timer? _skipTimer;
+int _skipCountdown = 0;
+
+void _startAdSkipTimer(int skipAfterSeconds) {
+  _skipCountdown = skipAfterSeconds;
+  _skipTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _skipCountdown--;
+    notifyListeners();
+    if (_skipCountdown <= 0) {
+      timer.cancel();
+      _canSkipAd = true;
+      notifyListeners();
+    }
+  });
+}
+
+void skipAd() {
+  _skipTimer?.cancel();
+  _transitionToNextPhase(); // → video or next ad
+}
+```
+
+### 17.6 Data Model Updates Required
+
+#### New: `AdEntity` (domain) / `AdModel` (data)
+
+```dart
+class AdEntity {
+  final String id;
+  final String type;          // "pre_roll" | "mid_roll"
+  final String adUrl;         // Ad video URL
+  final int skipAfterSeconds; // When skip button appears
+  final int durationSeconds;  // Total ad length
+  final int? atTimestamp;     // For mid_roll: when to trigger (seconds into main video)
+
+  const AdEntity({
+    required this.id,
+    required this.type,
+    required this.adUrl,
+    required this.skipAfterSeconds,
+    required this.durationSeconds,
+    this.atTimestamp,
+  });
+}
+```
+
+#### New: `VideoWithAdsEntity` (domain)
+
+```dart
+class VideoWithAdsEntity {
+  final String videoUrl;
+  final String title;
+  final int duration;           // seconds
+  final String? thumbnail;
+  final List<AdEntity> ads;     // empty list = no ads
+
+  bool get hasPreRoll => ads.any((a) => a.type == 'pre_roll');
+  List<AdEntity> get midRollAds => ads.where((a) => a.type == 'mid_roll').toList();
+}
+```
+
+#### Updated: `LessonEntity` — add video + ad fields
+
+```dart
+class LessonEntity {
+  final String title;
+  final String duration;          // Display duration string (e.g. "18:20")
+  final bool isLocked;
+  final String? videoUrl;         // NEW: URL to the lesson video
+  final String? thumbnailUrl;     // NEW: Thumbnail image URL
+  final List<AdEntity>? ads;      // NEW: Ad placements (null = backend decides none)
+
+  const LessonEntity({
+    required this.title,
+    required this.duration,
+    this.isLocked = true,
+    this.videoUrl,
+    this.thumbnailUrl,
+    this.ads,
+  });
+}
+```
+
+#### Updated: `ProfileVideo` — optionally support ads
+
+```dart
+class ProfileVideo {
+  final String image;    // Video URL or thumbnail URL (kept as-is)
+  final String title;
+  final List<AdEntity>? ads;  // NEW: optional ad placements
+
+  const ProfileVideo({
+    required this.image,
+    required this.title,
+    this.ads,
+  });
+}
+```
+
+### 17.7 Provider: `VideoWithAdsProvider`
+
+```dart
+class VideoWithAdsProvider extends ChangeNotifier {
+  // ── Dependencies ──
+  final GetVideoWithAdsUseCase getVideoWithAdsUseCase;
+
+  // ── State ──
+  VideoPlayerState _state = VideoPlayerState.idle;
+  VideoPlayerState get state => _state;
+
+  VideoWithAdsEntity? _videoData;
+  VideoWithAdsEntity? get videoData => _videoData;
+
+  int _currentAdIndex = 0;
+  bool _canSkipAd = false;
+  int _skipCountdown = 0;
+  Duration _videoPausePosition = Duration.zero;
+
+  // ── Main public method ──
+  Future<void> loadVideo(String videoId) async {
+    _state = VideoPlayerState.loading;
+    notifyListeners();
+
+    final result = await getVideoWithAdsUseCase(VideoWithAdsParams(videoId: videoId));
+    result.fold(
+      (failure) {
+        _state = VideoPlayerState.error;
+        _errorMessage = failure.message;
+        ToastService.showError(failure.message);
+        notifyListeners();
+      },
+      (data) {
+        _videoData = data;
+        if (data.hasPreRoll) {
+          _currentAdIndex = 0;
+          _state = VideoPlayerState.adPlaying;
+          _startAdSkipTimer(data.ads.first.skipAfterSeconds);
+        } else {
+          _state = VideoPlayerState.videoPlaying;
+        }
+        notifyListeners();
+      },
+    );
+  }
+
+  void onAdFinished() { /* transition to video or next ad */ }
+  void onVideoPositionChanged(Duration position) { /* check mid_roll triggers */ }
+  void skipAd() { /* cancel timer, transition */ }
+  void dispose() { _skipTimer?.cancel(); super.dispose(); }
+}
+
+enum VideoPlayerState { idle, loading, adPlaying, videoPlaying, finished, error }
+```
+
+### 17.8 UI: `VideoWithAdsPlayerScreen`
+
+This screen replaces the existing `VideoPlayerScreen` for ad-supported content. It uses a **single `VideoPlayerController`** and swaps the source URL between ad video and main video.
+
+```dart
+class VideoWithAdsPlayerScreen extends StatefulWidget {
+  final String videoId;   // ID to fetch video+ad data from backend
+  // ...
+}
+
+// Key UI elements:
+// 1. Stack with VideoPlayer (plays both ad and main video via controller swap)
+// 2. Ad overlay (shows during adPlaying state):
+//    - Semi-transparent bottom bar
+//    - "Skip ad in X" countdown (non-tappable)
+//    - "Skip Ad" button (tappable, appears after timer)
+// 3. Normal video controls overlay (during videoPlaying state):
+//    - Same as existing VideoPlayerScreen (top bar, center play/pause, bottom progress)
+// 4. Graceful handling for no-ads case:
+//    - If ads list is empty, behaves exactly like the current VideoPlayerScreen
+```
+
+**Ad overlay widget** (shown on top of the video during `AD_PLAYING` state):
+
+```
+┌──────────────────────────────┐
+│                              │
+│        AD IS PLAYING         │  ← Video of the ad
+│                              │
+│                              │
+│                              │
+│                              │
+├──────────────────────────────┤
+│  Ad • 0:15 / 0:30            │  ← Small label
+│  ┌──────────────────────┐    │
+│  │  Skip ad in 3...     │    │  ← Countdown (before skip available)
+│  │  [Skip Ad]           │    │  ← Button (after timer, tappable)
+│  └──────────────────────┘    │
+└──────────────────────────────┘
+```
+
+### 17.9 Integration Points
+
+| Integration | What Changes |
+|-------------|-------------|
+| **Course Details → Video** | `LessonRowTile.onTap` navigates to `VideoWithAdsPlayerScreen(videoId: lesson.id)` instead of just highlighting |
+| **Enrolled Course → Video** | Same integration — `LessonRowTile` in enrolled mode navigates to player with videoId |
+| **Profile Videos** | `VideosHorizontalListView` → on tap navigates to `VideoWithAdsPlayerScreen` instead of inline player. Or: keep inline player for short profile videos and use full-screen player for course lessons |
+| **Hub → Ad Account** | The existing static "Ad Account" menu tile can be wired to a stats/analytics page showing ad performance |
+
+### 17.10 Single VideoPlayerController Pattern (Swapping Sources)
+
+The key technical challenge is swapping the video source without disposing the controller. There are two approaches:
+
+#### Approach A: Single Controller with `_controller.pause()` + source swap
+- Initialize controller with ad URL
+- When ad ends → dispose controller → create new controller with main video URL
+- **Pros**: Clean separation, no overlap
+- **Cons**: Brief loading state between transitions, loses position tracking
+
+#### Approach B: Two controllers with visibility toggle
+- Maintain two `VideoPlayerController` instances (ad + main)
+- Only one is visible at a time via `Opacity` / `IndexedStack`
+- **Pros**: No loading between transitions, main video continues buffering during ad
+- **Cons**: Memory overhead (two controllers), sync complexity
+
+**Recommended: Approach A** (simpler, matches the app's existing pattern, lower memory footprint). The loading gap is acceptable (similar to YouTube's brief "Video will play after ad" transition).
+
+```dart
+void _playAd(AdEntity ad) {
+  _adController?.dispose();
+  _adController = VideoPlayerController.networkUrl(Uri.parse(ad.adUrl));
+  _adController!.initialize().then((_) {
+    _adController!.play();
+    _startAdSkipTimer(ad.skipAfterSeconds);
+    notifyListeners();
+  });
+}
+
+void _transitionToMainVideo() {
+  _adController?.dispose();
+  _adController = null;
+
+  _mainController?.dispose();
+  _mainController = VideoPlayerController.networkUrl(
+    Uri.parse(_videoData!.videoUrl),
+  );
+  if (_videoPausePosition > Duration.zero) {
+    _mainController!.seekTo(_videoPausePosition);
+  }
+  _mainController!.initialize().then((_) {
+    _mainController!.play();
+    _state = VideoPlayerState.videoPlaying;
+    notifyListeners();
+  });
+}
+```
+
+### 17.11 Mid-Roll Trigger Mechanism
+
+During `VIDEO_PLAYING` state, a periodic listener checks the current position against the mid-roll schedule:
+
+```dart
+Timer? _positionTracker;
+
+void _startPositionTracker() {
+  _positionTracker = Timer.periodic(const Duration(seconds: 1), (_) {
+    final pos = _mainController?.value.position ?? Duration.zero;
+    final posSeconds = pos.inSeconds;
+
+    for (final ad in _videoData!.midRollAds) {
+      if (ad.atTimestamp != null &&
+          posSeconds >= ad.atTimestamp! &&
+          !_triggeredAdIds.contains(ad.id)) {
+        _triggerAd(ad);
+        break;
+      }
+    }
+  });
+}
+```
+
+Uses a `Set<String> _triggeredAdIds` to ensure each mid-roll ad fires only once per viewing session.
+
+### 17.12 Error Handling & Edge Cases
+
+| Scenario | Behavior |
+|----------|----------|
+| **Ad fails to load** | Skip the ad, go directly to main video. Show a brief snackbar: "Ad skipped" |
+| **Main video fails to load** | Show error state with retry button (existing pattern) |
+| **No ads in response** | Play main video directly (no ad phase) — behaves like current `VideoPlayerScreen` |
+| **Skip timer reaches 0** | Show "Skip Ad" button |
+| **User taps skip before timer** | Ignore (button is hidden) |
+| **Multiple mid-roll ads at same timestamp** | Play them sequentially (order in the ads array) |
+| **Video seek** | If user seeks past a mid-roll timestamp, the mid-roll is NOT retroactively triggered (only fires on forward playback crossing the timestamp) |
+| **App goes to background during ad** | Pause video + timer. Resume on foreground |
+| **Slow network** | Loading spinner overlay during transition between ad and main video |
+
+### 17.13 Directory Structure (New `video_player` Feature)
+
+```
+lib/features/video_player/              # NEW: Shared video player feature
+├── data/
+│   ├── datasources/
+│   │   └── video_remote_data_source.dart   # GET /videos/{id} with ads
+│   ├── models/
+│   │   ├── video_with_ads_model.dart       # fromJson → VideoWithAdsEntity
+│   │   └── ad_model.dart                   # fromJson → AdEntity
+│   └── repositories/
+│       └── video_repository_impl.dart     # VideoRepositoryImpl
+├── domain/
+│   ├── entities/
+│   │   ├── video_with_ads_entity.dart     # VideoWithAdsEntity
+│   │   └── ad_entity.dart                 # AdEntity
+│   ├── repositories/
+│   │   └── video_repository.dart          # abstract interface
+│   └── usecases/
+│       └── get_video_with_ads_usecase.dart # GetVideoWithAdsUseCase
+└── presentation/
+    ├── providers/
+    │   └── video_with_ads_provider.dart   # VideoWithAdsProvider (state machine)
+    ├── pages/
+    │   └── video_with_ads_player_screen.dart  # Full-screen player with ad overlay
+    └── widgets/
+        ├── ad_overlay.dart               # Skip timer + skip button overlay
+        └── ad_countdown_timer.dart        # Reusable countdown timer widget
+```
+
+### 17.14 Implementation Order (Recommended)
+
+| Step | What | Files |
+|------|------|-------|
+| 1 | Create `AdEntity` + `VideoWithAdsEntity` domain entities | `ad_entity.dart`, `video_with_ads_entity.dart` |
+| 2 | Add `videoUrl`, `thumbnailUrl`, `ads` to `LessonEntity` | `lesson_entity.dart` |
+| 3 | Create `AdModel` + `VideoWithAdsModel` with `fromJson` | `ad_model.dart`, `video_with_ads_model.dart` |
+| 4 | Create `VideoRemoteDataSource` (GET endpoint) + `VideoRepository` (abstract) + `VideoRepositoryImpl` | Video data source + repository |
+| 5 | Create `GetVideoWithAdsUseCase` | `get_video_with_ads_usecase.dart` |
+| 6 | Create `VideoWithAdsProvider` (state machine with skip timer + mid-roll tracking) | `video_with_ads_provider.dart` |
+| 7 | Create `AdOverlay` widget (countdown timer + skip button) | `ad_overlay.dart` |
+| 8 | Create `VideoWithAdsPlayerScreen` (single controller, source swapping) | `video_with_ads_player_screen.dart` |
+| 9 | Wire DI in `provider_setup.dart` | Data source → Repository → Use Case → Provider |
+| 10 | Integrate `LessonRowTile.onTap` → navigate to `VideoWithAdsPlayerScreen` | `lesson_row_tile.dart`, `course_details_page.dart`, `enrolled_course_page.dart` |
+| 11 | (Optional) Wire profile `VideosHorizontalListView` → full-screen ad player | `video_list_section.dart` |
+| 12 | Test: pre-roll, mid-roll, skip, no-ads, error states | — |
+
+### 17.15 Key Design Decisions Summary
+
+| Decision | Rationale |
+|----------|-----------|
+| **No third-party ad SDK** | Backend provides ad video URLs directly. No AdMob, no VAST parsing, no complex ad networks. Simpler, cheaper, full control. |
+| **Single `VideoPlayerController` (swap source)** | Avoids memory overhead of dual controllers. Loading gap between transitions is acceptable (matches YouTube pattern). |
+| **Provider state machine** | Clear, testable states. Prevents invalid transitions (e.g., skip during IDLE). |
+| **Skip timer in provider (not widget)** | Timer survives widget rebuilds. Provider can manage skip state independently of UI. |
+| **Mid-roll triggered by position tracker** | `Timer.periodic(1s)` checks against `_triggeredAdIds` set. Efficient, no position-polling on every frame. |
+| **Backend controls everything** | Ad count, timing, skip duration, and URLs all come from the API. No hardcoded ad logic in the app. |
+| **Profile videos can also have ads** | `ProfileVideo.ads` is optional (nullable). Backend decides which profile videos get ads. |
+
+### 17.16 Migration from Current `VideoPlayerScreen`
+
+The existing [`VideoPlayerScreen`](lib/features/profile/student/presentation/widgets/video_player_screen.dart) is a simple player with no ad support. Migration path:
+
+1. Keep `VideoPlayerScreen` as-is for cases that never need ads (e.g., profile videos if backend doesn't serve ads for them)
+2. Create `VideoWithAdsPlayerScreen` for course lesson videos
+3. If profile videos also get ads, migrate profile's `VideosHorizontalListView` to use the new player
+4. The new screen shares the same visual style (black background, gradient bars, white text) — visual consistency is maintained
+
+---
+
 
 Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First Clean Architecture** with **Provider** for state management.
 
@@ -1843,7 +2388,7 @@ class SessionExpiredFailure extends Failure {
 | `AppRoutes.courseDetails` | `/course-details` | `CourseDetailsPage` |
 | `AppRoutes.enrolledCourse` | `/enrolled-course` | `EnrolledCoursePage` |
 | `AppRoutes.paymentSuccess` | `/payment-success` | `PaymentSuccessPage` |
-| `AppRoutes.uploadVidoePage` | `/upload-video-page` | `UploadVideoPage` |
+| ~~`AppRoutes.uploadVidoePage`~~ ✅ `AppRoutes.uploadVideoPage` | `/upload-video-page` | `UploadVideoPage` |
 | `AppRoutes.uploadCoursePage` | `/upload-course-page` | `UploadCoursePage` |
 | `AppRoutes.passwordAndSecurity` | `/password-and-security` | `PasswordAndSecurityPage` |
 
@@ -2330,3 +2875,4 @@ Before writing code, verify:
 - **cached_network_image**: Added package dependency; replaced all `NetworkImage`/`Image.network` across hub, courses, and profile widgets with `CachedNetworkImageProvider`/`CachedNetworkImage`
 - **Change-password API**: Full implementation across auth data source/repository + hub use case/provider + DI wiring + `password_and_security_page.dart` integration (§10)
 - **password_and_security_page**: Refactored with global widgets (`AppBackButton`, `CustomTextField`, `AuthButton`), SafeArea (no AppBar), no "Change Email" section, aligned padding with login page
+- **Ad-supported video architecture**: Documented complete design for YouTube-style ad playback (§17) — backend-provided ad URLs, pre-roll/mid-roll, skip timer, single-controller source swap, provider state machine, `LessonEntity` updates, new `video_player` feature

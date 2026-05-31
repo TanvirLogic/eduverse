@@ -27,14 +27,11 @@ class _LoginPageState extends State<LoginPage> {
   void _checkAutoFillEmail() async {
     final authProvider = context.read<AuthProvider>();
 
-    // 1. Check for persisted email (from registration or previous login attempt)
     final cachedEmail = authProvider.getPersistedEmail();
     if (cachedEmail != null && mounted) {
       _emailController.text = cachedEmail;
       return;
     }
-
-    // 2. Fallback to route arguments (Unverified login/Password Reset flow)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final args =
@@ -65,14 +62,13 @@ class _LoginPageState extends State<LoginPage> {
           if (!mounted) return;
           Navigator.pushReplacementNamed(context, AppRoutes.home);
         } else if (authProvider.errorMessage == 'EMAIL_NOT_VERIFIED') {
-          // Info toast handled by VerificationPage/AuthProvider
+
           Navigator.pushNamed(
             context,
             AppRoutes.verification,
             arguments: {
               'type': 'registration',
-              'email': _emailController.text
-                  .trim(), // Ensure email is passed for verification
+              'email': _emailController.text.trim(),
             },
           );
         }
@@ -178,7 +174,6 @@ class _LoginForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Email field does NOT depend on provider state → no rebuild needed
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -201,7 +196,6 @@ class _LoginForm extends StatelessWidget {
           },
         ),
         const SizedBox(height: 20),
-        // Password field depends on isPasswordObscure → wrap in Consumer
         Consumer<AuthProvider>(
           builder: (context, authProvider, _) => CustomTextField(
             label: "Password",
@@ -227,7 +221,6 @@ class _LoginForm extends StatelessWidget {
               if (value.length < 6) {
                 return 'Password must be at least 6 characters long';
               }
-              // Adding a check for spaces which is a common source of error
               if (value.contains(' ')) {
                 return 'Password cannot contain spaces';
               }
@@ -239,7 +232,6 @@ class _LoginForm extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: () {
-              // Navigate to forgot password page
               Navigator.pushNamed(context, AppRoutes.forgotPassword);
             },
             child: Text(
@@ -253,7 +245,6 @@ class _LoginForm extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        // Login button depends on isLoginLoading → wrap in Consumer
         Consumer<AuthProvider>(
           builder: (context, authProvider, _) => AuthButton(
             text: "Login",

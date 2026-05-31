@@ -106,10 +106,6 @@ class SocialLinksFormBlockUi extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// INTERNAL SOCIAL LINK ROW WIDGET
-// =============================================================================
-
 class _SocialLinkFormRow extends StatefulWidget {
   final TextEditingController platformController;
   final TextEditingController urlController;
@@ -143,11 +139,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.center,
-        child: Icon(
-          Icons.delete_outline,
-          color: cs.error,
-          size: 28,
-        ),
+        child: Icon(Icons.delete_outline, color: cs.error, size: 28),
       ),
       confirmDismiss: (_) async {
         final confirmed = await showDialog<bool>(
@@ -167,17 +159,11 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(
-                  "Cancel",
-                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6)),
-                ),
+                child: Text("Cancel", style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6))),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(
-                  "Delete",
-                  style: TextStyle(color: cs.error),
-                ),
+                child: Text("Delete", style: TextStyle(color: cs.error)),
               ),
             ],
           ),
@@ -207,17 +193,11 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: Color(0xFFEFEFF0),
-                      width: 1,
-                    ),
+                    borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: cs.primary,
-                      width: 1.5,
-                    ),
+                    borderSide: BorderSide(color: cs.primary, width: 1.5),
                   ),
                 ),
               ),
@@ -229,10 +209,9 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
             child: SizedBox(
               height: 45,
               child: DropdownButtonFormField<String>(
-                initialValue:
-                    widget.socialPlatforms.contains(
-                      widget.platformController.text.trim(),
-                    )
+                initialValue: widget.socialPlatforms.contains(
+                  widget.platformController.text.trim(),
+                )
                     ? widget.platformController.text.trim()
                     : null,
                 isExpanded: true,
@@ -251,17 +230,12 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                     child: Text(
                       platform,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: cs.onSurface,
-                      ),
+                      style: TextStyle(fontSize: 14, color: cs.onSurface),
                     ),
                   );
                 }).toList(),
                 onChanged: (value) {
-                  if (value != null) {
-                    widget.platformController.text = value;
-                  }
+                  if (value != null) widget.platformController.text = value;
                 },
                 style: TextStyle(fontSize: 14, color: cs.onSurface),
                 decoration: InputDecoration(
@@ -270,17 +244,11 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: Color(0xFFEFEFF0),
-                      width: 1,
-                    ),
+                    borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: cs.primary,
-                      width: 1.5,
-                    ),
+                    borderSide: BorderSide(color: cs.primary, width: 1.5),
                   ),
                 ),
                 icon: Icon(

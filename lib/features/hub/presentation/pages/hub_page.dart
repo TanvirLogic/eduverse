@@ -130,7 +130,7 @@ class _HubPageState extends State<HubPage> {
               isDark: isDark,
               children: [
                 _MenuRowTile(icon: Icons.grid_view_rounded, label: 'Mentor Dashboard', cs: cs, isDark: isDark),
-                _MenuRowTile(icon: Icons.account_balance_wallet_outlined, label: 'Transactions & Revenue', cs: cs, isDark: isDark),
+                _MenuRowTile(icon: Icons.account_balance_wallet_outlined, label: 'Transactions & Revenue', onTap: () => Navigator.pushNamed(context, AppRoutes.paymentsAndRevenue), cs: cs, isDark: isDark),
                 _MenuRowTile(icon: Icons.campaign_outlined, label: 'Ad Account', cs: cs, isDark: isDark),
               ],
             ),

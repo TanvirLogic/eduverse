@@ -9,6 +9,7 @@ import 'package:edtech/features/courses/presentation/pages/upload_course_page.da
 import 'package:edtech/features/courses/presentation/pages/upload_video_page.dart';
 import 'package:edtech/features/home/presentation/pages/main_nav_shell.dart';
 import 'package:edtech/features/hub/presentation/pages/password_and_security_page.dart';
+import 'package:edtech/features/hub/presentation/pages/payments_and_revenue_page.dart';
 import 'package:edtech/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart';
 import 'package:edtech/features/profile/edit/presentation/profile_editing_page.dart';
 import 'package:edtech/features/profile/mentor/presentation/pages/mentor_profile_page.dart';
@@ -34,8 +35,9 @@ class AppRoutes {
   static const String mentorProfilePage = '/mentor-profile';
   static const String editProfilePage = '/edit-profile';
   static const String passwordAndSecurity = '/password-and-security';
+  static const String paymentsAndRevenue = '/payments-and-revenue';
   static const String fullScreenImage = '/full-screen-image';
-  static const String uploadVidoePage = '/upload-video-page';
+  static const String uploadVideoPage = '/upload-video-page';
   static const String uploadCoursePage ='/upload-course-page';
   static const String courseDetails = '/course-details';
   static const String enrolledCourse = '/enrolled-course';
@@ -78,7 +80,7 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const MentorProfilePage());
       case editProfilePage:
         return MaterialPageRoute(builder: (_) => const EditProfilePage());
-      case uploadVidoePage:
+      case uploadVideoPage:
         return MaterialPageRoute(builder: (_)=> const UploadVideoPage());
       case uploadCoursePage:
         return MaterialPageRoute(builder: (_)=> const UploadCoursePage());
@@ -90,6 +92,8 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const PaymentSuccessPage());
       case passwordAndSecurity:
         return MaterialPageRoute(builder: (_) => const PasswordAndSecurityPage());
+      case paymentsAndRevenue:
+        return MaterialPageRoute(builder: (_) => const PaymentsAndRevenuePage());
       case fullScreenImage:
         final args = settings.arguments as Map<String, dynamic>;
         final imageUrl = args['imageUrl'] as String;

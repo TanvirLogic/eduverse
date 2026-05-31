@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../../global/core/widgets/auth_button.dart';
 import '../../mentor/presentation/providers/mentor_profile_provider.dart';
 import '../../student/domain/usecases/update_profile_usecase.dart';
 import '../../student/presentation/providers/edit_profile_provider.dart';
 import '../../student/presentation/providers/student_profile_provider.dart';
-import '../widgets/social_link_form_block_ui.dart';
+import 'widgets/social_link_form_block_ui.dart';
 
 // -------------------------------------------------------------------------
 // MAIN PAGE STATEFUL ENTRY (No heavy UI layouts inside the build method)
@@ -371,9 +372,34 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       ),
                     ),
                   ),
-                ActionButtonsModule(
-                  onSavePressed: _saveProfileData,
+                AuthButton(
+                  text: 'Save Changes',
                   isLoading: provider.isLoading,
+                  onPressed: _saveProfileData,
+                  height: 52,
+                  borderRadius: 24,
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                    ),
+                    onPressed: provider.isLoading ? null : () => Navigator.maybePop(context),
+                    child: Text(
+                      "Cancel",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -747,88 +773,6 @@ class _BioFieldModuleState extends State<BioFieldModule> {
                     ? const Color(0xFFEF4444)
                     : cs.primary,
                 width: 1.5,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class ActionButtonsModule extends StatelessWidget {
-  final VoidCallback onSavePressed;
-  final bool isLoading;
-
-  const ActionButtonsModule({
-    super.key,
-    required this.onSavePressed,
-    this.isLoading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: Material(
-            borderRadius: BorderRadius.circular(24),
-            child: Ink(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF2564EA), Color(0xFF134BBF)],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: isLoading ? null : onSavePressed,
-                child: Center(
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          "Save Changes",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              backgroundColor: cs.surfaceContainerHighest,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-            ),
-            onPressed: isLoading ? null : () => Navigator.maybePop(context),
-            child: Text(
-              "Cancel",
-              style: TextStyle(
-                color: cs.onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
               ),
             ),
           ),
