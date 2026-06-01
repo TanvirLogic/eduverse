@@ -1,15 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Options returned when the user selects an action from the bottom sheet.
 enum AvatarOption { facebook, view, upload }
 
-/// Shows a modal bottom sheet with Facebook, View, and Upload options.
-///
-/// [currentImageUrl] controls whether the "View" option appears (only shown
-/// when a non-null, non-empty URL is provided).
-///
-/// [isAvatar] controls whether the Facebook option is shown (Facebook linking
-/// is only relevant for avatars, not cover photos).
 Future<AvatarOption?> showAvatarOptionsBottomSheet({
   required BuildContext context,
   required String? currentImageUrl,
@@ -23,40 +15,39 @@ Future<AvatarOption?> showAvatarOptionsBottomSheet({
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (context) {
+      final cs = Theme.of(context).colorScheme;
+
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
               Container(
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: cs.onSurface.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               const SizedBox(height: 24),
-
-              // ── View option (only if image exists) ──
               if (hasImage) ...[
                 _OptionTile(
-                  icon: const Icon(Icons.image_outlined, size: 24),
+                  icon: Icon(Icons.image_outlined, size: 24, color: cs.primary),
                   title: isAvatar ? 'View Profile Photo' : 'View Cover Photo',
                   subtitle: 'See the full-size image',
                   onTap: () => Navigator.pop(context, AvatarOption.view),
+                  cs: cs,
                 ),
                 const SizedBox(height: 8),
               ],
-
-              // ── Upload option ──
               _OptionTile(
-                icon: const Icon(Icons.upload_outlined, size: 24),
+                icon: Icon(Icons.upload_outlined, size: 24, color: cs.primary),
                 title: isAvatar ? 'Upload Photo' : 'Upload Cover',
                 subtitle: 'Pick and crop a new image from your gallery',
                 onTap: () => Navigator.pop(context, AvatarOption.upload),
+                cs: cs,
               ),
               const SizedBox(height: 8),
             ],
@@ -67,18 +58,19 @@ Future<AvatarOption?> showAvatarOptionsBottomSheet({
   );
 }
 
-/// A single option tile inside the bottom sheet.
 class _OptionTile extends StatelessWidget {
   final Widget icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final ColorScheme cs;
 
   const _OptionTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    required this.cs,
   });
 
   @override
@@ -96,7 +88,7 @@ class _OptionTile extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                  color: cs.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Center(child: icon),
@@ -108,10 +100,10 @@ class _OptionTile extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1F2937),
+                        color: cs.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -119,13 +111,17 @@ class _OptionTile extends StatelessWidget {
                       subtitle,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade500,
+                        color: cs.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: Colors.grey.shade400, size: 20),
+              Icon(
+                Icons.chevron_right,
+                color: cs.onSurface.withValues(alpha: 0.3),
+                size: 20,
+              ),
             ],
           ),
         ),

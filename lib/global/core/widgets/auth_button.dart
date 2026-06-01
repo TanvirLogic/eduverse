@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 
 class AuthButton extends StatelessWidget {
@@ -6,6 +7,7 @@ class AuthButton extends StatelessWidget {
   final bool isLoading;
   final double height;
   final double borderRadius;
+  final double? fontSize;
 
   const AuthButton({
     super.key,
@@ -14,6 +16,7 @@ class AuthButton extends StatelessWidget {
     this.isLoading = false,
     this.height = 56,
     this.borderRadius = 30,
+    this.fontSize,
   });
 
   @override
@@ -26,11 +29,7 @@ class AuthButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         child: Ink(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2564EA), Color(0xFF134BBF)],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-            ),
+            color: TextColor.appColor,
             borderRadius: BorderRadius.circular(borderRadius),
           ),
           child: InkWell(
@@ -53,7 +52,7 @@ class AuthButton extends StatelessWidget {
                       child: Text(
                         text,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: fontSize ?? 16,
                           fontWeight: FontWeight.w600,
                           color: Colors.white.withValues(alpha: disabled ? 0.5 : 1),
                         ),

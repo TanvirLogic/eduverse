@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import '../../../../global/core/widgets/app_back_button.dart';
+import '../widgets/mentor_balance_banner.dart';
+import '../widgets/mentor_course_accordion.dart';
+import '../widgets/mentor_greeting_section.dart';
+import '../widgets/mentor_metrics_grid.dart';
+
+class MentorDashboardPage extends StatefulWidget {
+  const MentorDashboardPage({super.key});
+
+  @override
+  State<MentorDashboardPage> createState() => _MentorDashboardPageState();
+}
+
+class _MentorDashboardPageState extends State<MentorDashboardPage> {
+  String? _expandedCourseId = 'course_1';
+
+  void _onExpansionChanged(String id, bool isExpanded) {
+    setState(() {
+      if (isExpanded) {
+        _expandedCourseId = id;
+      } else if (_expandedCourseId == id) {
+        _expandedCourseId = null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: AppBackButton(),
+        ),
+        title: Text(
+          'Dashboard',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+              const GreetingSection(),
+              const SizedBox(height: 24),
+              const BalanceBanner(balance: '৳32,688'),
+              const SizedBox(height: 16),
+              const MetricsGrid(),
+              const SizedBox(height: 28),
+              Text(
+                'Course Manager',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                ),
+              ),
+              const SizedBox(height: 16),
+              CourseAccordion(
+                id: 'course_1',
+                title: 'Complete Flutter Development',
+                videosCount: 25,
+                resourcesCount: 8,
+                studentsCount: 50,
+                isExpanded: _expandedCourseId == 'course_1',
+                onExpansionChanged: (expanded) =>
+                    _onExpansionChanged('course_1', expanded),
+                grossAmount: '৳500.00',
+                platformFee: '-৳125.00',
+                netEarnings: '+৳375.00',
+              ),
+              const SizedBox(height: 12),
+              CourseAccordion(
+                id: 'course_2',
+                title: 'Python for Data Science',
+                videosCount: 25,
+                resourcesCount: 8,
+                studentsCount: 50,
+                isExpanded: _expandedCourseId == 'course_2',
+                onExpansionChanged: (expanded) =>
+                    _onExpansionChanged('course_2', expanded),
+              ),
+              const SizedBox(height: 12),
+              CourseAccordion(
+                id: 'course_3',
+                title: 'Ad Impression Revenue',
+                videosCount: 25,
+                resourcesCount: 8,
+                studentsCount: 50,
+                isExpanded: _expandedCourseId == 'course_3',
+                onExpansionChanged: (expanded) =>
+                    _onExpansionChanged('course_3', expanded),
+              ),
+              const SizedBox(height: 12),
+              CourseAccordion(
+                id: 'course_4',
+                title: 'Ad Impression Revenue',
+                videosCount: 25,
+                resourcesCount: 8,
+                studentsCount: 50,
+                isExpanded: _expandedCourseId == 'course_4',
+                onExpansionChanged: (expanded) =>
+                    _onExpansionChanged('course_4', expanded),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

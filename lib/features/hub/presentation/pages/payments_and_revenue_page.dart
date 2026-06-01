@@ -252,7 +252,7 @@ class _FilterPillRowState extends State<_FilterPillRow> {
     final isDark = cs.brightness == Brightness.dark;
 
     return SizedBox(
-      height: 38,
+      height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -263,12 +263,12 @@ class _FilterPillRowState extends State<_FilterPillRow> {
           return GestureDetector(
             onTap: () => setState(() => _selectedIndex = index),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                  color: isSelected
-                      ? TextColor.appColor
-                      : (isDark ? const Color(0xFF1F2937) : const Color(0xFFF9FAFB)),
-                borderRadius: BorderRadius.circular(20),
+                color: isSelected
+                    ? TextColor.appColor
+                    : (isDark ? const Color(0xFF1F2937) : const Color(0xFFF9FAFB)),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: isSelected
                       ? TextColor.appColor

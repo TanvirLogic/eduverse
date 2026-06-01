@@ -174,13 +174,36 @@ class MentorHeroBanner extends StatelessWidget {
                         color: cs.surface,
                         shape: BoxShape.circle,
                       ),
-                      child: CircleAvatar(
-                        radius: 48,
-                        backgroundColor: cs.surfaceContainerHighest,
-                        backgroundImage:
-                            (avatarUrl != null && avatarUrl!.isNotEmpty)
-                            ? CachedNetworkImageProvider(avatarUrl!)
-                            : null,
+                      child: SizedBox(
+                        width: 96,
+                        height: 96,
+                        child: ClipOval(
+                          child: CachedNetworkImage(
+                            key: ValueKey(avatarUrl),
+                            imageUrl: avatarUrl ?? '',
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              color: cs.surfaceContainerHighest,
+                              child: const Center(
+                                child: Icon(
+                                  Icons.person,
+                                  size: 38,
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              color: cs.surfaceContainerHighest,
+                              child: const Center(
+                                child: Icon(
+                                  Icons.person,
+                                  size: 38,
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     if (isUploading)

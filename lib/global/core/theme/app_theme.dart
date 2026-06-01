@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -8,7 +9,11 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      primaryColor: const Color(0xFF134BBF),
+      primaryColor: TextColor.appColor,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: TextColor.appColor,
+        brightness: Brightness.light,
+      ),
       scaffoldBackgroundColor: const Color(0xFFFCFCFD),
       textTheme: GoogleFonts.urbanistTextTheme().apply(
         bodyColor: const Color(0xFF1F2937),
@@ -18,8 +23,6 @@ class AppTheme {
         bodyMedium: GoogleFonts.urbanist(fontWeight: FontWeight.w500),
         titleLarge: GoogleFonts.urbanist(fontWeight: FontWeight.w700),
       ),
-      // All CustomTextField and TextFormField inherit this theme.
-      // Override enabledBorder per-field only if custom borderRadius needed.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -31,10 +34,22 @@ class AppTheme {
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,
         ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: TextColor.appColor, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: TextColor.appColor, width: 1.5),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF134BBF),
+          backgroundColor: TextColor.appColor,
           foregroundColor: Colors.white,
           elevation: 0,
           textStyle: GoogleFonts.urbanist(
@@ -54,8 +69,12 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      primaryColor: const Color(0xFF134BBF),
-      scaffoldBackgroundColor: const Color(0xFF111827), // Dark navy/black
+      primaryColor: TextColor.appColor,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: TextColor.appColor,
+        brightness: Brightness.dark,
+      ),
+      scaffoldBackgroundColor: const Color(0xFF111827),
       textTheme: GoogleFonts.urbanistTextTheme(ThemeData.dark().textTheme).apply(
         bodyColor: Colors.white,
         displayColor: Colors.white,
@@ -66,7 +85,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1F2937), // Darker grey for inputs
+        fillColor: const Color(0xFF1F2937),
         hintStyle: GoogleFonts.urbanist(
           color: const Color(0xFF6B7280),
           fontWeight: FontWeight.w500,
@@ -79,10 +98,22 @@ class AppTheme {
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,
         ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: TextColor.appColor, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: TextColor.appColor, width: 1.5),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF134BBF),
+          backgroundColor: TextColor.appColor,
           foregroundColor: Colors.white,
           elevation: 0,
           textStyle: GoogleFonts.urbanist(

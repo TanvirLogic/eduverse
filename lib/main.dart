@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'global/core/di/provider_setup.dart';
+import 'global/core/services/notification_service.dart';
 import 'global/core/services/toast_service.dart';
 import 'global/core/theme/app_theme.dart';
 import 'global/core/theme/theme_provider.dart';
@@ -11,6 +12,7 @@ import 'global/core/routes/app_routes.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.instance.init();
   final prefs = await SharedPreferences.getInstance();
   runApp(MyApp(prefs: prefs));
 }

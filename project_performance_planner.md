@@ -598,6 +598,45 @@ use `SvgPicture.asset` would actually remove duplicated logic.
 
 ---
 
+## Notification Feature (WIP)
+
+### Current Behavior (Bell Icon — Top-Right of Courses Page)
+
+| Interaction | Action |
+|-------------|--------|
+| **Tap** | Navigate to in-app `/notifications` page (`NotificationsPage`) |
+| **Long press** | Fire system tray notification via `flutter_local_notifications` (`showTestNotification`) |
+
+### In-App Notifications Page (`NotificationsPage`)
+
+- Located at `lib/features/notifications/presentation/pages/notifications_page.dart`
+- Route: `AppRoutes.notifications` (`/notifications`)
+- Currently uses hardcoded dummy data (`_sampleNotifications`, `_NotificationItem`)
+- Each card shows: `Images.eduverseLogo` as prefix icon, title, body, timestamp (time-ago), unread dot indicator
+- Bottom card: "Test Push Notification" button to trigger a system notification
+
+### System Notification Service (`NotificationService`)
+
+- Singleton at `lib/global/core/services/notification_service.dart`
+- Uses `flutter_local_notifications: ^18.0.0`
+- Channel: `test_notifications` / "Test Notifications" (Importance: high)
+- Small icon: `eduverse_logo` (white silhouette on `TextColor.appColor` circle, left-aligned)
+- Style: `BigTextStyleInformation` for expandable body text
+- Android permission: `requestNotificationsPermission()` called on init + before each `show()`
+- `AndroidManifest.xml` app label: `"Eduverse"`
+
+### Integration Plan (Future)
+
+1. Replace dummy data with real data from Provider (API calls)
+2. Add `unread_count` badge overlay on the bell icon (use `Stack` + `Positioned`)
+3. Wire `onDidReceiveNotificationResponse` callback in `NotificationService.init()` to navigate to `/notifications` when user taps system notification
+4. Add pull-to-refresh on `NotificationsPage` list
+5. Add "Mark all as read" action
+6. Paginate notification list (see §3.2 for pattern)
+7. Add push notification support (FCM) once backend is ready
+
+---
+
 ## 8. Anti-Patterns to Avoid in Future Code
 
 | Anti-pattern | Why | Correct approach |

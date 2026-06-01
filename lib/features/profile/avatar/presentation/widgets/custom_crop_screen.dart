@@ -242,7 +242,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
         widget.imageFile.path.lastIndexOf(Platform.pathSeparator),
       );
       final outPath =
-          '$dir/cropped_${DateTime.now().millisecondsSinceEpoch}.png';
+          '$dir/cropped_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final file = File(outPath);
       await file.writeAsBytes(byteData.buffer.asUint8List());
       return file;

@@ -30,11 +30,16 @@ class _HubPageState extends State<HubPage> {
     if (_fetchTriggered) return;
     _fetchTriggered = true;
 
-    final role = await context.read<AuthProvider>().getUserRole();
-    if (role == 'MENTOR') {
-      context.read<MentorProfileProvider>().fetchProfile();
-    } else {
-      context.read<StudentProfileProvider>().fetchProfile();
+    try {
+      final role = await context.read<AuthProvider>().getUserRole();
+      if (!mounted) return;
+      if (role == 'MENTOR') {
+        context.read<MentorProfileProvider>().fetchProfile();
+      } else {
+        context.read<StudentProfileProvider>().fetchProfile();
+      }
+    } catch (_) {
+      // Silently ignore — providers handle errors gracefully
     }
   }
 
@@ -129,9 +134,9 @@ class _HubPageState extends State<HubPage> {
               cs: cs,
               isDark: isDark,
               children: [
-                _MenuRowTile(icon: Icons.grid_view_rounded, label: 'Mentor Dashboard', cs: cs, isDark: isDark),
+                _MenuRowTile(icon: Icons.grid_view_rounded, label: 'Mentor Dashboard', onTap: () => Navigator.pushNamed(context, AppRoutes.mentorDashboard), cs: cs, isDark: isDark),
                 _MenuRowTile(icon: Icons.account_balance_wallet_outlined, label: 'Transactions & Revenue', onTap: () => Navigator.pushNamed(context, AppRoutes.paymentsAndRevenue), cs: cs, isDark: isDark),
-                _MenuRowTile(icon: Icons.campaign_outlined, label: 'Ad Account', cs: cs, isDark: isDark),
+                _MenuRowTile(icon: Icons.campaign_outlined, label: 'Ad Account', onTap: () => Navigator.pushNamed(context, AppRoutes.adsManager), cs: cs, isDark: isDark),
               ],
             ),
             const SizedBox(height: 16),

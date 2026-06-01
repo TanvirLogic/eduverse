@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/usecases/get_profile_usecase.dart';
 import '../../../../../global/core/usecase/usecase.dart';
-import '../../../../../global/core/services/toast_service.dart';
 
 class StudentProfileProvider extends ChangeNotifier {
   final GetProfileUseCase getProfileUseCase;
@@ -67,17 +66,19 @@ class StudentProfileProvider extends ChangeNotifier {
   }
 
   Future<void> fetchProfile() async {
+    if (_isLoading) return;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     final result = await getProfileUseCase(NoParams());
 
+    if (!hasListeners) return;
+
     result.fold(
       (failure) {
         _isLoading = false;
         _errorMessage = failure.message;
-        ToastService.showError(failure.message);
         notifyListeners();
       },
       (data) {

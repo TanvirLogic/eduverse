@@ -37,14 +37,36 @@ class ProfileHeaderCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: cs.outlineVariant, width: 1),
                     ),
-                    child: CircleAvatar(
-                      radius: 55,
-                      backgroundColor: cs.surfaceContainerHighest,
-                      backgroundImage:
-                          (student.avatarUrl != null &&
-                              student.avatarUrl!.isNotEmpty)
-                          ? CachedNetworkImageProvider(student.avatarUrl!)
-                          : null,
+                    child: SizedBox(
+                      width: 110,
+                      height: 110,
+                      child: ClipOval(
+                        child: CachedNetworkImage(
+                          key: ValueKey(student.avatarUrl),
+                          imageUrl: student.avatarUrl ?? '',
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                            color: cs.surfaceContainerHighest,
+                            child: const Center(
+                              child: Icon(
+                                Icons.person,
+                                size: 44,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ),
+                          errorWidget: (context, url, error) => Container(
+                            color: cs.surfaceContainerHighest,
+                            child: const Center(
+                              child: Icon(
+                                Icons.person,
+                                size: 44,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (isUploading)

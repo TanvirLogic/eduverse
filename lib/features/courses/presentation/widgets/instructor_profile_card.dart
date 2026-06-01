@@ -50,12 +50,13 @@ class InstructorProfileCard extends StatelessWidget {
           ),
           SizedBox(
             width: 83,
-            height: 28,
+            height: 22,
             child: AuthButton(
               text: 'View Profile',
               onPressed: () {},
-              height: 28,
-              borderRadius: 14,
+              height: 22,
+              borderRadius: 11,
+              fontSize: 12,
             ),
           ),
         ],

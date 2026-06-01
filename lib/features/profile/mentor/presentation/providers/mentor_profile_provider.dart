@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../../../global/core/services/toast_service.dart';
 import '../../../../../global/core/usecase/usecase.dart';
 import '../../../student/domain/entities/user_profile_entity.dart';
 import '../../domain/usecases/get_mentor_profile_usecase.dart';
@@ -55,17 +54,19 @@ class MentorProfileProvider extends ChangeNotifier {
   }
 
   Future<void> fetchProfile() async {
+    if (_isLoading) return;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     final result = await getMentorProfileUseCase(NoParams());
 
+    if (!hasListeners) return;
+
     result.fold(
       (failure) {
         _isLoading = false;
         _errorMessage = failure.message;
-        ToastService.showError(failure.message);
         notifyListeners();
       },
       (data) {

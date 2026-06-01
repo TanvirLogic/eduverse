@@ -1,6 +1,7 @@
 import 'package:edtech/global/core/constants/images/images.dart';
 import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/services/notification_service.dart';
 import 'package:edtech/global/core/widgets/auth_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
@@ -23,7 +24,14 @@ class CoursesPage extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Image.asset(Images.eduverseP, width: 113, height: 32),
-                SvgPicture.asset(Images.notification_icon),
+                GestureDetector(
+                  onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+                  onLongPress: () => NotificationService.instance.showTestNotification(
+                    title: 'New Course Available!',
+                    body: 'Check out "Advanced Flutter with AI" — now 20% off!',
+                  ),
+                  child: SvgPicture.asset(Images.notification_icon),
+                ),
               ],
             ),
             const SizedBox(height: 16),
