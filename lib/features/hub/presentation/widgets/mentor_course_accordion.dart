@@ -43,7 +43,7 @@ class CourseAccordion extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF1F2937),
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(height: 6),
@@ -62,19 +62,19 @@ class CourseAccordion extends StatelessWidget {
           color: isDark ? cs.surfaceContainerLow : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
-          ),
+          color: cs.outlineVariant,
         ),
-        child: header,
-      );
-    }
+      ),
+      child: header,
+    );
+  }
 
     return Container(
       decoration: BoxDecoration(
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Theme(
@@ -192,7 +192,7 @@ class ExpandedCourseContent extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1F2937) : const Color(0xFFF9FAFB),
+            color: cs.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -200,7 +200,7 @@ class ExpandedCourseContent extends StatelessWidget {
               FinancialRow(
                 label: 'Gross Amount',
                 value: grossAmount,
-                valueColor: isDark ? Colors.white : const Color(0xFF1F2937),
+                valueColor: cs.onSurface,
                 cs: cs,
               ),
               if (platformFee != null) ...[

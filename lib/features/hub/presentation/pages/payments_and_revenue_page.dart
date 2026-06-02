@@ -104,8 +104,8 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 status: 'Completed',
                 isPositive: true,
                 icon: Icons.book_outlined,
-                iconBg: const Color(0xFFEEF2FF),
-                iconColor: const Color(0xFF134BBF),
+                iconBg: TextColor.appColor.withValues(alpha: 0.1),
+                iconColor: TextColor.appColor,
               ),
               const SizedBox(height: 12),
               _TransactionCard(
@@ -115,7 +115,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 status: 'Completed',
                 isPositive: false,
                 icon: Icons.campaign_outlined,
-                iconBg: const Color(0xFFFFF7ED),
+                iconBg: const Color(0xFFEA580C).withValues(alpha: 0.1),
                 iconColor: const Color(0xFFEA580C),
               ),
               const SizedBox(height: 12),
@@ -126,7 +126,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 status: 'Completed',
                 isPositive: false,
                 icon: Icons.account_balance_outlined,
-                iconBg: const Color(0xFFFEF2F2),
+                iconBg: const Color(0xFFEF4444).withValues(alpha: 0.1),
                 iconColor: const Color(0xFFEF4444),
               ),
               const SizedBox(height: 12),
@@ -137,7 +137,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 status: 'Completed',
                 isPositive: true,
                 icon: Icons.account_balance_wallet_outlined,
-                iconBg: const Color(0xFFECFDF5),
+                iconBg: const Color(0xFF10B981).withValues(alpha: 0.1),
                 iconColor: const Color(0xFF10B981),
               ),
               const SizedBox(height: 12),
@@ -148,7 +148,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 status: 'Pending',
                 isPositive: false,
                 icon: Icons.account_balance_outlined,
-                iconBg: const Color(0xFFFEF2F2),
+                iconBg: const Color(0xFFEF4444).withValues(alpha: 0.1),
                 iconColor: const Color(0xFFEF4444),
               ),
               const SizedBox(height: 32),
@@ -192,7 +192,7 @@ class _MetricCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Row(
@@ -212,7 +212,7 @@ class _MetricCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    color: cs.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -249,7 +249,6 @@ class _FilterPillRowState extends State<_FilterPillRow> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = cs.brightness == Brightness.dark;
 
     return SizedBox(
       height: 36,
@@ -267,12 +266,12 @@ class _FilterPillRowState extends State<_FilterPillRow> {
               decoration: BoxDecoration(
                 color: isSelected
                     ? TextColor.appColor
-                    : (isDark ? const Color(0xFF1F2937) : const Color(0xFFF9FAFB)),
+                    : cs.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: isSelected
                       ? TextColor.appColor
-                      : (isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6)),
+                      : cs.outlineVariant,
                 ),
               ),
               child: Text(
@@ -325,7 +324,7 @@ class _TransactionCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: _TransactionTile(
@@ -374,7 +373,7 @@ class _TransactionTile extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 24,
-          backgroundColor: isDark ? const Color(0xFF1F2937) : iconBg,
+          backgroundColor: isDark ? cs.surfaceContainerHighest : iconBg,
           child: Icon(icon, color: iconColor, size: 22),
         ),
         const SizedBox(width: 14),
@@ -387,7 +386,7 @@ class _TransactionTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                  color: cs.onSurface,
                 ),
               ),
               const SizedBox(height: 4),

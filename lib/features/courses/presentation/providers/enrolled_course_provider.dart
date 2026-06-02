@@ -3,18 +3,39 @@ import '../../domain/entities/course_entity.dart';
 import '../../domain/entities/lesson_entity.dart';
 import '../../domain/entities/module_entity.dart';
 import '../../domain/entities/review_entity.dart';
+import '../../domain/usecases/get_enrolled_course_usecase.dart';
+import '../../../../global/core/error/failures.dart';
 
 class EnrolledCourseProvider extends ChangeNotifier {
+  final GetEnrolledCourseUseCase _getEnrolledCourseUseCase;
+
+  EnrolledCourseProvider({required GetEnrolledCourseUseCase getEnrolledCourseUseCase})
+      : _getEnrolledCourseUseCase = getEnrolledCourseUseCase;
+
   CourseEntity? _course;
   bool _isLoading = false;
+  String? _errorMessage;
 
   CourseEntity? get course => _course;
   bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
 
-  void loadCourse() {
+  Future<void> loadCourse(String courseId) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
-    _course = _mockEnrolledCourse();
+
+    final result = await _getEnrolledCourseUseCase(courseId);
+    result.fold(
+      (Failure failure) {
+        _errorMessage = failure.message;
+        _course = _mockEnrolledCourse();
+      },
+      (CourseEntity course) {
+        _course = course;
+      },
+    );
+
     _isLoading = false;
     notifyListeners();
   }

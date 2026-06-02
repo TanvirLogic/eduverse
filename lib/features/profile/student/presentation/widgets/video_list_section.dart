@@ -212,18 +212,19 @@ class _VideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return SizedBox(
       height: 71,
-      child: isActive ? _buildActivePlayer() : _buildPlaceholder(),
+      child: isActive ? _buildActivePlayer(cs) : _buildPlaceholder(cs),
     );
   }
 
-  Widget _buildPlaceholder() {
+  Widget _buildPlaceholder(ColorScheme cs) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF374151),
+          color: cs.outlineVariant,
           borderRadius: BorderRadius.circular(14),
         ),
         clipBehavior: Clip.antiAlias,
@@ -231,9 +232,9 @@ class _VideoCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (_isVideoUrl(video.image))
-              const ColoredBox(color: Color(0xFF374151))
+              ColoredBox(color: cs.outlineVariant)
             else
-              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF374151))),
+              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, __, ___) => ColoredBox(color: cs.outlineVariant)),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -255,9 +256,9 @@ class _VideoCard extends StatelessWidget {
                   color: Color(0xCCFFFFFF),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.play_arrow_rounded,
-                  color: Color(0xFF1F2937),
+                  color: cs.onSurface,
                   size: 18,
                 ),
               ),
@@ -268,7 +269,7 @@ class _VideoCard extends StatelessWidget {
     );
   }
 
-  Widget _buildActivePlayer() {
+  Widget _buildActivePlayer(ColorScheme cs) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.black,
@@ -343,9 +344,9 @@ class _VideoCard extends StatelessWidget {
                     color: Color(0xCCFFFFFF),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.play_arrow_rounded,
-                    color: Color(0xFF1F2937),
+                    color: cs.onSurface,
                     size: 18,
                   ),
                 ),

@@ -193,7 +193,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+                    borderSide: BorderSide(color: cs.outlineVariant, width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -244,7 +244,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+                    borderSide: BorderSide(color: cs.outlineVariant, width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),

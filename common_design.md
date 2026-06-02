@@ -22,7 +22,7 @@
 | Input border | `#EFEFF0` | `#EFEFF0` | TextField enabled border |
 | Back button bg | `#F5F5F5` | `cs.surfaceContainerHighest` | `AppBackButton` |
 | Tile/hover bg | `#F9FAFB` | `cs.surfaceContainerHighest` | Menu row tiles, filter pills (unselected) |
-| **AuthButton gradient** | `#2564EA → #134BBF` | Same | Primary CTA buttons |
+| **AuthButton background** | `TextColor.appColor` (`#134BBF`) | Same | Primary CTA buttons (solid color) |
 | Positive amount | `#10B981` | `#10B981` | Revenue/green indicators |
 | Negative amount | `#EF4444` | `#EF4444` | Expense/red indicators |
 | Pending status | `#F59E0B` | `#F59E0B` | Amber/warning indicators |
@@ -31,8 +31,6 @@
 | Logout border | `#FEE2E2` | — | Logout button border |
 | Star rating | `#FBBF24` | `#FBBF24` | Star icons |
 | Star empty | `#E5E7EB` | `#E5E7EB` | Empty star icons |
-| Gradient start | `#2564EA` | `#2564EA` | AuthButton, instructor profile button |
-| Gradient end | `#134BBF` | `#134BBF` | AuthButton end color |
 
 ### 1.2 Semantic Colors (Hardcoded — Not Theme-Dependent)
 
@@ -66,7 +64,7 @@ Star gray        → #E5E7EB    (empty star)
 | Pill filter text | 13px | w700 | selected: white, unselected: `cs.onSurface.withValues(alpha: 0.7)` |
 
 **Font family**: `GoogleFonts.urbanist` (set globally via theme's `textTheme`).  
-**Do NOT call `GoogleFonts.urbanist(...)` inline** — use plain `TextStyle` which inherits Urbanist from the theme. The only exceptions are hub_page.dart and a few legacy pages that need migration.
+**Do NOT call `GoogleFonts.urbanist(...)` inline** — use plain `TextStyle` which inherits Urbanist from the theme. (Legacy pages have been migrated.)
 
 ### 1.4 Border Radii
 
@@ -271,7 +269,7 @@ InkWell(
 
 ### 4.2 `AuthButton` (`lib/global/core/widgets/auth_button.dart`)
 
-- Full-width gradient button: `#2564EA → #134BBF`
+- Full-width solid button: `TextColor.appColor` (`#134BBF`)
 - Default height: `56`, default radius: `30`
 - Loading state: shows `CircularProgressIndicator`, disables tap
 - Disabled state: opacity 0.5
@@ -314,7 +312,7 @@ InkWell(
 - ✅ Verbose comments cleaned
 
 #### `register_page.dart` ⚠️ Too Large (710 lines)
-- Follows correct structure but has duplicate `_InputLabel` widget
+- Follows correct structure but `_InputLabel` is inline — could be extracted (cross-file duplication with `set_new_password_page.dart` ✅ removed)
 - DOB picker bottom sheet duplicated in `profile_editing_page.dart`
 - `_RoleCard` is inline — could be extracted
 
@@ -334,11 +332,11 @@ InkWell(
 
 ### 5.2 Hub Feature
 
-#### `hub_page.dart` ⛔ Inline GoogleFonts + Hardcoded Colors
-- Uses `GoogleFonts.urbanist` inline (should use plain `TextStyle`)
-- 7 private inline classes make file 474 lines
-- Some hardcoded colors (`#F9FAFB`, `#F3F4F6`, `#374151`, `#DC2626`)
-- Refactoring priority: **Medium** (functional but not theme-pure)
+#### `hub_page.dart` ⚠️ Too Many Private Classes
+- `GoogleFonts.urbanist` inline ✅ removed
+- Hardcoded colors ✅ removed
+- 7 private inline classes still make file ~478 lines — could be extracted
+- Refactoring priority: **Low** (functional, no block to further work)
 
 #### `password_and_security_page.dart` ✅ Good (Reference Pattern)
 - Clean SafeArea structure, `AppBackButton`, `CustomTextField`, `AuthButton`
@@ -353,15 +351,15 @@ InkWell(
 
 ### 5.3 Courses Feature
 
-#### `courses_page.dart` ⛔ Hardcoded Colors + No `CustomTextField`
+#### `courses_page.dart` ⚠️ No `CustomTextField` + Dummy Data
 - Search field uses raw `TextFormField` (not `CustomTextField`)
-- Hardcoded `#E5E7EB`, `#EF4444`, `#EAB308`, `#22C55E`, `#F59E0B`
+- Hardcoded colors ✅ removed
 - Dummy data throughout
 - Refactoring priority: **Low** (functional)
 
 #### `course_details_page.dart` / `enrolled_course_page.dart` ⛔ Near-Duplicate
 - ~70% identical structure (tabs, thumbnail, overview, reviews)
-- Both use `GoogleFonts.urbanist` inline
+- `GoogleFonts.urbanist` inline ✅ removed
 - Shared logic should be extracted into a `CourseContentBase` or mixin
 - Refactoring priority: **Low** (API integration will rewrite anyway)
 
@@ -370,16 +368,16 @@ InkWell(
 - Duplicates input border decoration from theme
 - **Should use `CustomTextField`**
 
-#### `payment_success_page.dart` ⛔ GoogleFonts Inline + Hardcoded Colors
-- Uses `GoogleFonts.urbanist` directly
-- Several hardcoded `#1F2937`, `#6B7280`, `#374151`, `#F3F4F6`
+#### `payment_success_page.dart` ✅ Clean
+- `GoogleFonts.urbanist` inline ✅ removed
+- Hardcoded colors ✅ removed
 
 ### 5.4 Social Feature
 
-#### `social_page.dart` ⛔ Inconsistent Colors
-- Uses `#1E1E2E` (not matching any theme color)
-- Hardcoded `#374151`, `#E5E7EB`, `#F3F4F6`
-- `GoogleFonts.urbanist` inline
+#### `social_page.dart` ⚠️ Styling + Dummy Data
+- `#1E1E2E` ✅ removed
+- Hardcoded colors ✅ removed
+- `GoogleFonts.urbanist` inline ✅ removed
 - AuthButton used with tiny custom height (28px) — not designed for this
 - Dummy data
 
@@ -395,7 +393,7 @@ InkWell(
 - Reuses student widgets (good pattern)
 
 #### `profile_editing_page.dart` ⛔ Largest File (874 lines)
-- `ActionButtonsModule` duplicates `AuthButton` gradient/pattern
+- `ActionButtonsModule` ~~duplicates `AuthButton` pattern~~ ✅ Replaced with `AuthButton`
 - DOB picker duplicates `register_page.dart` implementation
 - Should be split into smaller files
 - Refactoring priority: **Medium**
@@ -421,7 +419,7 @@ InkWell(
 
 ### Widgets
 - [ ] `AppBackButton` for back navigation (not custom CircleAvatar)
-- [ ] `AuthButton` for primary CTA buttons (not custom gradient buttons)
+- [ ] `AuthButton` for primary CTA buttons (not custom buttons)
 - [ ] `CustomTextField` for text inputs (not raw `TextFormField`)
 - [ ] `CachedNetworkImage` / `CachedNetworkImageProvider` for all network images
 - [ ] `Consumer<XxxProvider>` for state-dependent widgets (not full-page rebuilds)
@@ -452,13 +450,13 @@ InkWell(
 |----------|------|-------|--------|
 | 🔴 High | `verification_page.dart` + `reset_verification_page.dart` | 80% duplicate — unify | Medium |
 | ~~🔴~~ ✅ | `svg_image.dart` | Dead code — removed | Low |
-| 🟡 Medium | `hub_page.dart` | GoogleFonts inline + hardcoded colors | Medium |
+| ~~🟡~~ ✅ | `hub_page.dart` | GoogleFonts inline + hardcoded colors — fixed | Medium |
 | 🟡 Medium | `profile_editing_page.dart` | 874 lines, duplicate ~~AuthButton~~✅ + DOB picker | High |
 | ~~🟡~~ ✅ | `set_new_password_page.dart` | Not using CustomTextField — fixed | Low |
 | 🟡 Medium | `upload_course_page.dart` + `upload_video_page.dart` | Not using CustomTextField | Low |
 | 🟢 Low | `course_details_page.dart` + `enrolled_course_page.dart` | 70% duplicate — will be addressed during API integration | High |
-| 🟢 Low | `courses_page.dart` | Hardcoded colors + dummy data — will be addressed during API integration | Medium |
-| 🟢 Low | `social_page.dart` | Inconsistent colors + GoogleFonts inline | Medium |
-| 🟢 Low | `payment_success_page.dart` | GoogleFonts inline | Low |
+| 🟢 Low | `courses_page.dart` | raw TextFormField + dummy data — will be addressed during API integration | Medium |
+| 🟢 Low | `social_page.dart` | AuthButton tiny height + dummy data | Medium |
+| ~~🟢~~ ✅ | `payment_success_page.dart` | GoogleFonts inline — fixed | Low |
 | ~~🟢~~ ✅ | Route name typo (`uploadVidoePage`) | Fixed | Low |
 | ~~🟢~~ ✅ | SectionHeader missing "See All" text | Fixed | Low |

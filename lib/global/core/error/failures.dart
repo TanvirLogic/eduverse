@@ -1,12 +1,15 @@
-import 'package:equatable/equatable.dart';
-
 /// Base class for all failures in the application
-abstract class Failure extends Equatable {
+abstract class Failure {
   final String message;
   const Failure(this.message);
 
   @override
-  List<Object?> get props => [message];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Failure && runtimeType == other.runtimeType && message == other.message;
+
+  @override
+  int get hashCode => message.hashCode;
 }
 
 /// Generic failure for server-related errors

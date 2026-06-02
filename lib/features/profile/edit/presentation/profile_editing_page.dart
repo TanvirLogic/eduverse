@@ -475,7 +475,7 @@ class _DateOfBirthField extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+              borderSide: BorderSide(color: cs.outlineVariant, width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
@@ -499,9 +499,7 @@ class EditAppBarModule extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final scBg = Theme.of(context).scaffoldBackgroundColor;
-    final iconBg = Theme.of(context).brightness == Brightness.light
-        ? const Color(0xFFF5F5F5)
-        : cs.surfaceContainerHighest;
+    final iconBg = cs.surfaceContainerHighest;
     return AppBar(
       backgroundColor: scBg,
       elevation: 0,
@@ -593,7 +591,7 @@ class InputFieldModule extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+              borderSide: BorderSide(color: cs.outlineVariant, width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
@@ -639,7 +637,7 @@ class GenderSelectModule extends StatelessWidget {
           decoration: BoxDecoration(
             color: inputFill,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
+            border: Border.all(color: cs.outlineVariant, width: 1),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
@@ -716,9 +714,9 @@ class _BioFieldModuleState extends State<BioFieldModule> {
 
   /// Returns a color based on how close the user is to the limit.
   Color _counterColor(int count, int max) {
-    if (count >= max) return const Color(0xFFEF4444); // red
-    if (count >= max * 0.8) return const Color(0xFFF59E0B); // amber
-    return const Color(0xFF9CA3AF); // default gray
+    if (count >= max) return const Color(0xFFEF4444);
+    if (count >= max * 0.8) return const Color(0xFFF59E0B);
+    return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
   }
 
   @override
@@ -764,7 +762,7 @@ class _BioFieldModuleState extends State<BioFieldModule> {
             counterText: "",
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+              borderSide: BorderSide(color: cs.outlineVariant, width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),

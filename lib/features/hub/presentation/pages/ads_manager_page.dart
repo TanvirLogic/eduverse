@@ -64,7 +64,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                     Expanded(
                       child: _buildSummaryCard(
                         icon: Icons.campaign_outlined,
-                        iconBg: const Color(0xFFFFF7ED),
+                        iconBg: const Color(0xFFEA580C).withValues(alpha: 0.1),
                         iconColor: const Color(0xFFEA580C),
                         value: '02',
                         label: 'Active Ads',
@@ -76,7 +76,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                     Expanded(
                       child: _buildSummaryCard(
                         icon: Icons.trending_up_rounded,
-                        iconBg: const Color(0xFFF0FDF4),
+                        iconBg: const Color(0xFF16A34A).withValues(alpha: 0.1),
                         iconColor: const Color(0xFF16A34A),
                         value: '14,280',
                         label: 'Total Impression',
@@ -126,7 +126,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                     subtitle: '15s Video ad · Started 22 May',
                     icon: Icons.play_circle_outline,
                     iconColor: const Color(0xFFEA580C),
-                    iconBg: const Color(0xFFFFF7ED),
+                    iconBg: const Color(0xFFEA580C).withValues(alpha: 0.1),
                     spentAmount: 4500,
                     totalBudget: 4500,
                     viewsCount: 26300,
@@ -140,7 +140,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                     subtitle: '30s Video ad · Started 22 May',
                     icon: Icons.play_circle_outline,
                     iconColor: const Color(0xFFEA580C),
-                    iconBg: const Color(0xFFFFF7ED),
+                    iconBg: const Color(0xFFEA580C).withValues(alpha: 0.1),
                     spentAmount: 4500,
                     totalBudget: 4500,
                     viewsCount: 26300,
@@ -178,7 +178,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
       side: BorderSide(
         color: isSelected
             ? TextColor.appColor
-            : (isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
+            : cs.outlineVariant,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       showCheckmark: false,
@@ -200,14 +200,14 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 20,
-            backgroundColor: isDark ? const Color(0xFF374151) : iconBg,
+            backgroundColor: isDark ? cs.surfaceContainerHighest : iconBg,
             child: Icon(icon, color: iconColor, size: 20),
           ),
           const SizedBox(width: 8),
@@ -221,7 +221,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    color: cs.onSurface,
                   ),
                 ),
                 FittedBox(
@@ -280,25 +280,25 @@ class _AdCampaignCard extends StatelessWidget {
     final Color budgetTextColor = isCompleted ? const Color(0xFFEF4444) : TextColor.appColor;
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerLow : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? cs.surfaceContainerLow : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: cs.outlineVariant,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF374151) : iconBg,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: isDark ? cs.surfaceContainerHighest : iconBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: iconColor, size: 20),
@@ -313,7 +313,7 @@ class _AdCampaignCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF1F2937),
+                        color: cs.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -362,7 +362,7 @@ class _AdCampaignCard extends StatelessWidget {
                 '৳$spentAmount of ৳$totalBudget',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? Colors.white70 : const Color(0xFF374151),
+                  color: isDark ? Colors.white70 : cs.onSurface.withValues(alpha: 0.7),
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -372,7 +372,7 @@ class _AdCampaignCard extends StatelessWidget {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               activeTrackColor: progressAccentColor,
-              inactiveTrackColor: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+              inactiveTrackColor: cs.outlineVariant,
               thumbColor: Colors.white,
               trackHeight: 6,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6, elevation: 2),

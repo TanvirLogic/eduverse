@@ -2,7 +2,6 @@ import 'package:edtech/global/core/constants/images/images.dart';
 import 'package:edtech/global/core/widgets/auth_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class SocialPage extends StatefulWidget {
   const SocialPage({super.key});
@@ -59,7 +58,7 @@ class _SocialPageState extends State<SocialPage> {
                 fillColor: isDark ? cs.surfaceContainerHighest : Colors.white,
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide(color: isDark ? cs.outlineVariant : const Color(0xFFE5E7EB)),
+                  borderSide: BorderSide(color: cs.outlineVariant),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
@@ -74,7 +73,7 @@ class _SocialPageState extends State<SocialPage> {
                 author: 'Code with mosh',
                 timeAgo: '2 min Ago',
                 videoDuration: '12:34',
-                thumbnailColor: const Color(0xFF1E1E2E),
+                thumbnailColor: cs.surface,
                 cs: cs,
                 isDark: isDark,
               ),
@@ -102,7 +101,7 @@ class _SocialPageState extends State<SocialPage> {
                 author: 'Code with mosh',
                 timeAgo: '2 min Ago',
                 videoDuration: '12:34',
-                thumbnailColor: const Color(0xFF1E1E2E),
+                thumbnailColor: cs.surface,
                 cs: cs,
                 isDark: isDark,
               ),
@@ -142,7 +141,7 @@ class _VideoFeedCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Column(
@@ -193,7 +192,7 @@ class _VideoFeedCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
+                backgroundColor: cs.outlineVariant,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -216,7 +215,7 @@ class _VideoFeedCard extends StatelessWidget {
                       children: [
                         Text(
                           author,
-                          style: GoogleFonts.urbanist(
+                          style: TextStyle(
                             fontSize: 13,
                             color: cs.onSurface.withValues(alpha: 0.6),
                           ),
@@ -225,12 +224,12 @@ class _VideoFeedCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+                            color: cs.outlineVariant,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             timeAgo,
-                            style: GoogleFonts.urbanist(
+                            style: TextStyle(
                               fontSize: 11,
                               color: cs.onSurface.withValues(alpha: 0.6),
                               fontWeight: FontWeight.w600,
@@ -274,14 +273,14 @@ class _CreatorCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: isDark ? const Color(0xFF374151) : const Color(0xFFD1D5DB),
+            backgroundColor: cs.outlineVariant,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -299,7 +298,7 @@ class _CreatorCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   title,
-                  style: GoogleFonts.urbanist(
+                  style: TextStyle(
                     color: cs.onSurface.withValues(alpha: 0.6),
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -315,7 +314,7 @@ class _CreatorCard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(96, 36),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                textStyle: GoogleFonts.urbanist(fontSize: 13, fontWeight: FontWeight.w700),
+                textStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
               child: const Text('Visit Profile'),
             ),
@@ -364,7 +363,7 @@ class _PromoBanner extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Upgrade Your Skills,\nAdvance Your Career',
-                    style: GoogleFonts.urbanist(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: cs.primary.withValues(alpha: 0.8),

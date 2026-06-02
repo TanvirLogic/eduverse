@@ -3,18 +3,39 @@ import '../../domain/entities/course_entity.dart';
 import '../../domain/entities/lesson_entity.dart';
 import '../../domain/entities/module_entity.dart';
 import '../../domain/entities/review_entity.dart';
+import '../../domain/usecases/get_course_details_usecase.dart';
+import '../../../../global/core/error/failures.dart';
 
 class CourseDetailProvider extends ChangeNotifier {
+  final GetCourseDetailsUseCase _getCourseDetailsUseCase;
+
+  CourseDetailProvider({required GetCourseDetailsUseCase getCourseDetailsUseCase})
+      : _getCourseDetailsUseCase = getCourseDetailsUseCase;
+
   CourseEntity? _course;
   bool _isLoading = false;
+  String? _errorMessage;
 
   CourseEntity? get course => _course;
   bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
 
-  void loadCourse() {
+  Future<void> loadCourse(String courseId) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
-    _course = _mockCourse();
+
+    final result = await _getCourseDetailsUseCase(courseId);
+    result.fold(
+      (Failure failure) {
+        _errorMessage = failure.message;
+        _course = _mockCourse();
+      },
+      (CourseEntity course) {
+        _course = course;
+      },
+    );
+
     _isLoading = false;
     notifyListeners();
   }

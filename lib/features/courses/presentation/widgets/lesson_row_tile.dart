@@ -1,6 +1,5 @@
 import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class LessonRowTile extends StatelessWidget {
   final String title;
@@ -27,10 +26,10 @@ class LessonRowTile extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: InkWell(
@@ -42,11 +41,11 @@ class LessonRowTile extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+                backgroundColor: cs.outlineVariant,
                 child: Icon(
                   isLocked ? Icons.lock_outline_rounded : Icons.play_arrow_rounded,
                   size: 18,
-                  color: const Color(0xFF9CA3AF),
+                  color: cs.onSurface.withValues(alpha: 0.5),
                 ),
               ),
               const SizedBox(width: 12),
@@ -55,7 +54,7 @@ class LessonRowTile extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.urbanist(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: activeColor ?? (isDark ? Colors.white : TextColor.primaryTextColor),
@@ -65,9 +64,9 @@ class LessonRowTile extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 duration,
-                style: GoogleFonts.urbanist(
+                style: TextStyle(
                   fontSize: 13,
-                  color: activeColor ?? (isDark ? Colors.white.withValues(alpha: 0.7) : const Color(0xFF6B7280)),
+                  color: activeColor ?? (isDark ? Colors.white.withValues(alpha: 0.7) : cs.onSurface.withValues(alpha: 0.6)),
                   fontWeight: FontWeight.w500,
                 ),
               ),

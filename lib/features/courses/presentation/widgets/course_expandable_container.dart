@@ -21,7 +21,7 @@ class CourseExpandableContainer extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Column(
@@ -30,7 +30,7 @@ class CourseExpandableContainer extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             decoration: BoxDecoration(
-              color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
+              color: cs.surfaceContainerHighest,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Text(
@@ -44,7 +44,7 @@ class CourseExpandableContainer extends StatelessWidget {
           ),
           Divider(
             height: 1,
-            color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+            color: cs.outlineVariant,
           ),
           Padding(padding: const EdgeInsets.all(16), child: child),
         ],

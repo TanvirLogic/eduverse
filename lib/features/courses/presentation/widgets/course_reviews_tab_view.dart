@@ -1,7 +1,6 @@
 import 'package:edtech/features/courses/domain/entities/review_entity.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class CourseReviewsTabView extends StatelessWidget {
   final List<ReviewEntity> reviews;
@@ -61,7 +60,7 @@ class ReviewCardItem extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Column(
@@ -72,7 +71,7 @@ class ReviewCardItem extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: const Color(0xFFE5E7EB),
+                backgroundColor: cs.outlineVariant,
                 backgroundImage: CachedNetworkImageProvider(imageUrl),
               ),
               const SizedBox(width: 12),
@@ -98,7 +97,7 @@ class ReviewCardItem extends StatelessWidget {
                             size: 16,
                             color: starIndex < rating
                                 ? const Color(0xFFFBBF24)
-                                : const Color(0xFFE5E7EB),
+                                : cs.outlineVariant,
                           ),
                         );
                       }),
@@ -108,7 +107,7 @@ class ReviewCardItem extends StatelessWidget {
               ),
               Text(
                 timeAgo,
-                style: GoogleFonts.urbanist(
+                style: TextStyle(
                   color: cs.onSurface.withValues(alpha: 0.5),
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -119,7 +118,7 @@ class ReviewCardItem extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             comment,
-            style: GoogleFonts.urbanist(
+            style: TextStyle(
               color: cs.onSurface.withValues(alpha: 0.7),
               fontSize: 13.5,
               height: 1.45,

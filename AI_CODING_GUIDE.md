@@ -2615,7 +2615,7 @@ Navigator.pushNamed(context, AppRoutes.passwordAndSecurity);
 | [`lib/global/core/services/app_preferences.dart`](lib/global/core/services/app_preferences.dart) | SharedPreferences wrapper for email caching |
 | [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Light/dark theme with Urbanist font |
 | [`lib/global/core/theme/theme_provider.dart`](lib/global/core/theme/theme_provider.dart) | `ThemeProvider` — dark mode toggle persisted to `SharedPreferences`; registered first in `_uiProviders` |
-| [`lib/global/core/widgets/auth_button.dart`](lib/global/core/widgets/auth_button.dart) | Global gradient button (`0xFF2564EA → 0xFF134BBF`) with loading spinner; moved from auth feature to shared global |
+| [`lib/global/core/widgets/auth_button.dart`](lib/global/core/widgets/auth_button.dart) | Global solid-color button (`TextColor.appColor` / `0xFF134BBF`) with loading spinner; moved from auth feature to shared global |
 | [`lib/global/core/widgets/app_back_button.dart`](lib/global/core/widgets/app_back_button.dart) | Global back button with `Icons.keyboard_arrow_left`, `#F5F5F5` light bg; moved from auth feature to shared global |
 | [`lib/global/core/constants/text/text_color.dart`](lib/global/core/constants/text/text_color.dart) | `TextColor` constants: `primaryTextColor = 0xFF2D3748`, `appColor = 0xFF134BBF`, `subTextColor = 0xFF6B7280` |
 | [`lib/global/core/routes/app_routes.dart`](lib/global/core/routes/app_routes.dart) | Named routes + onGenerateRoute; includes `AppRoutes.fullScreenImage` (`/full-screen-image`) extracting `imageUrl` (String) and `heroTag` (String?) from route args for `FullScreenImageViewer`; exposes `AppRoutes.navigateToProfile(context, role)` static helper for role-based profile navigation |
@@ -2681,7 +2681,7 @@ Navigator.pushNamed(context, AppRoutes.passwordAndSecurity);
 | [`lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart`](lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart) | CoverRepositionScreen — Facebook-style cover reposition screen; shows image at exact banner aspect ratio (full width × bannerHeight) with vertical drag to adjust focal area; eliminates 16:9 guesswork for `BoxFit.cover` clipping |
 | [`lib/features/profile/student/presentation/widgets/video_player_screen.dart`](lib/features/profile/student/presentation/widgets/video_player_screen.dart) | VideoPlayerScreen — full-screen video player using `video_player`; play/pause, seek bar, back button, title; opened when user taps full-screen button on inline player |
 | [`lib/features/auth/presentation/widgets/custom_text_field.dart`](lib/features/auth/presentation/widgets/custom_text_field.dart) | Shared `CustomTextField` — wraps `TextFormField` with theme-aware decoration (border `#EFEFF0`, fill from `InputDecorationTheme`, label uses `cs.onSurface`); `AutovalidateMode.onUserInteraction` for format errors; special wrapper that skips "required" validators when field is empty (handled via toast on submit) |
-| [`lib/features/auth/presentation/widgets/auth_button.dart`](lib/features/auth/presentation/widgets/auth_button.dart) | Shared `AuthButton` — `Ink`/`InkWell` with `LinearGradient(#2564EA → #134BBF)`; loading spinner overlay; 24px border radius; replaces raw `ElevatedButton` across all auth pages |
+| [`lib/global/core/widgets/auth_button.dart`](lib/global/core/widgets/auth_button.dart) | Shared `AuthButton` — `Ink`/`InkWell` with solid `TextColor.appColor` (`#134BBF`); loading spinner overlay; 30px border radius; replaces raw `ElevatedButton` across all auth pages |
 | [`lib/features/auth/presentation/widgets/app_back_button.dart`](lib/features/auth/presentation/widgets/app_back_button.dart) | Shared `AppBackButton` — `CircleAvatar` with `#F5F5F5` bg (light) / dark surface (dark); `arrow_back_ios_new` icon; 15px border radius |
 | [`lib/global/core/theme/app_theme.dart`](lib/global/core/theme/app_theme.dart) | Central theme definition — `scaffoldBackgroundColor: #FCFCFD` (light), `InputDecorationTheme` with `enabledBorder: #EFEFF0`, `fillColor: Colors.white` (light) / `#1F2937` (dark); dark theme scaffold: `#111827` |
 ---
@@ -2750,14 +2750,14 @@ InputDecorationTheme(
 | `inputDecorationTheme.fillColor` | `Colors.white` | `#1F2937` | Text field fills |
 | `enabledBorder` | `#EFEFF0` | `#EFEFF0` | Field borders |
 | Back button bg | `#F5F5F5` | `cs.surfaceContainerHighest` | AppBackButton circle |
-| AuthButton gradient | `#2564EA → #134BBF` | Same | All gradient buttons |
+| AuthButton background | `TextColor.appColor` (`#134BBF`) | Same | All primary CTA buttons (solid color, no gradient) |
 
 ### 13.3 Shared Widgets
 
 | Widget | File | Purpose |
 |--------|------|---------|
 | [`CustomTextField`](lib/features/auth/presentation/widgets/custom_text_field.dart) | Replaces raw `TextFormField` in auth pages. Theme-aware, auto-validate format errors, skips "required" on empty (handled by submit handler). |
-| [`AuthButton`](lib/global/core/widgets/auth_button.dart) | Global gradient button (`#2564EA → #134BBF`) with loading spinner. Replaces 5 raw `ElevatedButton`s in auth pages + profile edit Save button + hub password-and-security page. Moved from auth feature to global. |
+| [`AuthButton`](lib/global/core/widgets/auth_button.dart) | Global solid-color button (`TextColor.appColor` / `#134BBF`) with loading spinner. Replaces 5 raw `ElevatedButton`s in auth pages + profile edit Save button + hub password-and-security page. Moved from auth feature to global. |
 | [`AppBackButton`](lib/global/core/widgets/app_back_button.dart) | Global back button: `CircleAvatar(bg: #F5F5F5/dark surface) + arrow_back_ios_new`. Used in all auth pages + password-and-security page. Moved from auth feature to global. |
 
 ### 13.4 CS (`colorScheme`) Shorthand
@@ -2830,7 +2830,7 @@ Before writing code, verify:
 - [ ] **Messages centralized?** Provider handles all messages via `ToastService` (not raw SnackBars or fluttertoast)
 - [ ] **`implements UseCase`** (not `extends UseCase`)
 - [ ] **Theme-aware?** Uses `cs.*` colors, no hardcoded colors except shared tokens (`#EFEFF0`, `#F5F5F5`, `#FCFCFD`)
-- [ ] **Shared widgets used?** `CustomTextField` for inputs, `AuthButton` for gradient buttons, `AppBackButton` for back navigation
+- [ ] **Shared widgets used?** `CustomTextField` for inputs, `AuthButton` for solid primary CTA buttons, `AppBackButton` for back navigation
 - [ ] **OOM-safe?** Image picking capped at `maxWidth: 4096, maxHeight: 4096`
 - [ ] **No native ImageCropper?** Only manual `dart:ui` crop — `ImageCropper.cropImage()` crashes on Android 16
 - [ ] **`extractData()` called?** Every data source method that calls `post()`/`get()`/`put()` passes the result to `extractData()`
@@ -2846,11 +2846,72 @@ Before writing code, verify:
 1. **Give this file to the AI**: "Read `AI_CODING_GUIDE.md` to understand the project architecture and coding standards."
 2. **Then give your task**: "Now add a Change Password feature following the patterns in the guide."
 3. **The AI will**: Follow the step-by-step patterns, use the correct helpers, maintain Clean Architecture, use `implements UseCase` (not `extends`), and avoid common pitfalls.
-4. **Prompt template**: See [`assets/pompts/prompt.txt`](assets/pompts/prompt.txt) for a reusable prompt template when requesting new features from an AI.
+4. **Prompt template**: See [`assets/prompts/prompt.txt`](assets/prompts/prompt.txt) for a reusable prompt template when requesting new features from an AI.
 
 ---
 
-*Last updated: 2026-05-30*
+### Notifications Feature (`lib/features/notifications/`)
+
+| Layer | Files | Purpose |
+|-------|-------|---------|
+| Presentation | `pages/notifications_page.dart` | In-app notification list with 7 hardcoded dummy items (read/unread states, time-ago timestamps). Shows `NotificationService.instance.showTestNotification()` test button at bottom |
+| Service | `lib/global/core/services/notification_service.dart` | Singleton `NotificationService` using `flutter_local_notifications: ^18.0.0`. Channel: `test_notifications` (High importance). Small icon: `eduverse_logo` (white silhouette on `TextColor.appColor` circle). Style: `BigTextStyleInformation`. Android permission requested on init + before each `show()`. |
+
+**Bell Icon Behavior** (top-right of CoursesPage):
+- **Tap** → navigates to `/notifications` (in-app page)
+- **Long press** → fires system tray notification via `showTestNotification()`
+
+### Courses Feature — Current State (Partial Clean Architecture)
+
+| Layer | Files | Purpose |
+|-------|-------|---------|
+| Domain | `entities/course_entity.dart`, `module_entity.dart`, `lesson_entity.dart`, `review_entity.dart` | Course domain entities |
+| Domain | `repositories/courses_repository.dart` | Abstract repository (2 methods) |
+| Domain | `usecases/get_course_details_usecase.dart`, `get_enrolled_course_usecase.dart` | Course use cases |
+| Data | `datasources/courses_remote_data_source.dart` | Extends `BaseRemoteDataSource` — calls `courses/$id` and `courses/$id/enrolled` |
+| Data | `models/course_model.dart` | `CourseModel` extends `CourseEntity` |
+| Data | `repositories/courses_repository_impl.dart` | With `BaseRepository` mixin |
+| Presentation | `providers/course_detail_provider.dart`, `enrolled_course_provider.dart` | **Currently use hardcoded mock data** — not calling API or use cases |
+| Presentation | `pages/courses_page.dart`, `course_details_page.dart`, `enrolled_course_page.dart`, `upload_course_page.dart`, `upload_video_page.dart`, `manage_module_page.dart`, `payment_success_page.dart` | 7 pages |
+
+**Key gap**: `CourseDetailProvider` and `EnrolledCourseProvider` return mock `CourseEntity` objects. The data source and repository are wired but the providers don't consume them yet. Backend endpoints exist (`courses/$id`, `courses/$id/enrolled`).
+
+### Social Feature — UI Shell Only
+
+- **Page**: `social_page.dart` — grid of 12 hardcoded sample user cards with search bar. No provider, no API integration. Implemented as a flat `SingleChildScrollView` with `ListView.builder`.
+
+### Key Files Reference (Additions)
+
+| File | Purpose |
+|------|---------|
+| [`lib/features/courses/presentation/pages/courses_page.dart`](lib/features/courses/presentation/pages/courses_page.dart) | Course listing page — search bar, horizontal category chips, course cards. Bell icon (top-right) navigates to `/notifications` on tap, fires system notification on long press |
+| [`lib/features/courses/data/datasources/courses_remote_data_source.dart`](lib/features/courses/data/datasources/courses_remote_data_source.dart) | Courses remote data source — `getCourseDetails(id)`, `getEnrolledCourse(id)` |
+| [`lib/features/notifications/presentation/pages/notifications_page.dart`](lib/features/notifications/presentation/pages/notifications_page.dart) | In-app notifications page with `__NotificationItem` model class (id, title, body, time, isRead), `_buildNotificationCard()` and `_buildTestButton()` widgets |
+| [`lib/global/core/services/notification_service.dart`](lib/global/core/services/notification_service.dart) | `NotificationService` singleton — `init()`, `showTestNotification(title, body)`, `requestNotificationsPermission()` |
+
+### Route Map (Additions)
+
+| Route name | Path | Page |
+|------------|------|------|
+| `AppRoutes.notifications` | `/notifications` | `NotificationsPage` |
+| `AppRoutes.manageModule` | `/manage-module` | `ManageModulePage` |
+| `AppRoutes.adsManager` | `/ads-manager` | `AdsManagerPage` |
+| `AppRoutes.adsCreate` | `/ads-create` | `AdsCreatePage` |
+
+---
+
+## 17. Notification Feature (WIP)
+
+See [`project_performance_planner.md`](project_performance_planner.md) § "Notification Feature (WIP)" for full spec:
+
+- Bell icon (CoursesPage): tap → `/notifications`, long press → system tray
+- In-app page: hardcoded dummy data, no prefix icon, unread dot indicator
+- System tray: `eduverse_logo` as small icon (left), `BigTextStyleInformation` body, `TextColor.appColor` tint
+- Future: real Provider API, unread badge overlay, push notifications via FCM
+
+---
+
+*Last updated: 2026-06-01*
 - Converted all messages from `fluttertoast` to `SnackBar` via global `scaffoldMessengerKey`; removed `fluttertoast` dependency
 - Added `ToastService._getFriendlyMessage()` sanitizer for technical errors
 - Cleaned up all `$e` leak messages across providers → user-friendly text
@@ -2858,10 +2919,10 @@ Before writing code, verify:
 - Fixed native `ImageCropper` crash on Android 16: manual `dart:ui` crop only (skips native)
 - Capped `image_picker` calls at 4096px to prevent OOM on low-end devices
 - Centralized theme in `app_theme.dart`: `scaffoldBackgroundColor: #FCFCFD` (light), `InputDecorationTheme` with `enabledBorder: #EFEFF0`, `fillColor: Colors.white` / `#1F2937` (dark)
-- Added shared widgets: `CustomTextField` (auto-validate on interaction), `AuthButton` (gradient), `AppBackButton` (consistent style)
+- Added shared widgets: `CustomTextField` (auto-validate on interaction), `AuthButton` (solid `TextColor.appColor`), `AppBackButton` (consistent style)
 - Replaced all hardcoded colors with `cs.*`, shared tokens (`#EFEFF0`, `#F5F5F5`, `#FCFCFD`), or theme `InputDecorationTheme`
 - Validation: `AutovalidateMode.onUserInteraction` for format errors; "required" only on submit via toast
-- Converted raw `ElevatedButton`s to `AuthButton` (gradient) across all auth + profile edit pages
+- Converted raw `ElevatedButton`s to `AuthButton` (solid `TextColor.appColor`) across all auth + profile edit pages
 - Documented gender API inconsistency: `profile/update` expects `String` (`"1"`/`"0"`), `auth/register` expects `int` (`1`/`0`); added §5 request-body note and §9 pitfall
 - Added `AppRoutes.navigateToProfile()` static helper for role-based profile navigation (§4.12)
 - Added `clearProfile()` to `StudentProfileProvider` and `MentorProfileProvider` for logout state reset (§4.18)

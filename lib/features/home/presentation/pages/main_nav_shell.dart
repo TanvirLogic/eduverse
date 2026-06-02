@@ -38,7 +38,7 @@ class _MainNavShellState extends State<MainNavShell> {
         decoration: BoxDecoration(
           border: Border(
             top: BorderSide(
-              color: const Color(0xFF94989C).withValues(alpha: 0.23),
+              color: cs.onSurface.withValues(alpha: 0.4),
               width: 1,
             ),
           ),

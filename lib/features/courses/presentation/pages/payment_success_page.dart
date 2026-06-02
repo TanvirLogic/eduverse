@@ -2,7 +2,6 @@ import 'package:edtech/global/core/constants/images/images.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/widgets/auth_button.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class PaymentSuccessPage extends StatelessWidget {
   const PaymentSuccessPage({super.key});
@@ -10,7 +9,6 @@ class PaymentSuccessPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -39,17 +37,17 @@ class PaymentSuccessPage extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   fontSize: 24,
                   height: 1.3,
-                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 'You now have full access to all course videos, modules, tasks, and resources.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.urbanist(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.45,
-                  color: const Color(0xFF6B7280),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -92,7 +90,6 @@ class _PaymentSummaryContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -100,7 +97,7 @@ class _PaymentSummaryContainer extends StatelessWidget {
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: theme.colorScheme.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -113,19 +110,19 @@ class _PaymentSummaryContainer extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
               fontSize: 16,
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 16),
           _SummaryMetricRow(label: 'Pay Amount:', value: amount),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.0),
-            child: Divider(height: 1, color: Color(0xFFE5E7EB)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12.0),
+            child: Divider(height: 1, color: theme.colorScheme.outlineVariant),
           ),
           _SummaryMetricRow(label: 'Course Name:', value: courseName),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.0),
-            child: Divider(height: 1, color: Color(0xFFE5E7EB)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12.0),
+            child: Divider(height: 1, color: theme.colorScheme.outlineVariant),
           ),
           _SummaryMetricRow(label: 'Trx ID:', value: transactionId),
         ],
@@ -145,24 +142,24 @@ class _SummaryMetricRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: GoogleFonts.urbanist(
+          style: TextStyle(
             fontSize: 15,
-            color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF4B5563),
+            color: cs.onSurface.withValues(alpha: 0.6),
             fontWeight: FontWeight.w500,
           ),
         ),
         Text(
           value,
-          style: GoogleFonts.urbanist(
+          style: TextStyle(
             fontSize: 15,
-            color: isDark ? Colors.white : const Color(0xFF1F2937),
+            color: cs.onSurface,
             fontWeight: FontWeight.w600,
           ),
         ),

@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../../global/core/constants/images/images.dart';
+import '../../../../../global/core/constants/text/text_color.dart';
 import '../../../../../features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../../../../features/profile/avatar/presentation/providers/cover_upload_provider.dart';
 
@@ -39,9 +40,7 @@ class MentorHeroBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final iconBg = Theme.of(context).brightness == Brightness.light
-        ? const Color(0xFFF5F5F5)
-        : cs.surfaceContainerHighest;
+    final iconBg = cs.surfaceContainerHighest;
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
@@ -253,7 +252,7 @@ class MentorHeroBanner extends StatelessWidget {
                             child: Container(
                               padding: const EdgeInsets.all(10),
                               decoration: const BoxDecoration(
-                                color: Color(0xFF2564EA),
+                                color: TextColor.appColor,
                                 shape: BoxShape.circle,
                               ),
                               child: SvgPicture.asset(

@@ -128,10 +128,9 @@ class _AdsCreatePageState extends State<AdsCreatePage> {
                       child: TextButton(
                         onPressed: () => Navigator.maybePop(context),
                         style: TextButton.styleFrom(
-                          backgroundColor:
-                              isDark ? cs.surfaceContainerHighest : const Color(0xFFF9FAFB),
+                          backgroundColor: cs.surfaceContainerHighest,
                           foregroundColor:
-                              isDark ? Colors.white70 : const Color(0xFF4B5563),
+                              isDark ? Colors.white70 : cs.onSurface.withValues(alpha: 0.6),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(25),
                           ),
@@ -197,7 +196,7 @@ class _AdsCreatePageState extends State<AdsCreatePage> {
       side: BorderSide(
         color: isSelected
             ? TextColor.appColor
-            : (isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
+            : cs.outlineVariant,
         width: 1,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -209,7 +208,7 @@ class _AdsCreatePageState extends State<AdsCreatePage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9FAFB),
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -247,7 +246,7 @@ class _AdsCreatePageState extends State<AdsCreatePage> {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Column(
@@ -273,7 +272,7 @@ class _AdsCreatePageState extends State<AdsCreatePage> {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               activeTrackColor: TextColor.appColor,
-              inactiveTrackColor: const Color(0xFFE5E7EB),
+              inactiveTrackColor: cs.outlineVariant,
               thumbColor: Colors.white,
               overlayColor: TextColor.appColor.withValues(alpha: 0.12),
               trackHeight: 6,
@@ -333,7 +332,7 @@ class _AdsTextField extends StatelessWidget {
       controller: controller,
       style: TextStyle(
         fontSize: 14,
-        color: isDark ? Colors.white : const Color(0xFF1F2937),
+        color: cs.onSurface,
       ),
       decoration: InputDecoration(
         hintText: hintText,
@@ -342,17 +341,17 @@ class _AdsTextField extends StatelessWidget {
           fontSize: 14,
           fontWeight: FontWeight.w400,
         ),
-        fillColor: isDark ? const Color(0xFF1F2937) : Colors.white,
+        fillColor: isDark ? cs.surfaceContainerHighest : Colors.white,
         filled: true,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFFEFEFF0)),
+          borderSide: BorderSide(color: cs.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFFEFEFF0)),
+          borderSide: BorderSide(color: cs.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),

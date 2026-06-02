@@ -44,7 +44,7 @@ class CoursesPage extends StatelessWidget {
                 fillColor: isDark ? cs.surfaceContainerHighest : Colors.white,
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide(color: isDark ? cs.outlineVariant : const Color(0xFFE5E7EB)),
+                  borderSide: BorderSide(color: cs.outlineVariant),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
@@ -132,7 +132,7 @@ class _MyCourseCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Padding(
@@ -251,7 +251,7 @@ class _MyCourseCard extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(56, 22),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      backgroundColor: isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
+                      backgroundColor: cs.surfaceContainerHighest,
                       foregroundColor: isDark ? Colors.white : TextColor.primaryTextColor,
                       elevation: 0,
                     ),
@@ -281,7 +281,7 @@ class _RecommendedCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: isDark ? cs.surfaceContainerLow : Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: isDark ? cs.outlineVariant : const Color(0xFFF3F4F6)),
+          border: Border.all(color: cs.outlineVariant),
         ),
         padding: const EdgeInsets.all(12),
         child: Column(

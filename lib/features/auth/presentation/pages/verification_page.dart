@@ -237,7 +237,7 @@ class _OtpBox extends StatelessWidget {
           fillColor: inputFill,
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+            borderSide: BorderSide(color: cs.outlineVariant, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),

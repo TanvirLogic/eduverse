@@ -1,7 +1,5 @@
-import 'package:equatable/equatable.dart';
-
 /// Represents the Authenticated User in the domain layer.
-class UserEntity extends Equatable {
+class UserEntity {
   final String id;
   final String email;
   final String firstName;
@@ -40,18 +38,36 @@ class UserEntity extends Equatable {
   bool get isStudent => role == 0;
 
   @override
-  List<Object?> get props => [
-    id,
-    email,
-    firstName,
-    lastName,
-    token,
-    refreshToken,
-    phone,
-    avatarUrl,
-    city,
-    role,
-    emailVerified,
-    phoneVerified,
-  ];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UserEntity &&
+          id == other.id &&
+          email == other.email &&
+          firstName == other.firstName &&
+          lastName == other.lastName &&
+          token == other.token &&
+          refreshToken == other.refreshToken &&
+          phone == other.phone &&
+          avatarUrl == other.avatarUrl &&
+          city == other.city &&
+          role == other.role &&
+          emailVerified == other.emailVerified &&
+          phoneVerified == other.phoneVerified;
+
+  @override
+  int get hashCode =>
+      Object.hash(
+        id,
+        email,
+        firstName,
+        lastName,
+        token,
+        refreshToken,
+        phone,
+        avatarUrl,
+        city,
+        role,
+        emailVerified,
+        phoneVerified,
+      );
 }

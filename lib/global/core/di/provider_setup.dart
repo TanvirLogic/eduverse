@@ -41,6 +41,13 @@ import '../../../features/auth/presentation/providers/email_verification_provide
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
 import '../../../features/hub/domain/usecases/change_password_usecase.dart';
 import '../../../features/hub/presentation/providers/change_password_provider.dart';
+import '../../../features/courses/data/datasources/courses_remote_data_source.dart';
+import '../../../features/courses/data/repositories/courses_repository_impl.dart';
+import '../../../features/courses/domain/repositories/courses_repository.dart';
+import '../../../features/courses/domain/usecases/get_course_details_usecase.dart';
+import '../../../features/courses/domain/usecases/get_enrolled_course_usecase.dart';
+import '../../../features/courses/presentation/providers/course_detail_provider.dart';
+import '../../../features/courses/presentation/providers/enrolled_course_provider.dart';
 import '../services/app_preferences.dart';
 import '../services/auth_http_client.dart';
 import '../services/token_service.dart';
@@ -116,6 +123,11 @@ class ProviderSetup {
       update: (_, client, __) => AvatarRemoteDataSource(client: client),
     ),
 
+    // Courses data source — receives AuthHttpClient
+    ProxyProvider<http.Client, CoursesRemoteDataSource>(
+      update: (_, client, __) => CoursesRemoteDataSource(client: client),
+    ),
+
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
     ),
@@ -133,6 +145,10 @@ class ProviderSetup {
     ProxyProvider<MentorRemoteDataSource, MentorRepository>(
       update: (_, remoteDataSource, __) =>
           MentorRepositoryImpl(remoteDataSource: remoteDataSource),
+    ),
+    ProxyProvider<CoursesRemoteDataSource, CoursesRepository>(
+      update: (_, remoteDataSource, __) =>
+          CoursesRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
     ProxyProvider<AvatarRemoteDataSource, AvatarRepository>(
       update: (_, remoteDataSource, __) =>
@@ -195,6 +211,13 @@ class ProviderSetup {
     ),
     ProxyProvider<AvatarRepository, ConfirmCoverUploadUseCase>(
       update: (_, repository, __) => ConfirmCoverUploadUseCase(repository),
+    ),
+    // ── Courses use cases ──
+    ProxyProvider<CoursesRepository, GetCourseDetailsUseCase>(
+      update: (_, repository, __) => GetCourseDetailsUseCase(repository),
+    ),
+    ProxyProvider<CoursesRepository, GetEnrolledCourseUseCase>(
+      update: (_, repository, __) => GetEnrolledCourseUseCase(repository),
     ),
   ];
 
@@ -308,6 +331,24 @@ class ProviderSetup {
           listen: false,
         ),
         confirmCoverUploadUseCase: Provider.of<ConfirmCoverUploadUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── CourseDetailProvider: fetch course details ──
+    ChangeNotifierProvider(
+      create: (context) => CourseDetailProvider(
+        getCourseDetailsUseCase: Provider.of<GetCourseDetailsUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+    // ── EnrolledCourseProvider: fetch enrolled course data ──
+    ChangeNotifierProvider(
+      create: (context) => EnrolledCourseProvider(
+        getEnrolledCourseUseCase: Provider.of<GetEnrolledCourseUseCase>(
           context,
           listen: false,
         ),

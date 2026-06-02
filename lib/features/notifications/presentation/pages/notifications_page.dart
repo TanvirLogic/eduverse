@@ -115,7 +115,7 @@ class NotificationsPage extends StatelessWidget {
             : (isDark ? cs.surfaceContainerHighest : const Color(0xFFF0F4FF)),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Row(
@@ -182,7 +182,7 @@ class NotificationsPage extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
           width: 1.5,
         ),
       ),

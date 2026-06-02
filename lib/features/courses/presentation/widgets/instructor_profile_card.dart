@@ -16,14 +16,14 @@ class InstructorProfileCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 33,
-            backgroundColor: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
+            backgroundColor: cs.outlineVariant,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -41,7 +41,7 @@ class InstructorProfileCard extends StatelessWidget {
                 Text(
                   'Senior Full-Stack Developer',
                   style: TextStyle(
-                    color: isDark ? cs.onSurface.withValues(alpha: 0.7) : const Color(0xFF6B7280),
+                    color: isDark ? cs.onSurface.withValues(alpha: 0.7) : cs.onSurface.withValues(alpha: 0.6),
                     fontSize: 13,
                   ),
                 ),

@@ -105,7 +105,7 @@ class _PostOptionCard extends StatelessWidget {
     return Container(
       width: 319,
       decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -123,7 +123,7 @@ class _PostOptionCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                  color: isDark ? Colors.white : cs.onSurface,
                 ),
               ),
               const SizedBox(height: 4),

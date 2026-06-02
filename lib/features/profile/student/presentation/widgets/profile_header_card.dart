@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../../../../global/core/constants/images/images.dart';
+import '../../../../../../global/core/constants/text/text_color.dart';
 import '../../../../../features/profile/avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
@@ -116,7 +117,7 @@ class ProfileHeaderCard extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: const BoxDecoration(
-                              color: Color(0xFF2564EA),
+                              color: TextColor.appColor,
                               shape: BoxShape.circle,
                             ),
                             child: SvgPicture.asset(

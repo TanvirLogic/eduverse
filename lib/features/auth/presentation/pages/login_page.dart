@@ -303,10 +303,10 @@ class _GoogleButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             backgroundColor: Theme.of(context).brightness == Brightness.light
                 ? Colors.white
-                : const Color(0xFF1F2937),
+                : Theme.of(context).colorScheme.onSurface,
             side: BorderSide(
               color: Theme.of(context).brightness == Brightness.light
-                  ? const Color(0xFFEFEFF0)
+                  ? Theme.of(context).colorScheme.outlineVariant
                   : Colors.transparent,
               width: 1,
             ),

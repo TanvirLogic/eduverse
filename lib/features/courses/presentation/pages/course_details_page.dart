@@ -4,11 +4,11 @@ import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/widgets/app_back_button.dart';
 import 'package:edtech/global/core/widgets/auth_button.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../domain/entities/course_entity.dart';
 import '../../domain/entities/module_entity.dart';
 import '../providers/course_detail_provider.dart';
+import '../../domain/usecases/get_course_details_usecase.dart';
 import '../widgets/course_expandable_container.dart';
 import '../widgets/course_reviews_tab_view.dart';
 import '../widgets/course_stats_row.dart';
@@ -21,7 +21,9 @@ class CourseDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => CourseDetailProvider()..loadCourse(),
+      create: (context) => CourseDetailProvider(
+        getCourseDetailsUseCase: context.read<GetCourseDetailsUseCase>(),
+      )..loadCourse('1'),
       child: _CourseDetailsBody(),
     );
   }
@@ -59,11 +61,11 @@ class _CourseDetailsBody extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         course.description,
-                        style: GoogleFonts.urbanist(
-                          color: isDark ? cs.onSurface.withValues(alpha: 0.7) : const Color(0xFF6B7280),
-                          fontSize: 14,
-                          height: 1.4,
-                        ),
+                        style: TextStyle(
+                    color: cs.onSurface.withValues(alpha: 0.6),
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
                       ),
                       const SizedBox(height: 12),
                       CourseStatsRow(
@@ -190,7 +192,7 @@ class _CourseTabContentViewState extends State<_CourseTabContentView> {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isSelected ? TextColor.appColor : (isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
+                        color: isSelected ? TextColor.appColor : cs.outlineVariant,
                         width: isSelected ? 2.5 : 1.0,
                       ),
                     ),
@@ -227,7 +229,7 @@ class _CourseTabContentViewState extends State<_CourseTabContentView> {
         child: Text(
           '•  Master modern web development with this comprehensive bootcamp. Learn HTML, CSS, JavaScript, React, Node.js, and MongoDB. Build real-world projects and get job-ready skills. Perfect for beginners and intermediate developers looking to advance their careers.',
           style: TextStyle(
-            color: isDark ? cs.onSurface.withValues(alpha: 0.8) : const Color(0xFF4B5563),
+            color: cs.onSurface.withValues(alpha: 0.6),
             fontSize: 14,
             height: 1.5,
           ),
@@ -241,9 +243,9 @@ class _CourseTabContentViewState extends State<_CourseTabContentView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('•  Basic computer skills', style: TextStyle(color: isDark ? cs.onSurface.withValues(alpha: 0.8) : const Color(0xFF4B5563), height: 1.5)),
-            Text('•  No prior programming experience needed', style: TextStyle(color: isDark ? cs.onSurface.withValues(alpha: 0.8) : const Color(0xFF4B5563), height: 1.5)),
-            Text('•  A computer with internet connection', style: TextStyle(color: isDark ? cs.onSurface.withValues(alpha: 0.8) : const Color(0xFF4B5563), height: 1.5)),
+            Text('•  Basic computer skills', style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6), height: 1.5)),
+            Text('•  No prior programming experience needed', style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6), height: 1.5)),
+            Text('•  A computer with internet connection', style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6), height: 1.5)),
           ],
         ),
       ),
@@ -255,7 +257,7 @@ class _CourseTabContentViewState extends State<_CourseTabContentView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Lessons : 156', style: TextStyle(color: isDark ? cs.onSurface.withValues(alpha: 0.8) : const Color(0xFF4B5563), height: 1.5)),
+            Text('Lessons : 156', style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6), height: 1.5)),
           ],
         ),
       ),
@@ -296,10 +298,10 @@ class _NativeModuleTabViewState extends State<_NativeModuleTabView> {
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
+            color: cs.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+              color: cs.outlineVariant,
             ),
           ),
           child: Theme(
@@ -319,7 +321,7 @@ class _NativeModuleTabViewState extends State<_NativeModuleTabView> {
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               trailing: Icon(
                 isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                color: isDark ? Colors.white : const Color(0xFF1F2937),
+                color: cs.onSurface,
                 size: 24,
               ),
               title: Text(
@@ -334,9 +336,9 @@ class _NativeModuleTabViewState extends State<_NativeModuleTabView> {
                 padding: const EdgeInsets.only(top: 4.0),
                 child: Text(
                   module.lessonsCount,
-                  style: GoogleFonts.urbanist(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: isDark ? cs.onSurface.withValues(alpha: 0.7) : const Color(0xFF6B7280),
+                    color: cs.onSurface.withValues(alpha: 0.6),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -388,14 +390,14 @@ class BottomEnrollmentBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF111827) : theme.scaffoldBackgroundColor,
+        color: theme.scaffoldBackgroundColor,
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
+              color: cs.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(30),
             ),
             child: Text(

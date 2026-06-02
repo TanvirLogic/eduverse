@@ -220,22 +220,10 @@ Multiple build methods recreate `LinearGradient` and `TextStyle` objects on ever
 | `courses_page.dart` ~291-295 | `LinearGradient(colors: [0xFF2564EA, 0xFF134BBF])` |
 | `course_details_page.dart` ~114-119 | LinearGradient for thumbnail overlay |
 | `enrolled_course_page.dart` ~131-135 | LinearGradient for thumbnail overlay |
-| `auth_button.dart` | `LinearGradient` in every button build |
+| ~~`auth_button.dart`~~ | ~~`LinearGradient` in every button build~~ ✅ Now uses solid `TextColor.appColor` — no gradient |
 | All GoogleFonts usages in build | `GoogleFonts.urbanist(fontSize: ..., color: ...)` |
 
-```dart
-// BAD — re-created on every build:
-Container(
-  decoration: BoxDecoration(
-    gradient: LinearGradient(colors: [Color(0xFF2564EA), Color(0xFF134BBF)]),
-  ),
-)
-
-// GOOD — created once:
-const _kPrimaryGradient = LinearGradient(
-  colors: [Color(0xFF2564EA), Color(0xFF134BBF)],
-);
-```
+> **Note**: `auth_button.dart` was refactored from gradient to solid `TextColor.appColor`. The gradient extraction pattern below still applies to remaining gradient usages in course pages.
 
 ---
 

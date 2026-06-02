@@ -4,6 +4,7 @@ import 'package:edtech/features/profile/avatar/presentation/widgets/cover_reposi
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -119,7 +120,7 @@ class _MentorProfileBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: RefreshIndicator(
-        color: const Color(0xFF2563EB),
+        color: TextColor.appColor,
         onRefresh: () => context.read<MentorProfileProvider>().fetchProfile(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

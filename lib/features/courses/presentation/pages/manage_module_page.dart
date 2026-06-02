@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/widgets/app_back_button.dart';
 import 'package:edtech/global/core/widgets/auth_button.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -67,7 +68,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = cs.brightness == Brightness.dark;
-    final iconBg = isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5);
+    final iconBg = cs.surfaceContainerHighest;
 
     return Scaffold(
       body: Stack(
@@ -119,7 +120,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
               colors: [
                 Colors.black.withValues(alpha: 0.15),
                 Colors.white.withValues(alpha: 0.0),
-                isDark ? const Color(0xFF111827) : Colors.white,
+                isDark ? Theme.of(context).scaffoldBackgroundColor : Colors.white,
               ],
               stops: const [0.0, 0.85, 1.0],
             ),
@@ -220,7 +221,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
+              color: cs.onSurface,
             ),
           ),
           const SizedBox(height: 4),
@@ -258,7 +259,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
             color: isDark ? cs.surfaceContainerLow : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+              color: cs.outlineVariant,
             ),
           ),
           child: Column(
@@ -336,10 +337,10 @@ class _ManageModulePageState extends State<ManageModulePage> {
                         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9FAFB),
+                          color: cs.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+                            color: cs.outlineVariant,
                           ),
                         ),
                         child: Row(
@@ -416,11 +417,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2564EA), Color(0xFF134BBF)],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-            ),
+            color: TextColor.appColor,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(

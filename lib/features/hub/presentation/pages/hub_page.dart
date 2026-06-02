@@ -7,7 +7,6 @@ import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 class HubPage extends StatefulWidget {
@@ -211,7 +210,7 @@ class _HubHeader extends StatelessWidget {
               children: [
                 Text(
                   _greeting,
-                  style: GoogleFonts.urbanist(
+                  style: TextStyle(
                     fontSize: 13,
                     color: cs.onSurface.withValues(alpha: 0.6),
                     fontWeight: FontWeight.w500,
@@ -231,12 +230,12 @@ class _HubHeader extends StatelessWidget {
           ),
           CircleAvatar(
             radius: 24,
-            backgroundColor: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
+            backgroundColor: cs.outlineVariant,
             backgroundImage: avatarUrl != null ? CachedNetworkImageProvider(avatarUrl) : null,
             child: avatarUrl == null
                 ? Text(
                     name.isNotEmpty ? name[0].toUpperCase() : 'U',
-                    style: GoogleFonts.urbanist(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w500,
                       color: isDark ? Colors.white70 : Colors.black54,
@@ -271,7 +270,7 @@ class _SettingsGroupCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFF3F4F6),
+          color: cs.outlineVariant,
         ),
       ),
       child: Column(
@@ -281,7 +280,7 @@ class _SettingsGroupCard extends StatelessWidget {
             padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(
               title,
-              style: GoogleFonts.urbanist(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: cs.onSurface.withValues(alpha: 0.6),
@@ -326,7 +325,7 @@ class _MenuRowTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9FAFB),
+          color: cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -336,7 +335,7 @@ class _MenuRowTile extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: GoogleFonts.urbanist(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: isDark ? Colors.white : TextColor.primaryTextColor,
@@ -346,7 +345,7 @@ class _MenuRowTile extends StatelessWidget {
             if (trailingText != null)
               Text(
                 trailingText!,
-                style: GoogleFonts.urbanist(
+                style: TextStyle(
                   fontSize: 13,
                   color: cs.onSurface.withValues(alpha: 0.6),
                   fontWeight: FontWeight.w500,
@@ -402,7 +401,7 @@ class _ToggleRowTileState extends State<_ToggleRowTile> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: widget.isDark ? widget.cs.surfaceContainerHighest : const Color(0xFFF9FAFB),
+        color: widget.cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -412,7 +411,7 @@ class _ToggleRowTileState extends State<_ToggleRowTile> {
           Expanded(
             child: Text(
               widget.label,
-              style: GoogleFonts.urbanist(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: widget.isDark ? Colors.white : TextColor.primaryTextColor,
@@ -464,7 +463,7 @@ class _LogoutButton extends StatelessWidget {
         children: [
           Text(
             'Logout',
-            style: GoogleFonts.urbanist(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
               color: const Color(0xFFDC2626),
