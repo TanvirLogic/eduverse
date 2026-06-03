@@ -1,5 +1,6 @@
 import 'package:edtech/global/core/constants/images/images.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../providers/auth_provider.dart';
@@ -79,12 +80,10 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PopScope(
-        canPop: false,
-        child: SafeArea(
-          child: GestureDetector(
-            onTap: () => FocusScope.of(context).unfocus(),
-            child: SingleChildScrollView(
+      body: SafeArea(
+        child: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
               child: Form(
                 key: _formKey,
@@ -111,7 +110,6 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ),
-          ),
         ),
       ),
     );
@@ -204,6 +202,7 @@ class _LoginForm extends StatelessWidget {
             isObscure: authProvider.isPasswordObscure,
             controller: passwordController,
             prefixIcon: const Icon(Icons.lock_outline, size: 20),
+            inputFormatters: [LengthLimitingTextInputFormatter(20)],
             suffixIcon: IconButton(
               onPressed: () => authProvider.togglePasswordVisibility(),
               icon: Icon(
@@ -303,7 +302,7 @@ class _GoogleButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             backgroundColor: Theme.of(context).brightness == Brightness.light
                 ? Colors.white
-                : Theme.of(context).colorScheme.onSurface,
+                : Theme.of(context).colorScheme.surfaceContainerHighest,
             side: BorderSide(
               color: Theme.of(context).brightness == Brightness.light
                   ? Theme.of(context).colorScheme.outlineVariant

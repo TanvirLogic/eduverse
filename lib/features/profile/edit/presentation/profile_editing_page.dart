@@ -218,36 +218,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     bool hasError = false;
 
-    if (name.isEmpty) {
-      _nameError = "Full name is required";
-      hasError = true;
-    } else if (name.split(' ').length < 2) {
+    if (name.isNotEmpty && name.split(' ').length < 2) {
       _nameError = "Please enter at least two names";
       hasError = true;
     } else {
       _nameError = null;
     }
 
-    if (username.isEmpty) {
-      _usernameError = "Username is required";
-      hasError = true;
-    } else if (username.length < 3) {
-      _usernameError = "Username must be at least 3 characters";
-      hasError = true;
-    } else if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(username)) {
-      _usernameError =
-          "Special characters like @, -, etc. are not allowed";
-      hasError = true;
+    if (username.isNotEmpty) {
+      if (username.length < 3) {
+        _usernameError = "Username must be at least 3 characters";
+        hasError = true;
+      } else if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(username)) {
+        _usernameError =
+            "Only letters, numbers, and underscores allowed";
+        hasError = true;
+      } else {
+        _usernameError = null;
+      }
     } else {
       _usernameError = null;
     }
 
-    if (country.isEmpty) {
-      _countryError = "Country is required";
-      hasError = true;
-    } else {
-      _countryError = null;
-    }
+    _countryError = null;
 
     if (phone.isNotEmpty &&
         !RegExp(r'^01[3-9]\d{8}$').hasMatch(phone)) {
@@ -354,6 +347,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   label: "Full name",
                   controller: _nameController,
                   errorText: _nameError,
+                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
                   onChanged: (value) {
                     setState(() {
                       if (value.trim().isEmpty) {
@@ -385,6 +379,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   label: "Username",
                   controller: _usernameController,
                   errorText: _usernameError,
+                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
                   onChanged: (value) {
                     setState(() {
                       if (value.isEmpty) {
@@ -392,9 +387,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       } else if (value.length < 3) {
                         _usernameError =
                             "Username must be at least 3 characters";
-                      } else if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(value)) {
+                      } else if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(value)) {
                         _usernameError =
-                            "Special characters like @, -, etc. are not allowed";
+                            "Only letters, numbers, and underscores allowed";
                       } else {
                         _usernameError = null;
                       }
@@ -406,6 +401,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   label: "Country",
                   controller: _countryController,
                   errorText: _countryError,
+                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
                 ),
                 const SizedBox(height: 20),
                 InputFieldModule(
@@ -469,6 +465,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   label: "Profession",
                   controller: _professionController,
                   errorText: _professionError,
+                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
                   onChanged: (value) {
                     setState(() {
                       if (value.trim().isEmpty) {
@@ -951,28 +948,12 @@ class FieldLabelLabelAtom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: cs.onSurface,
-            letterSpacing: -0.1,
-          ),
-        ),
-        const Text(
-          "*",
-          style: TextStyle(
-            color: Color(0xFFEF4444),
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
+    return Text(
+      label,
+      style: const TextStyle(
+        fontSize: 14,
+        color: TextColor.primaryTextColor,
+      ),
     );
   }
 }

@@ -161,6 +161,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           isRequired: true,
           controller: widget.nameController,
           prefixIcon: const Icon(Icons.person_outline, size: 20),
+          inputFormatters: [LengthLimitingTextInputFormatter(20)],
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Please enter your full name';
@@ -199,6 +200,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           isRequired: true,
           controller: widget.usernameController,
           prefixIcon: const Icon(Icons.alternate_email, size: 20),
+          inputFormatters: [LengthLimitingTextInputFormatter(20)],
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Username is required';
@@ -206,8 +208,8 @@ class _RegistrationFormState extends State<_RegistrationForm> {
             if (value.length < 3) {
               return 'Username must be at least 3 characters';
             }
-            if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(value)) {
-              return 'Special characters like @, -, etc. are not allowed';
+            if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(value)) {
+              return 'Only letters, numbers, and underscores allowed';
             }
             return null;
           },
@@ -219,6 +221,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           isRequired: true,
           controller: widget.phoneController,
           keyboardType: TextInputType.phone,
+          inputFormatters: [LengthLimitingTextInputFormatter(20)],
           prefixIcon: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -303,6 +306,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           isObscure: authProvider.isPasswordObscure,
           controller: widget.passwordController,
           prefixIcon: const Icon(Icons.lock_outline, size: 20),
+          inputFormatters: [LengthLimitingTextInputFormatter(20)],
           suffixIcon: IconButton(
             onPressed: () => authProvider.togglePasswordVisibility(),
             icon: Icon(

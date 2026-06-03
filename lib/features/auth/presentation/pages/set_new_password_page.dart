@@ -1,6 +1,7 @@
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/password_reset_provider.dart';
 import '../../../../global/core/widgets/app_back_button.dart';
@@ -103,6 +104,7 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
                     isRequired: true,
                     isObscure: true,
                     controller: _passwordController,
+                    inputFormatters: [LengthLimitingTextInputFormatter(20)],
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'New password is required';
@@ -120,6 +122,7 @@ class _SetNewPasswordPageState extends State<SetNewPasswordPage> {
                     isRequired: true,
                     isObscure: true,
                     controller: _confirmPasswordController,
+                    inputFormatters: [LengthLimitingTextInputFormatter(20)],
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'Confirm password is required';

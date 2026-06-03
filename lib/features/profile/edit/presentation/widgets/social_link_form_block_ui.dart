@@ -39,14 +39,6 @@ class SocialLinksFormBlockUi extends StatelessWidget {
                 letterSpacing: -0.2,
               ),
             ),
-            const Text(
-              "*",
-              style: TextStyle(
-                color: Color(0xFFEF4444),
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 4),
