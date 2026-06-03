@@ -126,6 +126,7 @@ class AuthHttpClient implements http.Client {
     }
 
     _isRefreshing = true;
+    var refreshSuccess = false;
 
     try {
       final refreshToken = await _tokenService.getRefreshToken();
@@ -167,9 +168,9 @@ class AuthHttpClient implements http.Client {
       return false;
     } finally {
       _isRefreshing = false;
-      // Resolve all pending waiters so they retry with the new token
+      // Resolve all pending waiters with the actual refresh result.
       for (final p in _pending) {
-        p.completer.complete(true);
+        p.completer.complete(refreshSuccess);
       }
       _pending.clear();
     }

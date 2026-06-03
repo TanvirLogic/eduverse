@@ -1,7 +1,11 @@
 import 'package:edtech/features/profile/avatar/presentation/widgets/avatar_options_bottom_sheet.dart';
 import 'package:edtech/features/profile/avatar/presentation/widgets/custom_crop_screen.dart';
 import 'package:edtech/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart';
+import 'package:edtech/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart';
+import 'package:edtech/features/profile/mentor/presentation/widgets/mentor_identity_header.dart';
+import 'package:edtech/features/profile/mentor/presentation/widgets/mentor_metrics_bar.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:edtech/global/core/constants/text/text_color.dart';
@@ -17,9 +21,6 @@ import '../../../student/presentation/widgets/skill_badges_row.dart';
 import '../../../student/presentation/widgets/social_links_row.dart';
 import '../../../student/presentation/widgets/video_list_section.dart';
 import '../providers/mentor_profile_provider.dart';
-import '../widgets/mentor_hero_banner.dart';
-import '../widgets/mentor_identity_header.dart';
-import '../widgets/mentor_metrics_bar.dart';
 
 /// Mentor profile page rendered from the provider's [UserProfileEntity].
 class MentorProfilePage extends StatefulWidget {
@@ -81,7 +82,7 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      provider.errorMessage!,
+                      ToastService.friendlyMessage(provider.errorMessage!),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
@@ -219,7 +220,18 @@ class _MentorProfileBody extends StatelessWidget {
                     const SectionHeader(
                       title: 'Featured Courses',
                     ),
-                    CompletedCoursesVerticalListView(courses: profile.courses),
+                    CompletedCoursesVerticalListView(
+                      courses: profile.courses,
+                      isMentorProfile: true,
+                      isOwnProfile: isOwnProfile,
+                      onActionPressed: (course) {
+                        if (isOwnProfile) {
+                          Navigator.pushNamed(context, AppRoutes.manageModule);
+                        } else {
+                          Navigator.pushNamed(context, AppRoutes.courseDetails);
+                        }
+                      },
+                    ),
                     const SizedBox(height: 24), // bottom padding
                   ],
                 ),

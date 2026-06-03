@@ -1,13 +1,20 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../../global/core/services/toast_service.dart';
 import '../../../../../global/core/usecase/usecase.dart';
 import '../../../student/domain/entities/user_profile_entity.dart';
+import '../../../student/domain/usecases/update_profile_usecase.dart';
 import '../../domain/usecases/get_mentor_profile_usecase.dart';
+import '../../domain/usecases/update_mentor_profile_usecase.dart';
 
 class MentorProfileProvider extends ChangeNotifier {
   final GetMentorProfileUseCase getMentorProfileUseCase;
+  final UpdateMentorProfileUseCase updateMentorProfileUseCase;
 
-  MentorProfileProvider({required this.getMentorProfileUseCase});
+  MentorProfileProvider({
+    required this.getMentorProfileUseCase,
+    required this.updateMentorProfileUseCase,
+  });
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -96,5 +103,20 @@ class MentorProfileProvider extends ChangeNotifier {
       coverUrl: updatedProfile.coverUrl,
     );
     notifyListeners();
+  }
+
+  /// Updates the mentor profile via the API, then refreshes the local cache.
+  Future<void> updateProfile(UpdateProfileParams params) async {
+    final result = await updateMentorProfileUseCase(params);
+
+    result.fold(
+      (failure) {
+        ToastService.showError(failure.message);
+      },
+      (data) {
+        refreshProfile(data);
+        ToastService.showSuccess('Profile updated successfully!');
+      },
+    );
   }
 }

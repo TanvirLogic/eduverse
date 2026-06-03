@@ -28,6 +28,7 @@ import '../../../features/profile/mentor/data/datasources/mentor_remote_data_sou
 import '../../../features/profile/mentor/data/repositories/mentor_repository_impl.dart';
 import '../../../features/profile/mentor/domain/repositories/mentor_repository.dart';
 import '../../../features/profile/mentor/domain/usecases/get_mentor_profile_usecase.dart';
+import '../../../features/profile/mentor/domain/usecases/update_mentor_profile_usecase.dart';
 import '../../../features/profile/mentor/presentation/providers/mentor_profile_provider.dart';
 import '../../../features/profile/student/data/datasources/student_remote_data_source.dart';
 import '../../../features/profile/student/data/repositories/student_repository_impl.dart';
@@ -199,6 +200,9 @@ class ProviderSetup {
     ProxyProvider<MentorRepository, GetMentorProfileUseCase>(
       update: (_, repository, __) => GetMentorProfileUseCase(repository),
     ),
+    ProxyProvider<MentorRepository, UpdateMentorProfileUseCase>(
+      update: (_, repository, __) => UpdateMentorProfileUseCase(repository),
+    ),
     // ── Avatar upload use cases ──
     ProxyProvider<AvatarRepository, GetAvatarUploadUrlUseCase>(
       update: (_, repository, __) => GetAvatarUploadUrlUseCase(repository),
@@ -287,6 +291,10 @@ class ProviderSetup {
     ChangeNotifierProvider(
       create: (context) => MentorProfileProvider(
         getMentorProfileUseCase: Provider.of<GetMentorProfileUseCase>(
+          context,
+          listen: false,
+        ),
+        updateMentorProfileUseCase: Provider.of<UpdateMentorProfileUseCase>(
           context,
           listen: false,
         ),

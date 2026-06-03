@@ -1,220 +1,112 @@
-# Eduverse — Project Audit & Roadmap
+## Eduverse — Scalable Project Roadmap (updated)
 
-Generated: June 3, 2026
-Total Dart files: ~130  |  Test files: 4 (2 dead)  |  Hardcoded colors: ~145
-
----
-
-## Priority Matrix
-
-| Priority | Area | Why |
-|----------|------|-----|
-| 🔴 P0 | Dead code & cleanup | Blocks progress, wastes time |
-| 🔴 P0 | Mock data fallback | Ships fake data to users on API failure |
-| 🔴 P0 | Security (hardcoded secrets) | Production risk |
-| 🟡 P1 | Duplicate pages | Double maintenance burden |
-| 🟡 P1 | Cross-feature coupling | Fragile architecture |
-| 🟢 P2 | Hardcoded colors | Theming broken |
-| 🟢 P2 | Missing tests | No safety net |
-| 🔵 P3 | Hardcoded strings | i18n blocker |
-| 🔵 P3 | Asset cleanup | Dead weight |
+Generated: June 4, 2026
+Snapshot: `lib/` Dart files: 139 | `assets/` items: 57 | Platform files (android/ios/web): present
 
 ---
 
-## 🔴 P0 — Must Fix
+## Executive summary
 
-### 1. Remove dead files
+Eduverse is organized into clear feature modules, but the current codebase still carries multiple risks for production readiness:
+- runtime mock fallbacks are active in core providers,
+- environment configuration remains hardcoded,
+- duplicate/typo asset folders exist,
+- and shared domain models are scattered across feature layers.
 
-- `test/helpers/pump_app.dart` — delete (file says "no longer needed")
-- `test/helpers/fake_profile_provider.dart` — delete (file says "no longer needed")
-- `assets/pompts/` — delete entire directory (typo, unused)
-- `assets/prompts/` — delete entire directory (unused)
-- `assets/images/Vector.svg` — delete (unused, not in Images constants)
-
-### 2. Fix mock data fallback on API failure
-
-**Files:**
-- `lib/features/courses/presentation/providers/course_detail_provider.dart` (lines 32, 43–90)
-- `lib/features/courses/presentation/providers/enrolled_course_provider.dart` (lines 32, 43–90)
-
-**Problem:** When API call fails, `_mockCourse()` returns hardcoded course data. This ships fake data to users.
-
-**Fix:** Replace with proper error UI. Provider should store the error and let the UI show an error state. Remove `_mockCourse()` entirely.
-
-### 3. Extract hardcoded secrets into environment config
-
-**File:** `lib/global/core/config/app_config.dart`
-
-- `baseUrl` (hardcoded IP `http://108.181.195.154:3000/api/v1/`)
-- `googleClientId` (hardcoded Google OAuth client ID)
-
-**Fix:** Add `flutter_dotenv` or use `--dart-define` for build flavors (dev/staging/prod).
-
-### 4. Fix or remove stub `PostPage`
-
-**File:** `lib/features/posts/presentation/pages/post_page.dart`
-
-**Problem:** Entire page is `SizedBox.shrink()` with a TODO. Referenced in `MainNavShell` but never routes to it.
-
-**Fix:** Either implement the page or remove the file and its route reference.
+This roadmap focuses on immediate stability (P0), architectural cleanup (P1), and developer ergonomics (P2), while preserving the current app behavior and backend integration path.
 
 ---
 
-## 🟡 P1 — Should Fix Before Backend Integration
+## Prioritized cleanup roadmap
 
-### 5. Consolidate duplicate pages
+P0 — Critical stabilization
+- 1. Remove runtime mock fallbacks from shipped providers. Convert `CourseDetailProvider` and `EnrolledCourseProvider` to explicit states and surface backend errors rather than replacing them with fake demo data.
+- 2. Clean duplicated asset folders and broken references: `assets/pompts/` vs `assets/prompts/`, plus any unused prompt or image assets.
+- 3. Centralize environment configuration without hardcoding app secrets in source. Refactor `lib/global/core/config/app_config.dart` to support environment injection (`flutter_dotenv`, `--dart-define`, or build flavor overrides).
+- 4. Harden network plumbing: audit `lib/global/core/data/base_remote_data_source.dart` and `lib/global/core/services/auth_http_client.dart` to ensure failures are mapped consistently and errors are returned to UI state.
+- 5. Add a small CI gate: `flutter format`, `flutter analyze`, and a smoke test run for the app entrypoint.
 
-**Files:** `course_details_page.dart` vs `enrolled_course_page.dart` (~85% identical)
+P1 — Architectural cleanup
+- 6. Consolidate shared domain models and mappers into a common layer. Move repeated entities such as `CourseEntity`, `LessonEntity`, `ModuleEntity`, and any shared response mappers into a shared or core package rather than feature-only folders.
+- 7. Reduce UI duplication by extracting shared course view widgets used across `course_details_page.dart`, `enrolled_course_page.dart`, and profile course lists.
+- 8. Standardize feature boundaries and DI registration through `lib/global/core/di/provider_setup.dart`. Ensure providers are registered once and only imported through the same entrypoint.
+- 9. Clean feature-specific service bindings such as `lib/features/auth/data/services/google_sign_in_service.dart` and keep platform-specific credentials configurable via `AppConfig`.
+- 10. Migrate cross-feature helper classes into more appropriate packages, e.g. move any `AdsType`, `UpdateProfileParamsMapper`, or shared profile model helpers into domain/shared layers.
 
-**Problem:** Both pages have tabs (Overview/Module/Reviews), accordion modules, lesson rows, review lists, instructor cards. Changes must be made in both places.
+P2 — Quality, theming, and tests
+- 11. Remove hardcoded color values and typography constants from feature widgets. Prefer `AppTheme`, theme extensions, and centralized tokens.
+- 12. Add targeted unit tests for Auth flows, Profile states, Courses state transitions, and core networking services. Start with `CourseDetailProvider`, `AuthProvider`, `StudentProfileProvider`, and `BaseRemoteDataSource` error handling.
+- 13. Add coverage for role-based UI behavior in profile screens: mentor vs student button text/action flows.
+- 14. Document app architecture decisions in `README.md`, `PROJECT_REVIEW.md`, and `new_job.md` to keep implementation intent synchronized with the code.
 
-**Fix:** Extract shared components into reusable widgets. Create a base `CourseContentView` that both pages use with feature flags (isEnrolled, canEdit, etc.).
-
-### 6. Fix cross-feature coupling
-
-**Files:**
-- `lib/features/hub/domain/usecases/change_password_usecase.dart` — hub depends on auth
-- `lib/features/auth/data/mappers/update_profile_params_mapper.dart` — auth depends on profile
-- `lib/features/profile/mentor/` — mentor depends on student entities
-
-**Fix:** Move shared entities to a common `lib/shared/` or `lib/global/domain/` layer. Use dependency injection to invert dependencies.
-
-### 7. Extract mock data from widget layer
-
-**Files with hardcoded data in widgets (not providers):**
-- `lib/features/social/presentation/pages/social_page.dart` — entire page is static
-- `lib/features/courses/presentation/pages/courses_page.dart` — course cards, instructor names, pricing
-- `lib/features/courses/presentation/widgets/instructor_profile_card.dart` — hardcoded "Michael Chen"
-- `lib/features/hub/presentation/widgets/mentor_greeting_section.dart` — hardcoded "Liza Rahman"
-- `lib/features/hub/presentation/widgets/mentor_metrics_grid.dart` — hardcoded "12" courses
-- `lib/features/hub/presentation/pages/payments_and_revenue_page.dart` — hardcoded ৳9640
-- `lib/features/hub/presentation/widgets/mentor_balance_banner.dart` — hardcoded ৳9640
-- `lib/features/hub/presentation/pages/ads_manager_page.dart` — hardcoded ads list
-- `lib/features/hub/presentation/pages/mentor_dashboard_page.dart` — hardcoded metrics
-- `lib/features/notifications/presentation/pages/notifications_page.dart` — hardcoded notifications
-- `lib/features/profile/student/presentation/widgets/skill_badges_row.dart` — hardcoded skills list
-
-**Fix:** Move data to providers/use cases. Widgets should receive data via constructors or providers, not hardcode it.
-
-### 8. Fix duplicate mock data in providers
-
-**Files:**
-- `course_detail_provider.dart` — `_mockCourse()`
-- `enrolled_course_provider.dart` — `_mockEnrolledCourse()` (nearly identical)
-
-**Fix:** Remove both mock methods. Handle API failure gracefully with error state rendering.
-
-### 9. Fix model classes defined in UI layer
-
-**File:** `lib/features/courses/presentation/pages/manage_module_page.dart` (lines 9–21)
-
-**Problem:** `Lesson` and `CourseModule` model classes defined inside a widget file instead of `domain/entities/`.
-
-**Fix:** Move to `lib/features/courses/domain/entities/`.
-
-### 10. Fix enum defined in UI layer
-
-**File:** `lib/features/hub/presentation/pages/ads_create_page.dart` (line 7)
-
-**Problem:** `AdsType` enum defined in a page file.
-
-**Fix:** Move to `lib/features/hub/domain/entities/` or relevant domain layer.
+P3 — Long-term polish and reliability
+- 15. Add asset optimization and caching for large image assets.
+- 16. Add structured logging and optional crash/error reporting hooks.
+- 17. Add PR pipeline steps for `format`, `analyze`, `test`, and a release build.
+- 18. Add repeatable environment profiles for dev/staging/prod with separate config values.
 
 ---
 
-## 🟢 P2 — Good to Fix
+## Immediate file-level cleanup targets
 
-### 11. Replace hardcoded colors with theme tokens
+P0 direct edits
+- `lib/features/courses/presentation/providers/course_detail_provider.dart` — remove `_mockCourse()` fallback and make error state explicit
+- `lib/features/courses/presentation/providers/enrolled_course_provider.dart` — remove `_mockEnrolledCourse()` fallback and make error state explicit
+- `lib/global/core/config/app_config.dart` — refactor to support configuration injection instead of hardcoded secrets
+- `lib/global/core/data/base_remote_data_source.dart` — ensure `AppConfig.baseUrl` is only used from injected configuration and map failures consistently
+- `lib/features/auth/data/services/google_sign_in_service.dart` — preserve current behavior but make `clientId`/`serverClientId` configurable via AppConfig and environment
+- `assets/pompts/` and `assets/prompts/` — remove duplicate/typo folder; keep only one canonical prompt template location
+- `assets/images/Vector.svg` — verify and delete if unused
+- `test/helpers/pump_app.dart` and `test/helpers/fake_profile_provider.dart` — delete obsolete test scaffolding if not referenced
 
-~145 occurrences across ~20 files. Most common problematic colors:
-- `0xFFEFEFF0` → should use `cs.outlineVariant` or theme border color
-- `0xFFF9F9F9` → should use `cs.surfaceContainerHighest`
-- `0xFFF5F5F5` → should use `cs.surfaceContainerHighest`
-- `0xFFEF4444`, `0xFFDC2626` → should use `cs.error`
-- `0xFF22C55E`, `0xFF10B981` → should use `cs.primary` or theme success color
-- `0xFFF59E0B`, `0xFFEAB308` → should use `cs.tertiary` or theme warning color
+P1 refactor hotspots
+- `lib/global/core/di/provider_setup.dart` — audit provider registration and remove duplicate or feature-local setups
+- `lib/global/core/routes/app_routes.dart` — verify route names and feature imports, especially profile and course navigation
+- `lib/features/profile/mentor/presentation/pages/mentor_profile_page.dart` — preserve UI consistency and role-based behavior
+- `lib/features/profile/student/presentation/widgets/completed_courses_list.dart` — support both student and mentor action buttons clearly
+- `lib/features/courses/presentation/pages/course_details_page.dart` and `enrolled_course_page.dart` — extract shared sections into reusable widgets
+- `lib/features/auth/data/mappers/update_profile_params_mapper.dart` — ensure mapping logic is decoupled from presentation models
 
-**Most affected files:**
-- `lib/features/hub/presentation/pages/hub_page.dart` (25+)
-- `lib/features/courses/presentation/pages/course_details_page.dart` (5+)
-- `lib/features/courses/presentation/pages/enrolled_course_page.dart` (5+)
-- `lib/features/profile/edit/presentation/profile_editing_page.dart` (10+)
-- `lib/features/hub/presentation/pages/payments_and_revenue_page.dart` (10+)
-- `lib/features/courses/presentation/pages/courses_page.dart` (6+)
-
-### 12. Fix duplicate constant in Images
-
-**File:** `lib/global/core/constants/images/images.dart` (lines 52–53)
-
-**Problem:** `language` and `languageIcon` both point to `'assets/images/course_icons/language_icon.svg'`.
-
-**Fix:** Remove one of the duplicate constants.
-
-### 13. Add basic test coverage
-
-Currently only 1 test file exists (`student_profile_page_test.dart`). 10+ features have zero tests.
-
-**Priority order for adding tests:**
-1. Auth (login, register, token refresh)
-2. Profile (student + mentor CRUD)
-3. Courses (list, details, enrollment)
-4. Services (token_service, auth_http_client)
-5. UI smoke tests for each page
-
-### 14. Align package name and app title
-
-**File:** `pubspec.yaml` (line 1: `name: edtech`) vs `main.dart` (line 33: `title: 'Eduverse'`)
-
-**Fix:** Either rename the package to `eduverse` or the app title to `EdTech`. Ensure consistency.
+P2 hygiene tasks
+- `lib/global/core/theme/app_theme.dart` — audit for missing theme tokens and add missing color/text styles
+- `lib/global/core/theme/theme_provider.dart` — ensure theme mode/state is centralized and consistent across the app
+- `lib/global/core/constants/images/images.dart` — deduplicate image constants and remove dead references
+- `lib/features/profile/edit/presentation/profile_editing_page.dart` — convert hardcoded colors/text into theme usage
+- `lib/features/hub/presentation/pages/hub_page.dart` — audit raw colors and unify with global theme
+- `lib/features/notifications/presentation/*` — add stateful error/empty states rather than silent stub behavior
 
 ---
 
-## 🔵 P3 — Nice to Have
+## Project structure notes
 
-### 15. Replace deprecated `flutter_lints`
+Current feature modules:
+- `lib/features/auth`
+- `lib/features/courses`
+- `lib/features/home`
+- `lib/features/hub`
+- `lib/features/notifications`
+- `lib/features/posts`
+- `lib/features/profile`
+- `lib/features/social`
+- `lib/features/splash`
 
-**File:** `pubspec.yaml` (line 32)
+Core layers:
+- `lib/global/core/config`
+- `lib/global/core/data`
+- `lib/global/core/routes`
+- `lib/global/core/theme`
+- `lib/global/core/services`
+- `lib/global/core/widgets`
 
-**Current:** `flutter_lints: ^6.0.0` (deprecated)
-
-**Fix:** Migrate to the recommended linting package for the current Flutter version.
-
-### 16. Hardcoded user-facing strings → constants
-
-Extract strings like phone hint `"01XXXXXXXXX"`, placeholders, error messages into a `strings.dart` or `.arb` file for future i18n.
-
-### 17. Dark mode pass
-
-Many pages handle dark mode inconsistently. Some use `isDark ? cs.surfaceContainerHighest : Colors.white` but others hardcode `Colors.white` without a dark alternative. Systematic dark mode audit needed.
-
-### 18. Remove `TextColor` constant class
-
-`TextColor` (`lib/global/core/constants/text/text_color.dart`) is used in ~30 files. In a theming system, colors should come from `Theme.of(context).colorScheme` or `Theme.of(context).textTheme`. Migrate these to theme tokens.
+This cleanup should preserve the existing architecture while tightening cross-feature boundaries and removing runtime fallback paths.
 
 ---
 
-## Backend Integration Roadmap
+## Recommended next moves
 
-### Phase 1: Foundation (P0 items)
-1. Delete dead files
-2. Remove mock fallback, add proper error states
-3. Set up environment-based config (`flutter_dotenv` / `--dart-define`)
-4. Fix/remove stub pages
+1. Start with `lib/global/core/config/app_config.dart` and `lib/global/core/data/base_remote_data_source.dart` to establish a clean backend config strategy.
+2. Remove the mock fallback behavior in course providers and validate UI failure flows.
+3. Delete duplicate assets and unused helpers.
+4. Add a small test suite covering provider states and AppConfig-based networking.
+5. Then move into shared domain extraction and theming cleanup.
 
-### Phase 2: Architecture (P1 items)
-5. Consolidate duplicate pages into shared components
-6. Fix cross-feature dependencies (move shared entities to `lib/shared/`)
-7. Move hardcoded data out of widgets into providers
-8. Fix misplaced models/enums
-
-### Phase 3: Polish (P2 items)
-9. Theme color audit — replace hardcoded colors with theme tokens
-10. Add tests for critical paths (auth, profile, courses)
-11. Fix code hygiene (duplicate constants, package naming)
-
-### Phase 4: Backend Integration
-12. Replace mock providers with real API calls
-13. Add loading/error/empty states for all data-dependent widgets
-14. Wire up pagination for lists (courses, notifications, reviews)
-15. Add pull-to-refresh everywhere
-16. Set up proper error handling with retry logic

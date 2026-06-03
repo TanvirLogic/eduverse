@@ -6,8 +6,17 @@ import '../../domain/entities/user_profile_entity.dart';
 /// Vertical list of completed courses from the API.
 class CompletedCoursesVerticalListView extends StatelessWidget {
   final List<ProfileCourse> courses;
+  final bool isMentorProfile;
+  final bool isOwnProfile;
+  final void Function(ProfileCourse course)? onActionPressed;
 
-  const CompletedCoursesVerticalListView({super.key, required this.courses});
+  const CompletedCoursesVerticalListView({
+    super.key,
+    required this.courses,
+    this.isMentorProfile = false,
+    this.isOwnProfile = false,
+    this.onActionPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -66,28 +75,83 @@ class CompletedCoursesVerticalListView extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF5FB),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: const Color(0xFFACCDEC),
-                    width: 0.5,
-                  ),
-                ),
-                child: Text(
-                  'Completed',
-                  style: TextStyle(
-                    color: TextColor.appColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+              isMentorProfile
+                  ? SizedBox(
+                      width: isOwnProfile ? 96 : 110,
+                      height: 30,
+                      child: isOwnProfile
+                          ? ElevatedButton(
+                              onPressed: onActionPressed == null
+                                  ? null
+                                  : () => onActionPressed!(item),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: TextColor.appColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 0,
+                                padding: EdgeInsets.zero,
+                              ),
+                              child: const Text(
+                                'Manage',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            )
+                          : DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF134BBF), Color(0xFF5B83FF)],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: onActionPressed == null
+                                      ? null
+                                      : () => onActionPressed!(item),
+                                  child: const Center(
+                                    child: Text(
+                                      'Enroll Now',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    )
+                  : Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF5FB),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFACCDEC),
+                          width: 0.5,
+                        ),
+                      ),
+                      child: Text(
+                        'Completed',
+                        style: TextStyle(
+                          color: TextColor.appColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
             ],
           ),
         );

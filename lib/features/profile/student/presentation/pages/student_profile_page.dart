@@ -3,6 +3,8 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import '../../../avatar/presentation/providers/avatar_upload_provider.dart';
 import '../../../avatar/presentation/widgets/avatar_options_bottom_sheet.dart';
 import '../../../avatar/presentation/widgets/custom_crop_screen.dart';
@@ -71,7 +73,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      provider.errorMessage!,
+                      ToastService.friendlyMessage(provider.errorMessage!),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
@@ -115,7 +117,7 @@ class _ProfileBody extends StatelessWidget {
     return Scaffold(
       appBar: const ProfileAppBar(),
       body: RefreshIndicator(
-        color: Theme.of(context).colorScheme.primary,
+        color: TextColor.appColor,
         onRefresh: () => context.read<StudentProfileProvider>().fetchProfile(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

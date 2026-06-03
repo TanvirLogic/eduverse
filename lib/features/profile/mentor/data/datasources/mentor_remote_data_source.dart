@@ -16,4 +16,13 @@ class MentorRemoteDataSource extends BaseRemoteDataSource {
     final data = extractData(response);
     return UserProfileModel.fromJson(data);
   }
+
+  /// Updates the authenticated mentor's profile.
+  Future<UserProfileModel> updateProfile(
+    Map<String, dynamic> profileData,
+  ) async {
+    final response = await put('profile/update', body: profileData);
+    final data = extractData(response);
+    return UserProfileModel.fromJson(data);
+  }
 }

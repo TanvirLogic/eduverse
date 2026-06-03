@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:edtech/global/core/services/toast_service.dart';
 import '../../../../global/core/constants/text/text_color.dart';
 import '../../../../global/core/widgets/auth_button.dart';
 import '../../mentor/presentation/providers/mentor_profile_provider.dart';
@@ -287,28 +288,33 @@ class _EditProfilePageState extends State<EditProfilePage> {
       }(),
     );
 
-    await provider.updateProfile(params);
+    // Detect role to route to the correct data layer
+    final isMentor =
+        context.read<MentorProfileProvider>().profile?.role == 'MENTOR' ||
+        context.read<StudentProfileProvider>().profile?.role == 'MENTOR';
 
-    if (provider.isSuccess && mounted) {
-      if (provider.updatedProfile != null) {
-        // Merge sent values over API response — API may omit cleared fields
-        // and copyWith's ?? operator would keep stale values.
-        final merged = provider.updatedProfile!.copyWith(
-          name: name,
-          username: username,
-          phone: phone,
-          profession: _professionController.text.trim(),
-          bio: _bioController.text.trim(),
-          country: country,
-        );
-        final role = merged.role;
-        if (role == 'MENTOR') {
-          context.read<MentorProfileProvider>().refreshProfile(merged);
-        } else {
+    if (isMentor) {
+      await context.read<MentorProfileProvider>().updateProfile(params);
+      if (mounted) Navigator.maybePop(context);
+    } else {
+      await provider.updateProfile(params);
+
+      if (provider.isSuccess && mounted) {
+        if (provider.updatedProfile != null) {
+          // Merge sent values over API response — API may omit cleared fields
+          // and copyWith's ?? operator would keep stale values.
+          final merged = provider.updatedProfile!.copyWith(
+            name: name,
+            username: username,
+            phone: phone,
+            profession: _professionController.text.trim(),
+            bio: _bioController.text.trim(),
+            country: country,
+          );
           context.read<StudentProfileProvider>().refreshProfile(merged);
         }
+        Navigator.maybePop(context);
       }
-      Navigator.maybePop(context);
     }
   }
 
@@ -521,7 +527,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Text(
-                      provider.errorMessage!,
+                      ToastService.friendlyMessage(provider.errorMessage!),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                         fontSize: 13,
