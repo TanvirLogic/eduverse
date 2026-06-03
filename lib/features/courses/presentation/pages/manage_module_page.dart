@@ -259,7 +259,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
             color: isDark ? cs.surfaceContainerLow : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: cs.outlineVariant,
+              color: const Color(0xFFEFEFF0),
             ),
           ),
           child: Column(
@@ -340,7 +340,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
                           color: cs.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: cs.outlineVariant,
+                            color: const Color(0xFFEFEFF0),
                           ),
                         ),
                         child: Row(

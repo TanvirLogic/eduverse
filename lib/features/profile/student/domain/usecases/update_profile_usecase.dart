@@ -15,7 +15,7 @@ class UpdateProfileParams {
   final String? bio;
   final String? country;
   final String? phone;
-  final String? gender;
+  final int? gender;
   final List<SocialLinkParam>? socialLinks;
 
   const UpdateProfileParams({

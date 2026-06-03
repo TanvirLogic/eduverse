@@ -3,10 +3,12 @@ import 'package:edtech/features/profile/mentor/presentation/providers/mentor_pro
 import 'package:edtech/features/profile/student/domain/entities/user_profile_entity.dart';
 import 'package:edtech/features/profile/student/presentation/providers/student_profile_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:edtech/global/core/constants/images/images.dart';
 import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/theme/theme_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 class HubPage extends StatefulWidget {
@@ -105,11 +107,12 @@ class _HubPageState extends State<HubPage> {
             const SizedBox(height: 16),
             _SettingsGroupCard(
               title: 'General Settings',
+              backgroundColor: isDark ? cs.surfaceContainerLow : Colors.white,
               cs: cs,
               isDark: isDark,
               children: [
                 _MenuRowTile(
-                  icon: Icons.person_outline_rounded,
+                  iconAsset: Images.hubProfileDetails,
                   label: 'Profile Details',
                   onTap: () => AppRoutes.navigateToProfile(
                     context,
@@ -117,54 +120,60 @@ class _HubPageState extends State<HubPage> {
                   ),
                   cs: cs,
                   isDark: isDark,
+                  isGeneral: true,
                 ),
                 _MenuRowTile(
-  icon: Icons.lock_open_outlined,
-  label: 'Password & Security',
-  onTap: () => Navigator.pushNamed(context, AppRoutes.passwordAndSecurity),
-  cs: cs,
-  isDark: isDark,
-),
+                  iconAsset: Images.hubPasswordSecurity,
+                  label: 'Password & Security',
+                  onTap: () => Navigator.pushNamed(context, AppRoutes.passwordAndSecurity),
+                  cs: cs,
+                  isDark: isDark,
+                  isGeneral: true,
+                ),
               ],
             ),
             const SizedBox(height: 16),
             _SettingsGroupCard(
               title: 'Payment & Activity',
+              backgroundColor: isDark ? cs.surfaceContainerLow : Colors.white,
               cs: cs,
               isDark: isDark,
               children: [
-                _MenuRowTile(icon: Icons.grid_view_rounded, label: 'Mentor Dashboard', onTap: () => Navigator.pushNamed(context, AppRoutes.mentorDashboard), cs: cs, isDark: isDark),
-                _MenuRowTile(icon: Icons.account_balance_wallet_outlined, label: 'Transactions & Revenue', onTap: () => Navigator.pushNamed(context, AppRoutes.paymentsAndRevenue), cs: cs, isDark: isDark),
-                _MenuRowTile(icon: Icons.campaign_outlined, label: 'Ad Account', onTap: () => Navigator.pushNamed(context, AppRoutes.adsManager), cs: cs, isDark: isDark),
+                _MenuRowTile(icon: Icons.grid_view_rounded, label: 'Mentor Dashboard', onTap: () => Navigator.pushNamed(context, AppRoutes.mentorDashboard), cs: cs, isDark: isDark, isGeneral: true),
+                _MenuRowTile(iconAsset: Images.hubTransaction, label: 'Transactions & Revenue', onTap: () => Navigator.pushNamed(context, AppRoutes.paymentsAndRevenue), cs: cs, isDark: isDark, isGeneral: true),
+                _MenuRowTile(iconAsset: Images.hubAdAccount, label: 'Ad Account', onTap: () => Navigator.pushNamed(context, AppRoutes.adsManager), cs: cs, isDark: isDark, isGeneral: true),
               ],
             ),
             const SizedBox(height: 16),
             _SettingsGroupCard(
               title: 'Personalise',
+              backgroundColor: isDark ? cs.surfaceContainerLow : Colors.white,
               cs: cs,
               isDark: isDark,
               children: [
                 _ToggleRowTile(
-                  icon: Icons.dark_mode_outlined,
+                  iconAsset: Images.hubDarkMode,
                   label: 'Dark Mode',
                   value: context.watch<ThemeProvider>().isDarkMode,
                   onChanged: (_) => context.read<ThemeProvider>().toggleTheme(),
                   cs: cs,
                   isDark: isDark,
+                  isGeneral: true,
                 ),
-                _ToggleRowTile(icon: Icons.notifications_none_rounded, label: 'Notification', value: true, cs: cs, isDark: isDark),
-                _ToggleRowTile(icon: Icons.mail_outline_rounded, label: 'Email Notification', value: false, cs: cs, isDark: isDark),
+                _ToggleRowTile(iconAsset: Images.hubNotification, label: 'Notification', value: true, cs: cs, isDark: isDark, isGeneral: true),
+                _ToggleRowTile(icon: Icons.email_outlined, label: 'Email Notification', value: false, cs: cs, isDark: isDark, isGeneral: true),
               ],
             ),
             const SizedBox(height: 16),
             _SettingsGroupCard(
               title: 'Links',
+              backgroundColor: isDark ? cs.surfaceContainerLow : Colors.white,
               cs: cs,
               isDark: isDark,
               children: [
-                _MenuRowTile(icon: Icons.help_outline_rounded, label: 'Terms & Policy', cs: cs, isDark: isDark),
-                _MenuRowTile(icon: Icons.headset_mic_outlined, label: 'Help Center', cs: cs, isDark: isDark),
-                _MenuRowTile(icon: Icons.phone_android_rounded, label: 'App Version', trailingText: 'v 2.37.0', cs: cs, isDark: isDark),
+                _MenuRowTile(icon: Icons.help_outline_rounded, label: 'Terms & Policy', cs: cs, isDark: isDark, isGeneral: true),
+                _MenuRowTile(icon: Icons.headset_mic_outlined, label: 'Help Center', cs: cs, isDark: isDark, isGeneral: true),
+                _MenuRowTile(icon: Icons.phone_android_rounded, label: 'App Version', trailingText: 'v 2.37.0', cs: cs, isDark: isDark, isGeneral: true),
               ],
             ),
             const SizedBox(height: 32),
@@ -220,7 +229,6 @@ class _HubHeader extends StatelessWidget {
                 Text(
                   name,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
                     fontSize: 20,
                     color: isDark ? Colors.white : TextColor.primaryTextColor,
                   ),
@@ -254,30 +262,32 @@ class _SettingsGroupCard extends StatelessWidget {
   final List<Widget> children;
   final ColorScheme cs;
   final bool isDark;
+  final Color? backgroundColor;
 
   const _SettingsGroupCard({
     required this.title,
     required this.children,
     required this.cs,
     required this.isDark,
+    this.backgroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
       decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerLow : Colors.white,
+        color: backgroundColor ?? cs.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
+            padding: const EdgeInsets.only(left: 16, bottom: 12),
             child: Text(
               title,
               style: TextStyle(
@@ -301,43 +311,122 @@ class _SettingsGroupCard extends StatelessWidget {
 }
 
 class _MenuRowTile extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  final String? iconAsset;
   final String label;
   final String? trailingText;
   final VoidCallback? onTap;
   final ColorScheme cs;
   final bool isDark;
+  final bool isGeneral;
 
   const _MenuRowTile({
-    required this.icon,
+    this.icon,
+    this.iconAsset,
     required this.label,
     this.trailingText,
     this.onTap,
     required this.cs,
     required this.isDark,
+    this.isGeneral = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final iconWidget = iconAsset != null
+        ? SvgPicture.asset(
+            iconAsset!,
+            width: 20,
+            height: 20,
+            colorFilter: ColorFilter.mode(
+              isDark ? Colors.white : cs.onSurface,
+              BlendMode.srcIn,
+            ),
+          )
+        : Icon(icon, size: 20, color: cs.onSurface.withValues(alpha: 0.6));
+
+    if (isGeneral) {
+      return InkWell(
+        onTap: onTap ?? () {},
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          width: 313,
+          height: 56,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(child: iconWidget),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.white : TextColor.primaryTextColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (trailingText != null)
+                Text(
+                  trailingText!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurface.withValues(alpha: 0.6),
+                    fontWeight: FontWeight.w500,
+                  ),
+                )
+              else
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: cs.onSurface.withValues(alpha: 0.4),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return InkWell(
       onTap: onTap ?? () {},
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
+          color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: cs.onSurface.withValues(alpha: 0.6)),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
+                shape: BoxShape.circle,
+              ),
+              child: Center(child: iconWidget),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 label,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w500,
                   color: isDark ? Colors.white : TextColor.primaryTextColor,
                 ),
               ),
@@ -365,20 +454,24 @@ class _MenuRowTile extends StatelessWidget {
 }
 
 class _ToggleRowTile extends StatefulWidget {
-  final IconData icon;
+  final String? iconAsset;
+  final IconData? icon;
   final String label;
   final bool? value;
   final ValueChanged<bool>? onChanged;
   final ColorScheme cs;
   final bool isDark;
+  final bool isGeneral;
 
   const _ToggleRowTile({
-    required this.icon,
+    this.iconAsset,
+    this.icon,
     required this.label,
     this.value,
     this.onChanged,
     required this.cs,
     required this.isDark,
+    this.isGeneral = false,
   });
 
   @override
@@ -398,22 +491,92 @@ class _ToggleRowTileState extends State<_ToggleRowTile> {
 
   @override
   Widget build(BuildContext context) {
+    final iconWidget = widget.iconAsset != null
+        ? SvgPicture.asset(
+            widget.iconAsset!,
+            width: 20,
+            height: 20,
+            colorFilter: ColorFilter.mode(
+              widget.isDark ? Colors.white : widget.cs.onSurface,
+              BlendMode.srcIn,
+            ),
+          )
+        : Icon(widget.icon, size: 20, color: widget.cs.onSurface.withValues(alpha: 0.6));
+
+    if (widget.isGeneral) {
+      return Container(
+        width: 313,
+        height: 56,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: widget.isDark ? widget.cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: widget.isDark ? widget.cs.outlineVariant : const Color(0xFFEFEFF0)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: widget.isDark ? widget.cs.outlineVariant : const Color(0xFFEFEFF0),
+                shape: BoxShape.circle,
+              ),
+              child: Center(child: iconWidget),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: widget.isDark ? Colors.white : TextColor.primaryTextColor,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Transform.scale(
+              scale: 0.85,
+              child: Switch.adaptive(
+                value: _effectiveValue,
+                activeColor: TextColor.appColor,
+                activeTrackColor: TextColor.appColor.withValues(alpha: 0.2),
+                onChanged: (value) {
+                  widget.onChanged?.call(value);
+                  if (widget.onChanged == null) {
+                    setState(() => _toggle = value);
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: widget.cs.surfaceContainerHighest,
+        color: widget.isDark ? widget.cs.surfaceContainerHighest : const Color(0xFFF5F5F5),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          Icon(widget.icon, size: 22, color: widget.cs.onSurface.withValues(alpha: 0.6)),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: widget.isDark ? widget.cs.outlineVariant : const Color(0xFFEFEFF0),
+              shape: BoxShape.circle,
+            ),
+            child: Center(child: iconWidget),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Text(
               widget.label,
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w500,
                 color: widget.isDark ? Colors.white : TextColor.primaryTextColor,
               ),
             ),
@@ -451,8 +614,8 @@ class _LogoutButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
-        backgroundColor: const Color(0xFFFEF2F2),
-        side: const BorderSide(color: Color(0xFFFEE2E2)),
+        backgroundColor: isDark ? const Color(0xFFDC2626).withValues(alpha: 0.15) : const Color(0xFFFEF2F2),
+        side: BorderSide(color: isDark ? const Color(0xFFDC2626).withValues(alpha: 0.3) : const Color(0xFFFEE2E2)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(28),
         ),

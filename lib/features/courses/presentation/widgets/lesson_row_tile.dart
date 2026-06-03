@@ -1,51 +1,106 @@
 import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 
-class LessonRowTile extends StatelessWidget {
+class LessonRow extends StatelessWidget {
   final String title;
   final String duration;
-  final bool isLocked;
   final bool isActive;
   final bool isDark;
+  final bool isEnrolled;
   final VoidCallback onTap;
 
-  const LessonRowTile({
+  const LessonRow({
     super.key,
     required this.title,
     required this.duration,
-    required this.isLocked,
     required this.isActive,
     required this.isDark,
+    this.isEnrolled = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final activeColor = isActive ? TextColor.appColor : null;
+
+    if (isActive) {
+      return Container(
+        height: 56,
+        decoration: BoxDecoration(
+          color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    size: 18,
+                    color: TextColor.appColor,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: TextColor.appColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  duration,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: TextColor.appColor.withValues(alpha: 0.7),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: TextColor.appColor.withValues(alpha: 0.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
+      height: 56,
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
+        color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: cs.outlineVariant,
-        ),
       ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: cs.outlineVariant,
+                backgroundColor: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
                 child: Icon(
-                  isLocked ? Icons.lock_outline_rounded : Icons.play_arrow_rounded,
+                  isEnrolled ? Icons.play_arrow_rounded : Icons.lock_outline_rounded,
                   size: 18,
-                  color: cs.onSurface.withValues(alpha: 0.5),
+                  color: cs.onSurface.withValues(alpha: 0.4),
                 ),
               ),
               const SizedBox(width: 12),
@@ -56,8 +111,7 @@ class LessonRowTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: activeColor ?? (isDark ? Colors.white : TextColor.primaryTextColor),
+                    color: cs.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -66,8 +120,8 @@ class LessonRowTile extends StatelessWidget {
                 duration,
                 style: TextStyle(
                   fontSize: 13,
-                  color: activeColor ?? (isDark ? Colors.white.withValues(alpha: 0.7) : cs.onSurface.withValues(alpha: 0.6)),
                   fontWeight: FontWeight.w500,
+                  color: cs.onSurface.withValues(alpha: 0.4),
                 ),
               ),
             ],

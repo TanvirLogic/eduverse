@@ -3,6 +3,7 @@ import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/routes/app_routes.dart';
 import 'package:edtech/global/core/widgets/app_back_button.dart';
 import 'package:edtech/global/core/widgets/auth_button.dart';
+import 'package:edtech/global/core/widgets/shimmer_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/entities/course_entity.dart';
@@ -23,13 +24,27 @@ class CourseDetailsPage extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) => CourseDetailProvider(
         getCourseDetailsUseCase: context.read<GetCourseDetailsUseCase>(),
-      )..loadCourse('1'),
+      ),
       child: _CourseDetailsBody(),
     );
   }
 }
 
-class _CourseDetailsBody extends StatelessWidget {
+class _CourseDetailsBody extends StatefulWidget {
+  @override
+  State<_CourseDetailsBody> createState() => _CourseDetailsBodyState();
+}
+
+class _CourseDetailsBodyState extends State<_CourseDetailsBody> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CourseDetailProvider>().loadCourse('1');
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -39,7 +54,12 @@ class _CourseDetailsBody extends StatelessWidget {
     return Consumer<CourseDetailProvider>(
       builder: (context, provider, _) {
         final course = provider.course;
-        if (course == null) return const SizedBox.shrink();
+        if (course == null) {
+          return Scaffold(
+            appBar: _buildAppBar(context, cs, isDark),
+            body: const _CourseDetailsSkeleton(),
+          );
+        }
 
         return Scaffold(
           appBar: _buildAppBar(context, cs, isDark),
@@ -192,7 +212,7 @@ class _CourseTabContentViewState extends State<_CourseTabContentView> {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isSelected ? TextColor.appColor : cs.outlineVariant,
+                        color: isSelected ? TextColor.appColor : const Color(0xFFEFEFF0),
                         width: isSelected ? 2.5 : 1.0,
                       ),
                     ),
@@ -201,7 +221,6 @@ class _CourseTabContentViewState extends State<_CourseTabContentView> {
                     _tabs[index],
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: isSelected ? TextColor.appColor : (isDark ? Colors.white.withValues(alpha: 0.6) : TextColor.primaryTextColor),
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 15,
                     ),
                   ),
@@ -298,80 +317,189 @@ class _NativeModuleTabViewState extends State<_NativeModuleTabView> {
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
+            color: isDark ? cs.surfaceContainerLow : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: cs.outlineVariant,
+              color: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
             ),
           ),
-          child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              initiallyExpanded: index == 0,
-              onExpansionChanged: (expanded) {
-                setState(() {
-                  if (expanded) {
-                    _expandedModules.add(index);
-                  } else {
-                    _expandedModules.remove(index);
-                  }
-                });
-              },
-              tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              trailing: Icon(
-                isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                color: cs.onSurface,
-                size: 24,
-              ),
-              title: Text(
-                module.title,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      color: cs.onSurface,
-                    ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  module.lessonsCount,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface.withValues(alpha: 0.6),
-                    fontWeight: FontWeight.w500,
+          child: Column(
+            children: [
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    if (isExpanded) {
+                      _expandedModules.remove(index);
+                    } else {
+                      _expandedModules.add(index);
+                    }
+                  });
+                },
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              module.title,
+                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                    color: cs.onSurface,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              module.lessonsCount,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: cs.onSurface.withValues(alpha: 0.6),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                        color: cs.onSurface,
+                        size: 24,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              children: [
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: module.lessons.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, lessonIndex) {
-                    final lesson = module.lessons[lessonIndex];
-                    final isActive = _activeLessonTitle == lesson.title;
+              if (isExpanded) ...[
+                Divider(
+                  height: 1,
+                  color: const Color(0xFFEFEFF0),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    children: List.generate(module.lessons.length, (lessonIndex) {
+                      final lesson = module.lessons[lessonIndex];
+                      final isActive = _activeLessonTitle == lesson.title;
 
-                    return LessonRowTile(
-                      title: lesson.title,
-                      duration: lesson.duration,
-                      isLocked: lesson.isLocked,
-                      isActive: isActive,
-                      isDark: isDark,
-                      onTap: () {
-                        if (!lesson.isLocked) {
-                          setState(() => _activeLessonTitle = lesson.title);
-                        }
-                      },
-                    );
-                  },
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: LessonRow(
+                          title: lesson.title,
+                          duration: lesson.duration,
+                          isActive: isActive,
+                          isDark: isDark,
+                          onTap: () {
+                            if (!lesson.isLocked) {
+                              setState(() => _activeLessonTitle = lesson.title);
+                            }
+                          },
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
         );
       }),
+    );
+  }
+}
+
+class _CourseDetailsSkeleton extends StatelessWidget {
+  const _CourseDetailsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+            physics: const NeverScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ShimmerWidget(width: double.infinity, height: 184, borderRadius: 16),
+                const SizedBox(height: 16),
+                const ShimmerWidget(width: 240, height: 22, borderRadius: 4),
+                const SizedBox(height: 8),
+                const ShimmerWidget(width: double.infinity, height: 14, borderRadius: 4),
+                const SizedBox(height: 4),
+                const ShimmerWidget(width: 180, height: 14, borderRadius: 4),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    ShimmerWidget(width: 80, height: 14, borderRadius: 4),
+                    const SizedBox(width: 24),
+                    ShimmerWidget(width: 90, height: 14, borderRadius: 4),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: List.generate(3, (i) => Expanded(
+                    child: Column(
+                      children: [
+                        ShimmerWidget(width: 60, height: 14, borderRadius: 4),
+                        const SizedBox(height: 8),
+                        Container(height: 2, color: cs.surfaceContainerHighest),
+                      ],
+                    ),
+                  )),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    ShimmerWidget(width: 60, height: 60, borderRadius: 30),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ShimmerWidget(width: 120, height: 16, borderRadius: 4),
+                        const SizedBox(height: 4),
+                        ShimmerWidget(width: 80, height: 12, borderRadius: 4),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                ShimmerWidget(width: double.infinity, height: 14, borderRadius: 4),
+                const SizedBox(height: 4),
+                ShimmerWidget(width: double.infinity, height: 14, borderRadius: 4),
+                const SizedBox(height: 4),
+                ShimmerWidget(width: 140, height: 14, borderRadius: 4),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+            child: Row(
+              children: [
+                const ShimmerWidget(width: 100, height: 42, borderRadius: 30),
+                const SizedBox(width: 8),
+                const Expanded(child: ShimmerWidget(width: double.infinity, height: 54, borderRadius: 30)),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

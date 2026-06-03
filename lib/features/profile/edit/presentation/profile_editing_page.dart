@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../../global/core/constants/text/text_color.dart';
 import '../../../../global/core/widgets/auth_button.dart';
 import '../../mentor/presentation/providers/mentor_profile_provider.dart';
+import '../../student/domain/entities/user_profile_entity.dart';
 import '../../student/domain/usecases/update_profile_usecase.dart';
 import '../../student/presentation/providers/edit_profile_provider.dart';
 import '../../student/presentation/providers/student_profile_provider.dart';
@@ -110,8 +112,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   // 3. Gender state
   String? _selectedGender; // "Male" or "Female" — stored as label for dropdown
 
-  // 4. Username validation error (red sms)
+  // 4. Validation error states
+  String? _nameError;
   String? _usernameError;
+  String? _phoneError;
+  String? _professionError;
+  String? _countryError;
 
   // 5. Pre-fill flag
   bool _initialized = false;
@@ -126,9 +132,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   void _initControllers() {
-    final profile =
-        context.read<StudentProfileProvider>().profile ??
-        context.read<MentorProfileProvider>().profile;
+    // Role-aware profile lookup: if the student provider has a STUDENT-role
+    // profile, use it; otherwise fall back to the mentor provider to avoid
+    // picking up stale data from the other provider.
+    final studentProfile = context.read<StudentProfileProvider>().profile;
+    UserProfileEntity? profile;
+    if (studentProfile?.role == 'STUDENT') {
+      profile = studentProfile;
+    } else {
+      profile =
+          context.read<MentorProfileProvider>().profile ?? studentProfile;
+    }
 
     _nameController = TextEditingController(text: profile?.name ?? '');
     _usernameController = TextEditingController(text: profile?.username ?? '');
@@ -195,30 +209,76 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Future<void> _saveProfileData() async {
     final provider = context.read<EditProfileProvider>();
 
+    // Validate all fields before save
+    final name = _nameController.text.trim();
+    final username = _usernameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final country = _countryController.text.trim();
+    final profession = _professionController.text.trim();
+
+    bool hasError = false;
+
+    if (name.isEmpty) {
+      _nameError = "Full name is required";
+      hasError = true;
+    } else if (name.split(' ').length < 2) {
+      _nameError = "Please enter at least two names";
+      hasError = true;
+    } else {
+      _nameError = null;
+    }
+
+    if (username.isEmpty) {
+      _usernameError = "Username is required";
+      hasError = true;
+    } else if (username.length < 3) {
+      _usernameError = "Username must be at least 3 characters";
+      hasError = true;
+    } else if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(username)) {
+      _usernameError =
+          "Special characters like @, -, etc. are not allowed";
+      hasError = true;
+    } else {
+      _usernameError = null;
+    }
+
+    if (country.isEmpty) {
+      _countryError = "Country is required";
+      hasError = true;
+    } else {
+      _countryError = null;
+    }
+
+    if (phone.isNotEmpty &&
+        !RegExp(r'^01[3-9]\d{8}$').hasMatch(phone)) {
+      _phoneError = "Enter a valid 11-digit Bangladeshi number";
+      hasError = true;
+    } else {
+      _phoneError = null;
+    }
+
+    if (profession.isNotEmpty && profession.length < 2) {
+      _professionError = "Profession must be at least 2 characters";
+      hasError = true;
+    } else {
+      _professionError = null;
+    }
+
+    if (hasError) {
+      setState(() {});
+      return;
+    }
+
     final params = UpdateProfileParams(
-      name: _nameController.text.trim().isNotEmpty
-          ? _nameController.text.trim()
-          : null,
-      username: _usernameController.text.trim().isNotEmpty
-          ? _usernameController.text.trim()
-          : null,
-      phone: _phoneController.text.trim().isNotEmpty
-          ? _phoneController.text.trim()
-          : null,
-      dob: _dobController.text.trim().isNotEmpty
-          ? _dobController.text.trim()
-          : null,
-      profession: _professionController.text.trim().isNotEmpty
-          ? _professionController.text.trim()
-          : null,
-      bio: _bioController.text.trim().isNotEmpty
-          ? _bioController.text.trim()
-          : null,
-      country: _countryController.text.trim().isNotEmpty
-          ? _countryController.text.trim()
-          : null,
+      name: name,
+      username: username,
+      phone: _phoneController.text.trim(),
+      dob: _dobController.text.trim(),
+      profession: _professionController.text.trim(),
+      bio: _bioController.text.trim(),
+      country: _countryController.text.trim(),
       gender: _selectedGender != null
-          ? (_selectedGender == 'Male' ? '1' : '0')
+          ? (_selectedGender == 'Male' ? 1 : 0)
           : null,
       socialLinks: () {
         final links = _socialLinks
@@ -230,20 +290,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
             })
             .where((link) => link.platform.isNotEmpty || link.url.isNotEmpty)
             .toList();
-        return links.isEmpty ? null : links;
+        return links; // always send, even empty, so API clears them
       }(),
     );
 
     await provider.updateProfile(params);
 
     if (provider.isSuccess && mounted) {
-      // Sync the updated profile back to StudentProfileProvider so the next
-      // time this edit page is opened it pre-fills from fresh data (including
-      // any removed social links).
       if (provider.updatedProfile != null) {
-        context.read<StudentProfileProvider>().refreshProfile(
-          provider.updatedProfile!,
+        // Merge sent values over API response — API may omit cleared fields
+        // and copyWith's ?? operator would keep stale values.
+        final merged = provider.updatedProfile!.copyWith(
+          name: name,
+          username: username,
+          phone: phone,
+          profession: _professionController.text.trim(),
+          bio: _bioController.text.trim(),
+          country: country,
         );
+        final role = merged.role;
+        if (role == 'MENTOR') {
+          context.read<MentorProfileProvider>().refreshProfile(merged);
+        } else {
+          context.read<StudentProfileProvider>().refreshProfile(merged);
+        }
       }
       Navigator.maybePop(context);
     }
@@ -283,6 +353,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 InputFieldModule(
                   label: "Full name",
                   controller: _nameController,
+                  errorText: _nameError,
+                  onChanged: (value) {
+                    setState(() {
+                      if (value.trim().isEmpty) {
+                        _nameError = null;
+                      } else if (value.trim().split(' ').length < 2) {
+                        _nameError = "Please enter at least two names";
+                      } else {
+                        _nameError = null;
+                      }
+                    });
+                    if (value.isNotEmpty) {
+                      final words = value.split(' ');
+                      final capitalized = words.map((w) {
+                        if (w.isEmpty) return w;
+                        if (w.length == 1) return w.toUpperCase();
+                        return w[0].toUpperCase() + w.substring(1);
+                      }).join(' ');
+                      if (_nameController.text != capitalized) {
+                        _nameController.value = TextEditingValue(
+                          text: capitalized,
+                          selection: _nameController.selection,
+                        );
+                      }
+                    }
+                  },
                 ),
                 const SizedBox(height: 20),
                 InputFieldModule(
@@ -293,7 +389,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     setState(() {
                       if (value.isEmpty) {
                         _usernameError = null;
-                      } else if (!RegExp(r'^[a-zA-Z0-9]*$').hasMatch(value)) {
+                      } else if (value.length < 3) {
+                        _usernameError =
+                            "Username must be at least 3 characters";
+                      } else if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(value)) {
                         _usernameError =
                             "Special characters like @, -, etc. are not allowed";
                       } else {
@@ -306,12 +405,59 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 InputFieldModule(
                   label: "Country",
                   controller: _countryController,
+                  errorText: _countryError,
                 ),
                 const SizedBox(height: 20),
                 InputFieldModule(
                   label: "Phone Number",
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
+                  errorText: _phoneError,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(11),
+                  ],
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          "+88",
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 24,
+                          child: VerticalDivider(
+                            thickness: 1,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      if (value.trim().isEmpty) {
+                        _phoneError = null;
+                      } else if (!RegExp(r'^01[3-9]\d{8}$').hasMatch(
+                        value.trim(),
+                      )) {
+                        _phoneError =
+                            "Enter a valid 11-digit Bangladeshi number";
+                      } else {
+                        _phoneError = null;
+                      }
+                    });
+                  },
                 ),
                 const SizedBox(height: 20),
                 _DateOfBirthField(
@@ -322,6 +468,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 InputFieldModule(
                   label: "Profession",
                   controller: _professionController,
+                  errorText: _professionError,
+                  onChanged: (value) {
+                    setState(() {
+                      if (value.trim().isEmpty) {
+                        _professionError = null;
+                      } else if (value.trim().length < 2) {
+                        _professionError =
+                            "Profession must be at least 2 characters";
+                      } else {
+                        _professionError = null;
+                      }
+                    });
+                  },
                 ),
                 const SizedBox(height: 20),
                 GenderSelectModule(
@@ -475,11 +634,11 @@ class _DateOfBirthField extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: BorderSide(color: cs.outlineVariant, width: 1),
+              borderSide: BorderSide(color: const Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: BorderSide(color: cs.primary, width: 2),
+              borderSide: BorderSide(color: TextColor.appColor, width: 2),
             ),
           ),
         ),
@@ -539,6 +698,7 @@ class InputFieldModule extends StatelessWidget {
   final String? helperText;
   final String? errorText;
   final ValueChanged<String>? onChanged;
+  final Widget? prefixIcon;
 
   const InputFieldModule({
     super.key,
@@ -549,6 +709,7 @@ class InputFieldModule extends StatelessWidget {
     this.helperText,
     this.errorText,
     this.onChanged,
+    this.prefixIcon,
   });
 
   @override
@@ -571,6 +732,7 @@ class InputFieldModule extends StatelessWidget {
           ),
           decoration: InputDecoration(
             filled: true,
+            prefixIcon: prefixIcon,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 20,
               vertical: 16,
@@ -591,11 +753,11 @@ class InputFieldModule extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: BorderSide(color: cs.outlineVariant, width: 1),
+              borderSide: BorderSide(color: const Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
-              borderSide: BorderSide(color: cs.primary, width: 2),
+              borderSide: BorderSide(color: TextColor.appColor, width: 2),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
@@ -637,30 +799,30 @@ class GenderSelectModule extends StatelessWidget {
           decoration: BoxDecoration(
             color: inputFill,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: cs.outlineVariant, width: 1),
+            border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
           ),
           child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: selectedGender,
-              isExpanded: true,
-              hint: Text(
-                "Select gender",
+              child: DropdownButton<String>(
+                value: selectedGender,
+                isExpanded: true,
+                hint: Text(
+                  "Select gender",
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                items: const [
+                  DropdownMenuItem(value: "Male", child: Text("Male")),
+                  DropdownMenuItem(value: "Female", child: Text("Female")),
+                ],
+                onChanged: onChanged,
                 style: TextStyle(
                   fontSize: 14,
-                  color: cs.onSurface.withValues(alpha: 0.5),
-                  fontWeight: FontWeight.w400,
+                  color: TextColor.primaryTextColor,
+                  fontWeight: FontWeight.w500,
                 ),
-              ),
-              items: const [
-                DropdownMenuItem(value: "Male", child: Text("Male")),
-                DropdownMenuItem(value: "Female", child: Text("Female")),
-              ],
-              onChanged: onChanged,
-              style: TextStyle(
-                fontSize: 14,
-                color: cs.onSurface,
-                fontWeight: FontWeight.w500,
-              ),
               icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
                 color: cs.onSurface.withValues(alpha: 0.6),
@@ -762,14 +924,14 @@ class _BioFieldModuleState extends State<BioFieldModule> {
             counterText: "",
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.outlineVariant, width: 1),
+              borderSide: BorderSide(color: const Color(0xFFEFEFF0), width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
                 color: count >= max
                     ? const Color(0xFFEF4444)
-                    : cs.primary,
+                    : TextColor.appColor,
                 width: 1.5,
               ),
             ),

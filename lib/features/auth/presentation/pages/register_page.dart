@@ -1,5 +1,6 @@
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../global/core/routes/app_routes.dart';
@@ -204,6 +205,9 @@ class _RegistrationFormState extends State<_RegistrationForm> {
             }
             if (value.length < 3) {
               return 'Username must be at least 3 characters';
+            }
+            if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(value)) {
+              return 'Special characters like @, -, etc. are not allowed';
             }
             return null;
           },

@@ -78,8 +78,23 @@ class MentorProfileProvider extends ChangeNotifier {
   }
 
   /// Update the cached profile with fresh data after a successful edit.
+  ///
+  /// Uses [copyWith] to preserve fields the edit/upload APIs may not return
+  /// (e.g. [videos], [courses], [socialPlatforms], [id], [email], [role]).
   void refreshProfile(UserProfileEntity updatedProfile) {
-    _profile = updatedProfile;
+    _profile = (_profile ?? updatedProfile).copyWith(
+      name: updatedProfile.name,
+      username: updatedProfile.username,
+      phone: updatedProfile.phone,
+      dob: updatedProfile.dob,
+      profession: updatedProfile.profession,
+      bio: updatedProfile.bio,
+      country: updatedProfile.country,
+      gender: updatedProfile.gender,
+      socialLinks: updatedProfile.socialLinks,
+      avatarUrl: updatedProfile.avatarUrl,
+      coverUrl: updatedProfile.coverUrl,
+    );
     notifyListeners();
   }
 }

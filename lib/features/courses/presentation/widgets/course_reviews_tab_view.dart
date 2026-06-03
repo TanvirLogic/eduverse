@@ -60,7 +60,7 @@ class ReviewCardItem extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Column(

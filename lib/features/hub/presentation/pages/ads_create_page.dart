@@ -246,7 +246,7 @@ class _AdsCreatePageState extends State<AdsCreatePage> {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Column(
@@ -347,11 +347,11 @@ class _AdsTextField extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: cs.outlineVariant),
+          borderSide: BorderSide(color: const Color(0xFFEFEFF0)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: cs.outlineVariant),
+          borderSide: BorderSide(color: const Color(0xFFEFEFF0)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),

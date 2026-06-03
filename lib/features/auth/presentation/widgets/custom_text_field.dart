@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Themed text field with autovalidate-on-interaction.
 ///
@@ -19,6 +20,7 @@ class CustomTextField extends StatelessWidget {
   final VoidCallback? onTap;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CustomTextField({
     super.key,
@@ -35,6 +37,7 @@ class CustomTextField extends StatelessWidget {
     this.onTap,
     this.focusNode,
     this.onChanged,
+    this.inputFormatters,
   });
 
   @override
@@ -68,6 +71,7 @@ class CustomTextField extends StatelessWidget {
           controller: controller,
           obscureText: isObscure,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           validator: (value) {
             if (value == null || value.isEmpty) return null;
             return validator?.call(value);

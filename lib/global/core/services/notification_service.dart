@@ -68,7 +68,7 @@ class NotificationService {
         channelDescription: 'Channel for testing push notification UI',
         importance: Importance.high,
         priority: Priority.high,
-        icon: 'eduverse_logo',
+        icon: 'notification_icon',
         color: TextColor.appColor,
         showWhen: true,
         autoCancel: true,

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dotted_border/dotted_border.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:edtech/global/core/services/toast_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -140,8 +141,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       final bodyHeight =
           viewport.height -
           appBarHeight -
-          MediaQuery.of(context).padding.top -
-          MediaQuery.of(context).padding.bottom;
+          MediaQuery.of(context).padding.top;
       final bodyWidth = viewport.width;
 
       final imageAspect = nativeSize.width / nativeSize.height;
@@ -190,22 +190,40 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       final scaleX = nativeSize.width / displayW;
       final scaleY = nativeSize.height / displayH;
 
-      final srcX = (topLeft.dx * scaleX).round().clamp(
+      var srcX = (topLeft.dx * scaleX).round().clamp(
         0,
         nativeSize.width.toInt() - 1,
       );
-      final srcY = (topLeft.dy * scaleY).round().clamp(
+      var srcY = (topLeft.dy * scaleY).round().clamp(
         0,
         nativeSize.height.toInt() - 1,
       );
-      final srcW = ((bottomRight.dx - topLeft.dx) * scaleX).round().clamp(
+      var srcW = ((bottomRight.dx - topLeft.dx) * scaleX).round().clamp(
         1,
         nativeSize.width.toInt() - srcX,
       );
-      final srcH = ((bottomRight.dy - topLeft.dy) * scaleY).round().clamp(
+      var srcH = ((bottomRight.dy - topLeft.dy) * scaleY).round().clamp(
         1,
         nativeSize.height.toInt() - srcY,
       );
+
+      // ── Preserve the intended crop aspect ratio ──
+      // Clamping may break the aspect ratio if the guide extends beyond
+      // the image bounds.  Re-center the source rect to restore it.
+      final cropRatio =
+          widget.aspectRatio.ratioX / widget.aspectRatio.ratioY;
+      final clampedRatio = srcW / srcH;
+      if ((clampedRatio - cropRatio).abs() > 0.001) {
+        if (clampedRatio > cropRatio) {
+          final targetW = (srcH * cropRatio).round();
+          srcX += (srcW - targetW) ~/ 2;
+          srcW = targetW;
+        } else {
+          final targetH = (srcW / cropRatio).round();
+          srcY += (srcH - targetH) ~/ 2;
+          srcH = targetH;
+        }
+      }
 
       // ── Extract cropped region ──
       final outW = srcW < widget.outputMaxWidth
@@ -242,7 +260,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
         widget.imageFile.path.lastIndexOf(Platform.pathSeparator),
       );
       final outPath =
-          '$dir/cropped_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          '$dir/cropped_${DateTime.now().millisecondsSinceEpoch}.png';
       final file = File(outPath);
       await file.writeAsBytes(byteData.buffer.asUint8List());
       return file;
@@ -400,7 +418,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
               : RectCutoutClipper(
                   cutoutRect: Rect.fromLTWH(left, top, guideW, guideH),
                 ),
-          child: Container(color: Colors.black.withValues(alpha: 0.5)),
+          child: Container(color: Colors.black.withValues(alpha: 0.65)),
         ),
 
         // ── Dotted border guide (circular for avatar, rounded-rect for cover) ──
@@ -410,7 +428,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
             top: top - 1,
             child: DottedBorder(
               options: CircularDottedBorderOptions(
-                color: Colors.white,
+                color: TextColor.appColor,
                 strokeWidth: 2.5,
                 dashPattern: const [8, 4],
               ),
@@ -424,7 +442,7 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
             child: DottedBorder(
               options: RoundedRectDottedBorderOptions(
                 radius: const Radius.circular(6),
-                color: Colors.white,
+                color: TextColor.appColor,
                 strokeWidth: 2.5,
                 dashPattern: const [8, 4],
               ),

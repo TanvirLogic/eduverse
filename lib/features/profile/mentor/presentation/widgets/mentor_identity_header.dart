@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 
 /// Displays the mentor's name, username, and role.
 class MentorIdentityHeader extends StatelessWidget {
@@ -30,15 +31,15 @@ class MentorIdentityHeader extends StatelessWidget {
         Text(
           "@$username",
           style: TextStyle(
-            color: cs.primary,
+            color: TextColor.appColor,
             fontWeight: FontWeight.w500,
             fontSize: 14,
           ),
         ),
         Text(
-          role,
+          role.isNotEmpty ? role : 'No Profession added yet',
           style: TextStyle(
-            color: cs.onSurface,
+            color: role.isNotEmpty ? cs.onSurface : cs.onSurface.withValues(alpha: 0.4),
             fontSize: 12,
             fontWeight: FontWeight.bold,
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../../global/core/constants/images/images.dart';
+import '../../../../../global/core/constants/text/text_color.dart';
 
 /// Metrics bar showing video count, course count, and location.
 class MentorMetricsBar extends StatelessWidget {
@@ -27,59 +28,59 @@ class MentorMetricsBar extends StatelessWidget {
           width: 16,
           height: 16,
           colorFilter: ColorFilter.mode(
-            cs.primary,
+            TextColor.appColor,
             BlendMode.srcIn,
           ),
         ),
-        const SizedBox(width: 4),
-        Text(
-          '$videoCount Video',
-          style: TextStyle(
-            fontSize: 12,
-            color: cs.onSurface,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(width: 14),
-        SvgPicture.asset(
-          Images.book_icon,
-          width: 16,
-          height: 16,
-          colorFilter: ColorFilter.mode(
-            cs.primary,
-            BlendMode.srcIn,
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '$courseCount Course',
-          style: TextStyle(
-            fontSize: 12,
-            color: cs.onSurface,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        if (location != null && location!.isNotEmpty) ...[
-          const SizedBox(width: 14),
-          SvgPicture.asset(
-            Images.location,
-            width: 16,
-            height: 16,
-            colorFilter: ColorFilter.mode(
-              cs.primary,
-              BlendMode.srcIn,
-            ),
-          ),
-          const SizedBox(width: 4),
+        const SizedBox(width: 2),
           Text(
-            location!,
+            '$videoCount Video',
             style: TextStyle(
               fontSize: 12,
               color: cs.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),
-        ],
+          const SizedBox(width: 8),
+          SvgPicture.asset(
+            Images.book_icon,
+            width: 16,
+            height: 16,
+            colorFilter: ColorFilter.mode(
+              TextColor.appColor,
+              BlendMode.srcIn,
+            ),
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '$courseCount Course',
+            style: TextStyle(
+              fontSize: 12,
+              color: cs.onSurface,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (location != null && location!.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            SvgPicture.asset(
+              Images.location,
+              width: 16,
+              height: 16,
+              colorFilter: ColorFilter.mode(
+                TextColor.appColor,
+                BlendMode.srcIn,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Text(
+              location!,
+              style: TextStyle(
+                fontSize: 12,
+                color: cs.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
       ],
     );
   }

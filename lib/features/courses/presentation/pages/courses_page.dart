@@ -44,7 +44,7 @@ class CoursesPage extends StatelessWidget {
                 fillColor: isDark ? cs.surfaceContainerHighest : Colors.white,
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide(color: cs.outlineVariant),
+                  borderSide: BorderSide(color: const Color(0xFFEFEFF0)),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
@@ -55,7 +55,7 @@ class CoursesPage extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'My Course (2)',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: isDark ? Colors.white : TextColor.primaryTextColor),
+              style: TextStyle(fontSize: 20, color: isDark ? Colors.white : TextColor.primaryTextColor),
             ),
             const SizedBox(height: 16),
             Row(
@@ -89,7 +89,7 @@ class CoursesPage extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'Recommended Course',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: isDark ? Colors.white : TextColor.primaryTextColor),
+              style: TextStyle(fontSize: 20, color: isDark ? Colors.white : TextColor.primaryTextColor),
             ),
             const SizedBox(height: 16),
             _RecommendedCard(cs: cs, isDark: isDark),
@@ -132,7 +132,7 @@ class _MyCourseCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Padding(
@@ -168,8 +168,7 @@ class _MyCourseCard extends StatelessWidget {
                             level,
                             style: TextStyle(
                               fontSize: 9,
-                              fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white : TextColor.primaryTextColor,
+                      color: isDark ? Colors.white : TextColor.primaryTextColor,
                             ),
                           ),
                         ],
@@ -195,8 +194,7 @@ class _MyCourseCard extends StatelessWidget {
                             isFree ? 'Free' : 'Paid',
                             style: TextStyle(
                               fontSize: 9,
-                              fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white : TextColor.primaryTextColor,
+                      color: isDark ? Colors.white : TextColor.primaryTextColor,
                             ),
                           ),
                         ],
@@ -227,7 +225,7 @@ class _MyCourseCard extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: isDark ? Colors.white : TextColor.primaryTextColor),
+                style: TextStyle(fontSize: 12, color: isDark ? Colors.white : TextColor.primaryTextColor),
               ),
             ),
             const SizedBox(height: 6),
@@ -281,7 +279,7 @@ class _RecommendedCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: isDark ? cs.surfaceContainerLow : Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: cs.outlineVariant),
+          border: Border.all(color: const Color(0xFFEFEFF0)),
         ),
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -314,7 +312,7 @@ class _RecommendedCard extends StatelessWidget {
                       ),
                       child: Text(
                         'by Sarah Wilson',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: TextColor.primaryTextColor),
+                        style: TextStyle(fontSize: 12, color: TextColor.primaryTextColor),
                       ),
                     ),
                   ),
@@ -333,7 +331,7 @@ class _RecommendedCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             '4.9',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: TextColor.primaryTextColor),
+                            style: TextStyle(fontSize: 12, color: TextColor.primaryTextColor),
                           ),
                         ],
                       ),
@@ -346,7 +344,7 @@ class _RecommendedCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             'Full-Stack AI Development 2027',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: isDark ? Colors.white : TextColor.primaryTextColor),
+            style: TextStyle(fontSize: 18, color: isDark ? Colors.white : TextColor.primaryTextColor),
           ),
           const SizedBox(height: 4),
           Text(
@@ -402,7 +400,6 @@ class _RecommendedCard extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : TextColor.primaryTextColor,
           ),
         ),
@@ -428,7 +425,6 @@ class _RecommendedCard extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : TextColor.primaryTextColor,
           ),
         ),

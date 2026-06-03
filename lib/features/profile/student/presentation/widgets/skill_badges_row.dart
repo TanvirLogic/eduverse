@@ -25,7 +25,7 @@ class SkillBadgesRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: scBg,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: cs.outlineVariant, width: 1),
+                border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

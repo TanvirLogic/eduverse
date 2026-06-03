@@ -32,7 +32,6 @@ class GreetingSection extends StatelessWidget {
           'Liza Rahman',
           style: TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : TextColor.primaryTextColor,
           ),
         ),

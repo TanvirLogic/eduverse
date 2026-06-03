@@ -58,7 +58,7 @@ class _SocialPageState extends State<SocialPage> {
                 fillColor: isDark ? cs.surfaceContainerHighest : Colors.white,
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide(color: cs.outlineVariant),
+                  borderSide: BorderSide(color: const Color(0xFFEFEFF0)),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
@@ -141,7 +141,7 @@ class _VideoFeedCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Column(
@@ -273,7 +273,7 @@ class _CreatorCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Row(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../global/core/widgets/auth_button.dart';
+import '../../../profile/mentor/presentation/pages/mentor_profile_page.dart';
 
 class InstructorProfileCard extends StatelessWidget {
   final bool isDark;
@@ -16,7 +17,7 @@ class InstructorProfileCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Row(
@@ -53,7 +54,12 @@ class InstructorProfileCard extends StatelessWidget {
             height: 22,
             child: AuthButton(
               text: 'View Profile',
-              onPressed: () {},
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MentorProfilePage(isOwnProfile: false),
+                ),
+              ),
               height: 22,
               borderRadius: 11,
               fontSize: 12,

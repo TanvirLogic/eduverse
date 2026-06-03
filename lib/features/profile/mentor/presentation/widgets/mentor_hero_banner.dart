@@ -26,6 +26,7 @@ class MentorHeroBanner extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onAvatarTap;
   final VoidCallback? onCoverTap;
+  final bool isOwnProfile;
 
   const MentorHeroBanner({
     super.key,
@@ -35,6 +36,7 @@ class MentorHeroBanner extends StatelessWidget {
     this.onEdit,
     this.onAvatarTap,
     this.onCoverTap,
+    this.isOwnProfile = true,
   });
 
   @override
@@ -134,26 +136,27 @@ class MentorHeroBanner extends StatelessWidget {
         ),
 
         // Edit button
-        Positioned(
-          top: 48,
-          right: 12,
-          child: CircleAvatar(
-            backgroundColor: iconBg,
-            radius: 22,
-            child: IconButton(
-              icon: Padding(
-                padding: const EdgeInsets.all(3),
-                child: SvgPicture.asset(
-                  Images.edit_profile,
-                  width: 20,
-                  height: 20,
-                  colorFilter: ColorFilter.mode(cs.onSurface, BlendMode.srcIn),
+        if (isOwnProfile)
+          Positioned(
+            top: 48,
+            right: 12,
+            child: CircleAvatar(
+              backgroundColor: iconBg,
+              radius: 22,
+              child: IconButton(
+                icon: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: SvgPicture.asset(
+                    Images.edit_profile,
+                    width: 20,
+                    height: 20,
+                    colorFilter: ColorFilter.mode(cs.onSurface, BlendMode.srcIn),
+                  ),
                 ),
+                onPressed: onEdit,
               ),
-              onPressed: onEdit,
             ),
           ),
-        ),
 
         // Overlapping avatar — entire area is tappable for photo upload
         Positioned(
@@ -183,21 +186,23 @@ class MentorHeroBanner extends StatelessWidget {
                             fit: BoxFit.cover,
                             placeholder: (context, url) => Container(
                               color: cs.surfaceContainerHighest,
-                              child: const Center(
-                                child: Icon(
-                                  Icons.person,
-                                  size: 38,
-                                  color: Colors.white54,
+                              child: Center(
+                                child: Image.asset(
+                                  'assets/images/profile_icons/user.png',
+                                  fit: BoxFit.cover,
+                                  width: 38,
+                                  height: 38,
                                 ),
                               ),
                             ),
                             errorWidget: (context, url, error) => Container(
                               color: cs.surfaceContainerHighest,
-                              child: const Center(
-                                child: Icon(
-                                  Icons.person,
-                                  size: 38,
-                                  color: Colors.white54,
+                              child: Center(
+                                child: Image.asset(
+                                  'assets/images/profile_icons/user.png',
+                                  fit: BoxFit.cover,
+                                  width: 38,
+                                  height: 38,
                                 ),
                               ),
                             ),
@@ -238,7 +243,7 @@ class MentorHeroBanner extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (!isUploading)
+                    if (!isUploading && isOwnProfile)
                       Positioned(
                         bottom: 2,
                         right: 2,

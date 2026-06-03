@@ -30,6 +30,10 @@ class AppTheme {
           color: const Color(0xFF9CA3AF),
           fontWeight: FontWeight.w500,
         ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFEFEFF0), width: 1),
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,

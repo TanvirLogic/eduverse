@@ -15,7 +15,7 @@ class AppBackButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         shape: BoxShape.circle,
-        border: Border.all(color: cs.outlineVariant),
+        border: Border.all(color: const Color(0xFFEFEFF0)),
       ),
       child: IconButton(
         icon: Icon(Icons.keyboard_arrow_left, color: cs.onSurface),

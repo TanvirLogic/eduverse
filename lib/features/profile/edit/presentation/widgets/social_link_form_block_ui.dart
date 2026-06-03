@@ -81,7 +81,7 @@ class SocialLinksFormBlockUi extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cs.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cs.outlineVariant, width: 1),
+                border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -193,7 +193,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: cs.outlineVariant, width: 1),
+                    borderSide: BorderSide(color: const Color(0xFFEFEFF0), width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -244,7 +244,7 @@ class _SocialLinkFormRowState extends State<_SocialLinkFormRow> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: cs.outlineVariant, width: 1),
+                    borderSide: BorderSide(color: const Color(0xFFEFEFF0), width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),

@@ -1,3 +1,4 @@
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 
 enum AvatarOption { facebook, view, upload }
@@ -34,7 +35,7 @@ Future<AvatarOption?> showAvatarOptionsBottomSheet({
               const SizedBox(height: 24),
               if (hasImage) ...[
                 _OptionTile(
-                  icon: Icon(Icons.image_outlined, size: 24, color: cs.primary),
+                  icon: Icon(Icons.image_outlined, size: 24, color: TextColor.appColor),
                   title: isAvatar ? 'View Profile Photo' : 'View Cover Photo',
                   subtitle: 'See the full-size image',
                   onTap: () => Navigator.pop(context, AvatarOption.view),
@@ -43,7 +44,7 @@ Future<AvatarOption?> showAvatarOptionsBottomSheet({
                 const SizedBox(height: 8),
               ],
               _OptionTile(
-                icon: Icon(Icons.upload_outlined, size: 24, color: cs.primary),
+                icon: Icon(Icons.upload_outlined, size: 24, color: TextColor.appColor),
                 title: isAvatar ? 'Upload Photo' : 'Upload Cover',
                 subtitle: 'Pick and crop a new image from your gallery',
                 onTap: () => Navigator.pop(context, AvatarOption.upload),

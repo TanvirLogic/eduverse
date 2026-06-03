@@ -9,7 +9,7 @@ class Images {
 
   // ============================ Profile Section Icons ======================== //
   static const String edit_profile = 'assets/images/edit_profile.svg';
-  static const String blue_tick = 'assets/images/blue_tick.png';
+  static const String blue_tick = 'assets/images/profile_icons/blue_tick.png';
   static const String book_icon = 'assets/images/book_icon.svg';
   static const String video_icon = 'assets/images/video_icon.svg';
   static const String location = 'assets/images/location.svg';
@@ -34,6 +34,16 @@ class Images {
   static const String postVideo = 'assets/images/course_icons/post_video_icon.png';
   static const String uploadIcon = 'assets/images/course_icons/upload_icon.svg';
 
+
+  // ============================= Hub Page Icons ================================ //
+  static const String hubProfileDetails = 'assets/images/course_icons/profile_details.svg';
+  static const String hubPasswordSecurity = 'assets/images/course_icons/password_security.svg';
+  static const String hubMentorDashboard = 'assets/images/course_icons/mentor_dashboard.svg';
+  static const String hubTransaction = 'assets/images/course_icons/transaction.svg';
+  static const String hubAdAccount = 'assets/images/course_icons/ad_account.svg';
+  static const String hubDarkMode = 'assets/images/course_icons/dark_mode.svg';
+  static const String hubNotification = 'assets/images/course_icons/notification_icon.svg';
+  static const String hubMail = 'assets/images/course_icons/mail.png';
 
   // ========================= Course Section Icons ============================== //
 

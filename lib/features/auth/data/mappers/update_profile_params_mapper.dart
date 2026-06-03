@@ -14,10 +14,9 @@ Map<String, dynamic> updateProfileParamsToJson(UpdateProfileParams params) {
   if (params.country != null) map['country'] = params.country;
   if (params.phone != null) map['phone'] = params.phone;
   if (params.gender != null) map['gender'] = params.gender;
-  if (params.socialLinks != null) {
-    map['socialLinks'] = params.socialLinks!
-        .map((e) => {'platform': e.platform, 'url': e.url})
-        .toList();
-  }
+  // Always include socialLinks — even an empty list signals the API to clear them
+  map['socialLinks'] = (params.socialLinks ?? [])
+      .map((e) => {'platform': e.platform, 'url': e.url})
+      .toList();
   return map;
 }

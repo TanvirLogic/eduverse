@@ -23,7 +23,9 @@ import '../widgets/mentor_metrics_bar.dart';
 
 /// Mentor profile page rendered from the provider's [UserProfileEntity].
 class MentorProfilePage extends StatefulWidget {
-  const MentorProfilePage({super.key});
+  final bool isOwnProfile;
+
+  const MentorProfilePage({super.key, this.isOwnProfile = true});
 
   @override
   State<MentorProfilePage> createState() => _MentorProfilePageState();
@@ -104,7 +106,7 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
           );
         }
 
-        return _MentorProfileBody(profile: provider.profile!);
+        return _MentorProfileBody(profile: provider.profile!, isOwnProfile: widget.isOwnProfile);
       },
     );
   }
@@ -113,8 +115,14 @@ class _MentorProfilePageState extends State<MentorProfilePage> {
 /// Main body of the mentor profile page once data is available.
 class _MentorProfileBody extends StatelessWidget {
   final UserProfileEntity profile;
+  final bool isOwnProfile;
 
-  const _MentorProfileBody({required this.profile});
+  const _MentorProfileBody({required this.profile, this.isOwnProfile = true});
+
+  String _aboutTitle() {
+    if (isOwnProfile) return 'About Me';
+    return profile.gender == 1 ? 'About Him' : 'About Her';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,10 +138,12 @@ class _MentorProfileBody extends StatelessWidget {
               MentorHeroBanner(
                 coverUrl: profile.coverUrl,
                 avatarUrl: profile.avatarUrl,
-                onAvatarTap: () => _showAvatarOptions(context, profile),
-                onCoverTap: () => _showCoverOptions(context, profile),
-                onEdit: () =>
-                    Navigator.pushNamed(context, AppRoutes.editProfilePage),
+                isOwnProfile: isOwnProfile,
+                onAvatarTap: isOwnProfile ? () => _showAvatarOptions(context, profile) : null,
+                onCoverTap: isOwnProfile ? () => _showCoverOptions(context, profile) : null,
+                onEdit: isOwnProfile
+                    ? () => Navigator.pushNamed(context, AppRoutes.editProfilePage)
+                    : null,
               ),
               const SizedBox(height: 45), // 12px between sections
               // ── Remaining content with 16px horizontal padding ──
@@ -169,7 +179,7 @@ class _MentorProfileBody extends StatelessWidget {
                     ),
                     const SizedBox(height: 12), // 12px between sections
                     // ── Section 3: About ──
-                    const SectionHeader(title: 'About Him/Her'),
+                    SectionHeader(title: _aboutTitle()),
                     if (profile.bio != null && profile.bio!.isNotEmpty)
                       Text(
                         profile.bio!,
@@ -179,26 +189,35 @@ class _MentorProfileBody extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                           height: 1.4,
                         ),
+                      )
+                    else
+                      Text(
+                        "Tell others about your skills, interests, experiences and what you're currently learning.",
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     const SizedBox(height: 12),
                     // ── Section 4: Skill Badges (left-aligned under start) ──
                     const SectionHeader(title: 'Skill Badges'),
                     const SkillBadgesRow(),
-                    const SizedBox(height: 12), // 12px between sections
-                    const SectionHeader(title: 'Social Links'),
-                    SocialLinksRow(socialLinks: profile.socialLinks),
+                    if (profile.socialLinks.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      const SectionHeader(title: 'Social Links'),
+                      SocialLinksRow(socialLinks: profile.socialLinks),
+                    ],
                     const SizedBox(height: 12), // 12px between sections
                     // ── Section 6: Videos ──
                     const SectionHeader(
                       title: 'Latest Videos',
-                      showSeeAll: true,
                     ),
                     VideosHorizontalListView(videos: profile.videos),
                     const SizedBox(height: 12), // 12px between sections
                     // ── Section 7: Completed Courses ──
                     const SectionHeader(
                       title: 'Featured Courses',
-                      showSeeAll: true,
                     ),
                     CompletedCoursesVerticalListView(courses: profile.courses),
                     const SizedBox(height: 24), // bottom padding

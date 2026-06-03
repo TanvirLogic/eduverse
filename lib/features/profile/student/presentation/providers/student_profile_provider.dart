@@ -60,8 +60,23 @@ class StudentProfileProvider extends ChangeNotifier {
   /// Called by [EditProfilePage] after the save API call completes, so that
   /// the next time the edit page is opened it pre-fills from the updated data
   /// (including removed social links).
+  ///
+  /// Uses [copyWith] to preserve fields the edit/upload APIs may not return
+  /// (e.g. [videos], [courses], [socialPlatforms], [id], [email], [role]).
   void refreshProfile(UserProfileEntity updatedProfile) {
-    _profile = updatedProfile;
+    _profile = (_profile ?? updatedProfile).copyWith(
+      name: updatedProfile.name,
+      username: updatedProfile.username,
+      phone: updatedProfile.phone,
+      dob: updatedProfile.dob,
+      profession: updatedProfile.profession,
+      bio: updatedProfile.bio,
+      country: updatedProfile.country,
+      gender: updatedProfile.gender,
+      socialLinks: updatedProfile.socialLinks,
+      avatarUrl: updatedProfile.avatarUrl,
+      coverUrl: updatedProfile.coverUrl,
+    );
     notifyListeners();
   }
 

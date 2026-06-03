@@ -173,7 +173,7 @@ class _CourseProgressCard extends StatelessWidget {
             color: isDark ? cs.surfaceContainerHighest : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: cs.outlineVariant,
+              color: const Color(0xFFEFEFF0),
             ),
           ),
           child: Row(
@@ -247,7 +247,7 @@ class _EnrolledTabContentViewState extends State<_EnrolledTabContentView> {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isSelected ? TextColor.appColor : cs.outlineVariant,
+                        color: isSelected ? TextColor.appColor : const Color(0xFFEFEFF0),
                         width: isSelected ? 2.5 : 1.0,
                       ),
                     ),
@@ -256,7 +256,6 @@ class _EnrolledTabContentViewState extends State<_EnrolledTabContentView> {
                     _tabs[index],
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: isSelected ? TextColor.appColor : (isDark ? Colors.white.withValues(alpha: 0.6) : TextColor.primaryTextColor),
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 15,
                     ),
                   ),
@@ -346,78 +345,99 @@ class _EnrolledModuleTabViewState extends State<_EnrolledModuleTabView> {
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
+            color: isDark ? cs.surfaceContainerLow : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: cs.outlineVariant,
+              color: isDark ? cs.outlineVariant : const Color(0xFFEFEFF0),
             ),
           ),
-          child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              initiallyExpanded: index == 0,
-              onExpansionChanged: (expanded) {
-                setState(() {
-                  if (expanded) {
-                    _expandedModules.add(index);
-                  } else {
-                    _expandedModules.remove(index);
-                  }
-                });
-              },
-              tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              trailing: Icon(
-                isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                color: cs.onSurface,
-                size: 24,
-              ),
-              title: Text(
-                module.title,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      color: cs.onSurface,
-                    ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  module.lessonsCount,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface.withValues(alpha: 0.6),
-                    fontWeight: FontWeight.w500,
+          child: Column(
+            children: [
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    if (isExpanded) {
+                      _expandedModules.remove(index);
+                    } else {
+                      _expandedModules.add(index);
+                    }
+                  });
+                },
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isDark ? cs.surfaceContainerHighest : const Color(0xFFF9F9F9),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              module.title,
+                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                    color: cs.onSurface,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              module.lessonsCount,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: cs.onSurface.withValues(alpha: 0.6),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                        color: cs.onSurface,
+                        size: 24,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              children: [
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: module.lessons.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, lessonIndex) {
-                    final lesson = module.lessons[lessonIndex];
-                    final isActive = _activeModuleIndex == index && _activeLessonIndex == lessonIndex;
+              if (isExpanded) ...[
+                Divider(
+                  height: 1,
+                  color: const Color(0xFFEFEFF0),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    children: List.generate(module.lessons.length, (lessonIndex) {
+                      final lesson = module.lessons[lessonIndex];
+                      final isActive = _activeModuleIndex == index && _activeLessonIndex == lessonIndex;
 
-                    return LessonRowTile(
-                      title: lesson.title,
-                      duration: lesson.duration,
-                      isLocked: false,
-                      isActive: isActive,
-                      isDark: isDark,
-                      onTap: () {
-                        setState(() {
-                          _activeModuleIndex = index;
-                          _activeLessonIndex = lessonIndex;
-                        });
-                      },
-                    );
-                  },
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: LessonRow(
+                          title: lesson.title,
+                          duration: lesson.duration,
+                          isActive: isActive,
+                          isDark: isDark,
+                          isEnrolled: true,
+                          onTap: () {
+                            setState(() {
+                              _activeModuleIndex = index;
+                              _activeLessonIndex = lessonIndex;
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
         );
       }),

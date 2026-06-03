@@ -192,7 +192,7 @@ class _MetricCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: Row(
@@ -271,7 +271,7 @@ class _FilterPillRowState extends State<_FilterPillRow> {
                 border: Border.all(
                   color: isSelected
                       ? TextColor.appColor
-                      : cs.outlineVariant,
+                      : const Color(0xFFEFEFF0),
                 ),
               ),
               child: Text(
@@ -324,7 +324,7 @@ class _TransactionCard extends StatelessWidget {
         color: isDark ? cs.surfaceContainerLow : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: cs.outlineVariant,
+          color: const Color(0xFFEFEFF0),
         ),
       ),
       child: _TransactionTile(
