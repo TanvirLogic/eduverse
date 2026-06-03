@@ -6,6 +6,65 @@
 
 ---
 
+## Easiest Integration (Quick Start)
+
+Follow these minimal steps to integrate any API feature into the project with the least friction. This assumes you already have `BaseRemoteDataSource`, `BaseRepository` and `ToastService` available.
+
+1. Register the minimal DI entries (raw `http.Client`, `TokenService`, `AuthHttpClient` override):
+
+```dart
+// provider_setup.dart (snippet)
+Provider<http.Client>(create: (_) => http.Client()),
+Provider<TokenService>(create: (_) => TokenService()),
+ProxyProvider2<http.Client, TokenService, AuthHttpClient>(
+  update: (_, rawClient, tokenService, __) =>
+      AuthHttpClient(inner: rawClient, tokenService: tokenService),
+),
+// Override http.Client to use AuthHttpClient for non-auth data sources
+ProxyProvider<AuthHttpClient, http.Client>(
+  update: (_, authClient, __) => authClient,
+),
+```
+
+2. Add a minimal remote data source extending `BaseRemoteDataSource`:
+
+```dart
+class CourseRemoteDataSource extends BaseRemoteDataSource {
+  CourseRemoteDataSource({required http.Client client}) : super(client: client);
+
+  Future<List<CourseModel>> getCourses() async {
+    final response = await get('courses');
+    final raw = response['data'] as List<dynamic>? ?? [];
+    return raw.map((e) => CourseModel.fromJson(e as Map<String, dynamic>)).toList();
+  }
+}
+```
+
+3. Implement repository + use case using `safeCall` (keep logic thin):
+
+```dart
+class CourseRepositoryImpl with BaseRepository implements CourseRepository {
+  final CourseRemoteDataSource remote;
+  CourseRepositoryImpl({required this.remote});
+
+  Future<Either<Failure, List<CourseEntity>>> getCourses() =>
+      safeCall(() => remote.getCourses());
+}
+
+class GetCoursesUseCase implements UseCase<List<CourseEntity>, NoParams> {
+  final CourseRepository repository;
+  GetCoursesUseCase(this.repository);
+  Future<Either<Failure, List<CourseEntity>>> call(NoParams p) => repository.getCourses();
+}
+```
+
+4. Register the data source, repository and use case in DI and add a `ChangeNotifier` provider for UI consumption.
+
+5. In UI, use the provider and call `ToastService.showError(failure.message)` on failures. Prefer `ToastService.friendlyMessage(...)` for inline text.
+
+Outcome: following these five steps gives a working, minimal integration path for any new endpoint with predictable error handling and token/auth behavior.
+
+
 ## Table of Contents
 
 1. [API Response Reference](#1-api-response-reference)
