@@ -36,12 +36,26 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   bool _isPlaying = false;
   bool _isDisposed = false;
   bool _hasError = false;
+  bool _showControls = true;
 
   @override
   void dispose() {
     _isDisposed = true;
     _controller?.dispose();
     super.dispose();
+  }
+
+  void _startControlHideTimer() {
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted && _isPlaying && !_isDisposed) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    if (_showControls) _startControlHideTimer();
   }
 
   void _playAtIndex(int index) {
@@ -55,11 +69,11 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
     _hasError = false;
 
     final video = widget.videos[index];
-    if (!_isVideoUrl(video.image)) {
+    if (!_isVideoUrl(video.video)) {
       return;
     }
 
-    _controller = VideoPlayerController.networkUrl(Uri.parse(video.image));
+    _controller = VideoPlayerController.networkUrl(Uri.parse(video.video));
     _controller!
         .initialize()
         .then((_) {
@@ -68,8 +82,10 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
             _activeIndex = index;
             _isInitialized = true;
             _isPlaying = true;
+            _showControls = true;
           });
           _controller!.play();
+          _startControlHideTimer();
         })
         .catchError((_) {
           if (mounted && !_isDisposed) {
@@ -100,10 +116,14 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
     if (_controller == null || !_isInitialized) return;
     if (_controller!.value.isPlaying) {
       _controller!.pause();
-      setState(() => _isPlaying = false);
+      setState(() {
+        _isPlaying = false;
+        _showControls = true;
+      });
     } else {
       _controller!.play();
       setState(() => _isPlaying = true);
+      _startControlHideTimer();
     }
   }
 
@@ -113,7 +133,7 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => VideoPlayerScreen(
-          videoUrl: widget.videos[_activeIndex].image,
+          videoUrl: widget.videos[_activeIndex].video,
           title: widget.videos[_activeIndex].title,
           initialPosition: position,
         ),
@@ -150,11 +170,13 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
                     isInitialized: _isInitialized,
                     isPlaying: _isPlaying,
                     hasError: _hasError,
+                    showControls: _showControls,
                     controller: _controller,
                     onTap: () => _playAtIndex(index),
                     onPlayPause: isActive ? _togglePlayPause : null,
                     onFullScreen: isActive ? _openFullScreen : null,
                     onClose: isActive ? _stopActive : null,
+                    onToggleControls: isActive ? _toggleControls : null,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -191,11 +213,13 @@ class _VideoCard extends StatelessWidget {
   final bool isInitialized;
   final bool isPlaying;
   final bool hasError;
+  final bool showControls;
   final VideoPlayerController? controller;
   final VoidCallback onTap;
   final VoidCallback? onPlayPause;
   final VoidCallback? onFullScreen;
   final VoidCallback? onClose;
+  final VoidCallback? onToggleControls;
 
   const _VideoCard({
     required this.video,
@@ -203,11 +227,13 @@ class _VideoCard extends StatelessWidget {
     required this.isInitialized,
     required this.isPlaying,
     required this.hasError,
+    required this.showControls,
     required this.controller,
     required this.onTap,
     this.onPlayPause,
     this.onFullScreen,
     this.onClose,
+    this.onToggleControls,
   });
 
   @override
@@ -231,10 +257,10 @@ class _VideoCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (_isVideoUrl(video.image))
-              ColoredBox(color: cs.outlineVariant)
+            if (video.image.isNotEmpty)
+              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, __, ___) => ColoredBox(color: cs.outlineVariant))
             else
-              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, __, ___) => ColoredBox(color: cs.outlineVariant)),
+              ColoredBox(color: cs.outlineVariant),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -270,110 +296,116 @@ class _VideoCard extends StatelessWidget {
   }
 
   Widget _buildActivePlayer(ColorScheme cs) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.black,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (hasError)
-            const Center(
-              child: Icon(Icons.videocam_off, color: Colors.white54, size: 20),
-            )
-          else if (isInitialized && controller != null)
-            VideoPlayer(controller!)
-          else
-            const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white70,
+    return GestureDetector(
+      onTap: onToggleControls,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasError)
+              const Center(
+                child: Icon(Icons.videocam_off, color: Colors.white54, size: 20),
+              )
+            else if (isInitialized && controller != null)
+              VideoPlayer(controller!)
+            else
+              const Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white70,
+                  ),
                 ),
               ),
-            ),
 
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Container(
-              height: 28,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.6),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          Positioned(
-            top: 2,
-            right: 2,
-            child: GestureDetector(
-              onTap: onClose,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: const BoxDecoration(
-                  color: Color(0x99000000),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.close, color: Colors.white, size: 12),
-              ),
-            ),
-          ),
-
-          if (!isPlaying && isInitialized)
-            Center(
-              child: GestureDetector(
-                onTap: onPlayPause,
+            if (showControls) ...[
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
                 child: Container(
-                  width: 28,
                   height: 28,
-                  decoration: const BoxDecoration(
-                    color: Color(0xCCFFFFFF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: cs.onSurface,
-                    size: 18,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.6),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
 
-          Positioned(
-            bottom: 2,
-            right: 2,
-            child: GestureDetector(
-              onTap: onFullScreen,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: const BoxDecoration(
-                  color: Color(0x99000000),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.fullscreen,
-                  color: Colors.white,
-                  size: 12,
+              Positioned(
+                top: 2,
+                right: 2,
+                child: GestureDetector(
+                  onTap: onClose,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      color: Color(0x99000000),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.close, color: Colors.white, size: 12),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+
+              Center(
+                child: GestureDetector(
+                  onTap: onPlayPause,
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: isPlaying
+                          ? Colors.black.withValues(alpha: 0.4)
+                          : const Color(0xCCFFFFFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isPlaying ? Icons.pause : Icons.play_arrow_rounded,
+                      color: isPlaying ? Colors.white : cs.onSurface,
+                      size: isPlaying ? 16 : 18,
+                    ),
+                  ),
+                ),
+              ),
+
+              Positioned(
+                bottom: 2,
+                right: 2,
+                child: GestureDetector(
+                  onTap: onFullScreen,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      color: Color(0x99000000),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.fullscreen,
+                      color: Colors.white,
+                      size: 12,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

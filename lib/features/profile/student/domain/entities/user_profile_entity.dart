@@ -18,9 +18,10 @@ class SocialLink {
 /// A single video item from the profile API response.
 class ProfileVideo {
   final String image;
+  final String video;
   final String title;
 
-  const ProfileVideo({required this.image, required this.title});
+  const ProfileVideo({required this.image, required this.video, required this.title});
 }
 
 /// A single course item from the profile API response.

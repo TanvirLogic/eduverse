@@ -38,6 +38,7 @@ class UserProfileModel extends UserProfileEntity {
             ?.map(
               (v) => ProfileVideo(
                 image: v['image']?.toString() ?? '',
+                video: v['video']?.toString() ?? '',
                 title: v['title']?.toString() ?? '',
               ),
             )

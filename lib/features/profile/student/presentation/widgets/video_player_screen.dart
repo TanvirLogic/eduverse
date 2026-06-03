@@ -78,6 +78,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     });
   }
 
+  void _skipBack() {
+    final newPos = _controller.value.position - const Duration(seconds: 5);
+    _controller.seekTo(newPos >= Duration.zero ? newPos : Duration.zero);
+    _showControls = true;
+    _startControlHideTimer();
+  }
+
+  void _skipForward() {
+    final newPos = _controller.value.position + const Duration(seconds: 5);
+    final duration = _controller.value.duration;
+    _controller.seekTo(newPos <= duration ? newPos : duration);
+    _showControls = true;
+    _startControlHideTimer();
+  }
+
   String _formatDuration(Duration duration) {
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
@@ -218,23 +233,38 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     ),
                   ),
 
-                // ── Center play/pause ──
+                // ── Center controls: rewind 5s, play/pause, forward 5s ──
                 if (_showControls)
                   Center(
-                    child: GestureDetector(
-                      onTap: _togglePlayPause,
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _SkipButton(
+                          icon: Icons.replay_10,
+                          onTap: _skipBack,
                         ),
-                        child: Icon(
-                          _isPlaying ? Icons.pause : Icons.play_arrow,
-                          color: Colors.white,
-                          size: 40,
+                        const SizedBox(width: 24),
+                        GestureDetector(
+                          onTap: _togglePlayPause,
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              _isPlaying ? Icons.pause : Icons.play_arrow,
+                              color: Colors.white,
+                              size: 40,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 24),
+                        _SkipButton(
+                          icon: Icons.forward_10,
+                          onTap: _skipForward,
+                        ),
+                      ],
                     ),
                   ),
 
@@ -301,6 +331,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _SkipButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _SkipButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.3),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 24),
       ),
     );
   }
