@@ -129,13 +129,13 @@ class _MentorProfileBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: RefreshIndicator(
-        color: TextColor.appColor,
+        color: Theme.of(context).colorScheme.primary,
         onRefresh: () => context.read<MentorProfileProvider>().fetchProfile(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            children: [
-              // ── Section 1: Hero banner (edge-to-edge, no horizontal padding) ──
+        child: Column(
+          children: [
+            // ── Section 1: Hero banner (edge-to-edge, no horizontal padding) ──
               MentorHeroBanner(
                 coverUrl: profile.coverUrl,
                 avatarUrl: profile.avatarUrl,
@@ -212,13 +212,13 @@ class _MentorProfileBody extends StatelessWidget {
                     const SizedBox(height: 12), // 12px between sections
                     // ── Section 6: Videos ──
                     const SectionHeader(
-                      title: 'Latest Videos',
+                      title: 'Videos',
                     ),
                     VideosHorizontalListView(videos: profile.videos),
                     const SizedBox(height: 12), // 12px between sections
                     // ── Section 7: Completed Courses ──
                     const SectionHeader(
-                      title: 'Featured Courses',
+                      title: 'Completed Courses',
                     ),
                     CompletedCoursesVerticalListView(
                       courses: profile.courses,
@@ -266,6 +266,7 @@ Future<void> _showAvatarOptions(
     case AvatarOption.facebook:
       _openFacebookProfile(context, profile);
     case AvatarOption.view:
+      if (profile.avatarUrl == null || profile.avatarUrl!.isEmpty) return;
       Navigator.pushNamed(
         context,
         AppRoutes.fullScreenImage,
@@ -323,6 +324,7 @@ Future<void> _showCoverOptions(
     case AvatarOption.facebook:
       break;
     case AvatarOption.view:
+      if (profile.coverUrl == null || profile.coverUrl!.isEmpty) return;
       Navigator.pushNamed(
         context,
         AppRoutes.fullScreenImage,

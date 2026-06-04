@@ -16,7 +16,7 @@
 -keep class io.flutter.plugins.** { *; }
 -keep class **.GeneratedPluginRegistrant { *; }
 
-# Keep all classes used by the video_player plugin (ExoPlayer).
+# Keep all classes used by the video_player plugin (ExoPlayer / Media3).
 -keep class com.google.android.exoplayer2.** { *; }
 -keep class com.google.android.exoplayer2.ext.** { *; }
 -keep class com.google.android.exoplayer2.source.** { *; }
@@ -31,6 +31,12 @@
 -keep class com.google.android.exoplayer2.drm.** { *; }
 -keep class com.google.android.exoplayer2.text.** { *; }
 -keep class com.google.android.exoplayer2.offline.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class androidx.media3.common.** { *; }
+-keep class androidx.media3.exoplayer.** { *; }
+-keep class androidx.media3.ui.** { *; }
+-keep class androidx.media3.datasource.** { *; }
+-keep class androidx.media3.decoder.** { *; }
 
 # Keep all classes from google_sign_in, flutter_secure_storage, shared_preferences.
 -keep class com.google.android.gms.** { *; }

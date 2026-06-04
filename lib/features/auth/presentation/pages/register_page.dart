@@ -218,7 +218,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
         CustomTextField(
           label: "Phone Number",
           hint: "01XXXXXXXXX",
-          isRequired: true,
+          isRequired: false,
           controller: widget.phoneController,
           keyboardType: TextInputType.phone,
           inputFormatters: [LengthLimitingTextInputFormatter(20)],
