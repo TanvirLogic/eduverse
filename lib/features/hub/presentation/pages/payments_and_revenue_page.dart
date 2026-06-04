@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../global/core/constants/text/text_color.dart';
 import '../../../../global/core/widgets/app_back_button.dart';
-import '../../../../global/core/widgets/auth_button.dart';
 
 class PaymentsAndRevenuePage extends StatelessWidget {
   const PaymentsAndRevenuePage({super.key});
@@ -12,6 +12,24 @@ class PaymentsAndRevenuePage extends StatelessWidget {
     final isDark = cs.brightness == Brightness.dark;
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: AppBackButton(),
+        ),
+        title: Text(
+          'Payments & Revenue',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w500,
+            color: cs.onSurface,
+          ),
+        ),
+        centerTitle: true,
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -19,21 +37,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 20),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: AppBackButton(),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Payments & Revenue',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
               // ── Metrics row ──
               Row(
                 children: [
@@ -41,7 +45,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                     child: _MetricCard(
                       label: 'Total In',
                       amount: '৳9640',
-                      icon: Icons.account_balance_wallet_outlined,
+                      iconPath: 'assets/images/revenue_icons/total_in.svg',
                       iconColor: cs.primary,
                       cs: cs,
                       isDark: isDark,
@@ -52,7 +56,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                     child: _MetricCard(
                       label: 'Total Out',
                       amount: '৳7400',
-                      icon: Icons.wallet_giftcard_outlined,
+                      iconPath: 'assets/images/revenue_icons/total_out.svg',
                       iconColor: const Color(0xFFEF4444),
                       cs: cs,
                       isDark: isDark,
@@ -72,7 +76,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                     'Recent Activity',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
@@ -86,7 +90,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                       children: [
                         Text(
                           'This Month',
-                          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(width: 4),
                         const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 16),
@@ -103,7 +107,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 amount: '+৳3500.00',
                 status: 'Completed',
                 isPositive: true,
-                icon: Icons.book_outlined,
+                iconPath: 'assets/images/revenue_icons/book_icon.svg',
                 iconBg: TextColor.appColor.withValues(alpha: 0.1),
                 iconColor: TextColor.appColor,
               ),
@@ -114,7 +118,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 amount: '-৳4500.00',
                 status: 'Completed',
                 isPositive: false,
-                icon: Icons.campaign_outlined,
+                iconPath: 'assets/images/revenue_icons/ad_account.svg',
                 iconBg: const Color(0xFFEA580C).withValues(alpha: 0.1),
                 iconColor: const Color(0xFFEA580C),
               ),
@@ -125,7 +129,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 amount: '-৳2950.00',
                 status: 'Completed',
                 isPositive: false,
-                icon: Icons.account_balance_outlined,
+                iconPath: 'assets/images/revenue_icons/withdraw.svg',
                 iconBg: const Color(0xFFEF4444).withValues(alpha: 0.1),
                 iconColor: const Color(0xFFEF4444),
               ),
@@ -136,7 +140,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 amount: '+৳6140.00',
                 status: 'Completed',
                 isPositive: true,
-                icon: Icons.account_balance_wallet_outlined,
+                iconPath: 'assets/images/revenue_icons/total_in.svg',
                 iconBg: const Color(0xFF10B981).withValues(alpha: 0.1),
                 iconColor: const Color(0xFF10B981),
               ),
@@ -147,14 +151,9 @@ class PaymentsAndRevenuePage extends StatelessWidget {
                 amount: '-৳4000.00',
                 status: 'Pending',
                 isPositive: false,
-                icon: Icons.account_balance_outlined,
+                iconPath: 'assets/images/revenue_icons/withdraw.svg',
                 iconBg: const Color(0xFFEF4444).withValues(alpha: 0.1),
                 iconColor: const Color(0xFFEF4444),
-              ),
-              const SizedBox(height: 32),
-              AuthButton(
-                text: 'Withdraw Funds',
-                onPressed: () {},
               ),
               const SizedBox(height: 24),
             ],
@@ -170,7 +169,7 @@ class PaymentsAndRevenuePage extends StatelessWidget {
 class _MetricCard extends StatelessWidget {
   final String label;
   final String amount;
-  final IconData icon;
+  final String iconPath;
   final Color iconColor;
   final ColorScheme cs;
   final bool isDark;
@@ -178,7 +177,7 @@ class _MetricCard extends StatelessWidget {
   const _MetricCard({
     required this.label,
     required this.amount,
-    required this.icon,
+    required this.iconPath,
     required this.iconColor,
     required this.cs,
     required this.isDark,
@@ -200,7 +199,12 @@ class _MetricCard extends StatelessWidget {
           CircleAvatar(
             radius: 22,
             backgroundColor: iconColor.withValues(alpha: 0.1),
-            child: Icon(icon, color: iconColor, size: 20),
+            child: SvgPicture.asset(
+              iconPath,
+              width: 20,
+              height: 20,
+              colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -211,7 +215,7 @@ class _MetricCard extends StatelessWidget {
                   amount,
                   style: TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w500,
                     color: cs.onSurface,
                   ),
                 ),
@@ -221,7 +225,7 @@ class _MetricCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     color: cs.onSurface.withValues(alpha: 0.6),
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -278,7 +282,7 @@ class _FilterPillRowState extends State<_FilterPillRow> {
                 _categories[index],
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: isSelected ? Colors.white : cs.onSurface.withValues(alpha: 0.7),
                 ),
               ),
@@ -298,7 +302,7 @@ class _TransactionCard extends StatelessWidget {
   final String amount;
   final String status;
   final bool isPositive;
-  final IconData icon;
+  final String iconPath;
   final Color iconBg;
   final Color iconColor;
 
@@ -308,7 +312,7 @@ class _TransactionCard extends StatelessWidget {
     required this.amount,
     required this.status,
     required this.isPositive,
-    required this.icon,
+    required this.iconPath,
     required this.iconBg,
     required this.iconColor,
   });
@@ -333,7 +337,7 @@ class _TransactionCard extends StatelessWidget {
         amount: amount,
         status: status,
         isPositive: isPositive,
-        icon: icon,
+        iconPath: iconPath,
         iconBg: iconBg,
         iconColor: iconColor,
       ),
@@ -349,7 +353,7 @@ class _TransactionTile extends StatelessWidget {
   final String amount;
   final String status;
   final bool isPositive;
-  final IconData icon;
+  final String iconPath;
   final Color iconBg;
   final Color iconColor;
 
@@ -359,7 +363,7 @@ class _TransactionTile extends StatelessWidget {
     required this.amount,
     required this.status,
     required this.isPositive,
-    required this.icon,
+    required this.iconPath,
     required this.iconBg,
     required this.iconColor,
   });
@@ -374,7 +378,12 @@ class _TransactionTile extends StatelessWidget {
         CircleAvatar(
           radius: 24,
           backgroundColor: isDark ? cs.surfaceContainerHighest : iconBg,
-          child: Icon(icon, color: iconColor, size: 22),
+          child: SvgPicture.asset(
+            iconPath,
+            width: 22,
+            height: 22,
+            colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -385,7 +394,7 @@ class _TransactionTile extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: cs.onSurface,
                 ),
               ),
@@ -395,7 +404,7 @@ class _TransactionTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   color: cs.onSurface.withValues(alpha: 0.5),
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
             ],
@@ -408,7 +417,7 @@ class _TransactionTile extends StatelessWidget {
               amount,
               style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w500,
                 color: isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
               ),
             ),
@@ -418,7 +427,7 @@ class _TransactionTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 color: status == 'Pending' ? const Color(0xFFF59E0B) : cs.onSurface.withValues(alpha: 0.5),
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],

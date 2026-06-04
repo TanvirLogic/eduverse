@@ -139,7 +139,7 @@ class _HubPageState extends State<HubPage> {
               cs: cs,
               isDark: isDark,
               children: [
-                _MenuRowTile(icon: Icons.grid_view_rounded, label: 'Mentor Dashboard', onTap: () => Navigator.pushNamed(context, AppRoutes.mentorDashboard), cs: cs, isDark: isDark, isGeneral: true),
+                _MenuRowTile(iconAsset: Images.hubMentorDashboard, label: 'Mentor Dashboard', onTap: () => Navigator.pushNamed(context, AppRoutes.mentorDashboard), cs: cs, isDark: isDark, isGeneral: true),
                 _MenuRowTile(iconAsset: Images.hubTransaction, label: 'Transactions & Revenue', onTap: () => Navigator.pushNamed(context, AppRoutes.paymentsAndRevenue), cs: cs, isDark: isDark, isGeneral: true),
                 _MenuRowTile(iconAsset: Images.hubAdAccount, label: 'Ad Account', onTap: () => Navigator.pushNamed(context, AppRoutes.adsManager), cs: cs, isDark: isDark, isGeneral: true),
               ],
@@ -161,7 +161,7 @@ class _HubPageState extends State<HubPage> {
                   isGeneral: true,
                 ),
                 _ToggleRowTile(iconAsset: Images.hubNotification, label: 'Notification', value: true, cs: cs, isDark: isDark, isGeneral: true),
-                _ToggleRowTile(icon: Icons.email_outlined, label: 'Email Notification', value: false, cs: cs, isDark: isDark, isGeneral: true),
+                _ToggleRowTile(iconAsset: Images.hubMail, label: 'Email Notification', value: false, cs: cs, isDark: isDark, isGeneral: true),
               ],
             ),
             const SizedBox(height: 16),
@@ -614,8 +614,8 @@ class _LogoutButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
-        backgroundColor: isDark ? const Color(0xFFDC2626).withValues(alpha: 0.15) : const Color(0xFFFEF2F2),
-        side: BorderSide(color: isDark ? const Color(0xFFDC2626).withValues(alpha: 0.3) : const Color(0xFFFEE2E2)),
+        backgroundColor: const Color(0xFFFCF3F3),
+        side: const BorderSide(color: Color(0xFFEBADAD)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(28),
         ),
@@ -626,14 +626,18 @@ class _LogoutButton extends StatelessWidget {
         children: [
           Text(
             'Logout',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
-              color: const Color(0xFFDC2626),
+              color: Color(0xFFC53030),
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFDC2626)),
+          SvgPicture.asset(
+            Images.logout,
+            width: 18,
+            height: 18,
+          ),
         ],
       ),
     );

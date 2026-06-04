@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../global/core/constants/images/images.dart';
 import '../../../../global/core/constants/text/text_color.dart';
 import '../../../../global/core/routes/app_routes.dart';
 import '../../../../global/core/widgets/app_back_button.dart';
@@ -39,15 +41,23 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16.0),
-            child: IconButton(
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.adsCreate),
-              icon: const Icon(Icons.add),
-              style: IconButton.styleFrom(
-                backgroundColor: TextColor.appColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            child: GestureDetector(
+              onTap: () => Navigator.pushNamed(context, AppRoutes.adsCreate),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [
+                      TextColor.appColor,
+                      TextColor.appColor.withValues(alpha: 0.6),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
+                child: const Icon(Icons.add, color: Colors.white, size: 20),
               ),
             ),
           )
@@ -63,7 +73,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                   children: [
                     Expanded(
                       child: _buildSummaryCard(
-                        icon: Icons.campaign_outlined,
+                        iconPath: Images.adAccount,
                         iconBg: const Color(0xFFEA580C).withValues(alpha: 0.1),
                         iconColor: const Color(0xFFEA580C),
                         value: '02',
@@ -75,7 +85,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                     const SizedBox(width: 16),
                     Expanded(
                       child: _buildSummaryCard(
-                        icon: Icons.trending_up_rounded,
+                        iconPath: Images.total_impression,
                         iconBg: const Color(0xFF16A34A).withValues(alpha: 0.1),
                         iconColor: const Color(0xFF16A34A),
                         value: '14,280',
@@ -110,7 +120,7 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
                   _AdCampaignCard(
                     title: 'Learn Python in 30 days',
                     subtitle: 'Poster ad · Started 22 May',
-                    icon: Icons.book_outlined,
+                    iconPath: Images.book_ads,
                     iconColor: TextColor.appColor,
                     iconBg: TextColor.appColor.withValues(alpha: 0.1),
                     spentAmount: 4200,
@@ -186,7 +196,9 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
   }
 
   Widget _buildSummaryCard({
-    required IconData icon,
+    String? iconPath,
+    IconData? icon,
+    double? iconSize,
     required Color iconBg,
     required Color iconColor,
     required String value,
@@ -208,9 +220,11 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
           CircleAvatar(
             radius: 20,
             backgroundColor: isDark ? cs.surfaceContainerHighest : iconBg,
-            child: Icon(icon, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: 8),
+            child: iconPath != null
+                ? SvgPicture.asset(iconPath, width: iconSize ?? 20, height: iconSize ?? 20, colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn))
+                : Icon(icon, color: iconColor, size: iconSize ?? 20),
+              ),
+              const SizedBox(width: 8),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -248,7 +262,8 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
 class _AdCampaignCard extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
+  final String? iconPath;
+  final IconData? icon;
   final Color iconColor;
   final Color iconBg;
   final int spentAmount;
@@ -261,7 +276,8 @@ class _AdCampaignCard extends StatelessWidget {
   const _AdCampaignCard({
     required this.title,
     required this.subtitle,
-    required this.icon,
+    this.iconPath,
+    this.icon,
     required this.iconColor,
     required this.iconBg,
     required this.spentAmount,
@@ -295,13 +311,15 @@ class _AdCampaignCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 24,
+                    height: 24,
                     decoration: BoxDecoration(
-                      color: isDark ? cs.surfaceContainerHighest : iconBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 20),
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: iconPath != null
+                        ? SvgPicture.asset(iconPath!, width: 20, height: 20, colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn))
+                        : Icon(icon, color: iconColor, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -330,17 +348,21 @@ class _AdCampaignCard extends StatelessWidget {
               ),
               if (isActiveBadgeVisible)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: TextColor.appColor.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(20),
+                    color: const Color(0xFFEFF5FB),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFACCDEC),
+                      width: 0.5,
+                    ),
                   ),
                   child: Text(
                     'Active',
                     style: TextStyle(
-                      fontSize: 12,
                       color: TextColor.appColor,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),

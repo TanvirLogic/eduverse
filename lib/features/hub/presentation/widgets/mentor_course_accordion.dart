@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../global/core/constants/images/images.dart';
 import '../../../../../global/core/constants/text/text_color.dart';
 import '../../../../../global/core/routes/app_routes.dart';
 import '../../../../../global/core/widgets/auth_button.dart';
@@ -41,9 +43,9 @@ class CourseAccordion extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: cs.onSurface,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: TextColor.primaryTextColor,
           ),
         ),
         const SizedBox(height: 6),
@@ -57,10 +59,10 @@ class CourseAccordion extends StatelessWidget {
 
     if (!hasContent) {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isDark ? cs.surfaceContainerLow : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
           color: const Color(0xFFEFEFF0),
         ),
@@ -72,7 +74,7 @@ class CourseAccordion extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? cs.surfaceContainerLow : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: const Color(0xFFEFEFF0),
         ),
@@ -83,13 +85,13 @@ class CourseAccordion extends StatelessWidget {
           key: ValueKey('${id}_$isExpanded'),
           initiallyExpanded: isExpanded,
           onExpansionChanged: onExpansionChanged,
-          tilePadding: const EdgeInsets.all(16),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          tilePadding: const EdgeInsets.all(12),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           collapsedShape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
           collapsedIconColor: cs.onSurface.withValues(alpha: 0.6),
           iconColor: cs.onSurface.withValues(alpha: 0.6),
@@ -123,17 +125,20 @@ class MetaBadgeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 6,
+    return Row(
       children: [
-        MetaBadge(icon: Icons.videocam_outlined, label: '$videosCount Video'),
         MetaBadge(
-          icon: Icons.assignment_outlined,
+          icon: SvgPicture.asset(Images.video_icon, width: 16, height: 16),
+          label: '$videosCount Video',
+        ),
+        const SizedBox(width: 8),
+        MetaBadge(
+          icon: SvgPicture.asset(Images.resource, width: 16, height: 16),
           label: '${resourcesCount.toString().padLeft(2, '0')} Resource',
         ),
+        const SizedBox(width: 8),
         MetaBadge(
-          icon: Icons.people_outline_rounded,
+          icon: SvgPicture.asset(Images.totalStudent, width: 16, height: 16),
           label: '$studentsCount Students',
         ),
       ],
@@ -142,25 +147,23 @@ class MetaBadgeRow extends StatelessWidget {
 }
 
 class MetaBadge extends StatelessWidget {
-  final IconData icon;
+  final Widget icon;
   final String label;
 
   const MetaBadge({super.key, required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: TextColor.appColor),
-        const SizedBox(width: 4),
+        icon,
+        const SizedBox(width: 2),
         Text(
           label,
           style: TextStyle(
-            fontSize: 11,
-            color: cs.onSurface.withValues(alpha: 0.6),
+            fontSize: 12,
+            color: TextColor.primaryTextColor,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -190,29 +193,27 @@ class ExpandedCourseContent extends StatelessWidget {
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFFF9F9F9),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             children: [
               FinancialRow(
                 label: 'Gross Amount',
                 value: grossAmount,
-                valueColor: cs.onSurface,
-                cs: cs,
+                valueColor: TextColor.primaryTextColor,
               ),
               if (platformFee != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 FinancialRow(
                   label: 'Platform Fee (25%)',
                   value: platformFee!,
-                  valueColor: const Color(0xFFEF4444),
-                  cs: cs,
+                  valueColor: TextColor.primaryTextColor,
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10.0),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Divider(
                     height: 1,
                     thickness: 0.5,
@@ -224,16 +225,14 @@ class ExpandedCourseContent extends StatelessWidget {
                 FinancialRow(
                   label: 'Net Earnings',
                   value: netEarnings!,
-                  valueColor: TextColor.appColor,
-                  cs: cs,
-                  isBold: true,
+                  valueColor: TextColor.primaryTextColor,
                 ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        AuthButton(
+        const SizedBox(height: 12),
+      AuthButton(
           text: 'Manage Module',
           onPressed: () => Navigator.pushNamed(context, AppRoutes.manageModule),
           height: 44,
@@ -248,16 +247,12 @@ class FinancialRow extends StatelessWidget {
   final String label;
   final String value;
   final Color valueColor;
-  final ColorScheme cs;
-  final bool isBold;
 
   const FinancialRow({
     super.key,
     required this.label,
     required this.value,
     required this.valueColor,
-    required this.cs,
-    this.isBold = false,
   });
 
   @override
@@ -269,8 +264,8 @@ class FinancialRow extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 13,
-            color: cs.onSurface.withValues(alpha: 0.6),
-            fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+            color: TextColor.primaryTextColor,
+            fontWeight: FontWeight.w500,
           ),
         ),
         Text(
@@ -278,7 +273,7 @@ class FinancialRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             color: valueColor,
-            fontWeight: isBold ? FontWeight.w800 : FontWeight.w700,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

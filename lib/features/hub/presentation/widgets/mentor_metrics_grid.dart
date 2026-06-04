@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../global/core/constants/images/images.dart';
 import '../../../../../global/core/constants/text/text_color.dart';
 
 class MetricsGrid extends StatelessWidget {
@@ -15,7 +17,7 @@ class MetricsGrid extends StatelessWidget {
           children: [
             Expanded(
               child: MetricCard(
-                icon: Icons.book_outlined,
+                iconPath: 'assets/images/revenue_icons/book_icon.svg',
                 valueText: '12',
                 labelText: 'Total Courses',
                 cs: cs,
@@ -25,7 +27,7 @@ class MetricsGrid extends StatelessWidget {
             const SizedBox(width: 16),
             Expanded(
               child: MetricCard(
-                icon: Icons.account_balance_wallet_outlined,
+                iconPath: 'assets/images/revenue_icons/total_in.svg',
                 valueText: '৳9640',
                 labelText: 'Total Earning',
                 cs: cs,
@@ -39,7 +41,7 @@ class MetricsGrid extends StatelessWidget {
           children: [
             Expanded(
               child: MetricCard(
-                icon: Icons.people_outline_rounded,
+                iconPath: Images.totalStudent,
                 valueText: '1234',
                 labelText: 'Total Student',
                 cs: cs,
@@ -49,7 +51,7 @@ class MetricsGrid extends StatelessWidget {
             const SizedBox(width: 16),
             Expanded(
               child: MetricCard(
-                icon: Icons.star_border_rounded,
+                iconPath: Images.star,
                 valueText: '4.8',
                 trailingText: '(342)',
                 labelText: 'Reviews',
@@ -65,7 +67,8 @@ class MetricsGrid extends StatelessWidget {
 }
 
 class MetricCard extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  final String? iconPath;
   final String valueText;
   final String? trailingText;
   final String labelText;
@@ -74,13 +77,26 @@ class MetricCard extends StatelessWidget {
 
   const MetricCard({
     super.key,
-    required this.icon,
+    this.icon,
+    this.iconPath,
     required this.valueText,
     this.trailingText,
     required this.labelText,
     required this.cs,
     required this.isDark,
   });
+
+  Widget _buildIcon() {
+    if (iconPath != null) {
+      return SvgPicture.asset(
+        iconPath!,
+        width: 20,
+        height: 20,
+        colorFilter: ColorFilter.mode(TextColor.appColor, BlendMode.srcIn),
+      );
+    }
+    return Icon(icon, color: TextColor.appColor, size: 20);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +114,7 @@ class MetricCard extends StatelessWidget {
           CircleAvatar(
             radius: 20,
             backgroundColor: TextColor.appColor.withValues(alpha: 0.08),
-            child: Icon(icon, color: TextColor.appColor, size: 20),
+            child: _buildIcon(),
           ),
           const SizedBox(width: 10),
           Expanded(

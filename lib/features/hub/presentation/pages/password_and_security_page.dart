@@ -194,7 +194,7 @@ class _PasswordAndSecurityPageState extends State<PasswordAndSecurityPage> {
                     ],
                   ),
                 ),
-                // ── Change Email Section (outside password Form) ─
+                // ── Change Email Section (outside password Form) ─_
                 Text(
                   'Change Email',
                   style: TextStyle(

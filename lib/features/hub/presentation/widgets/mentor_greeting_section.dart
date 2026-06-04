@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../../../global/core/constants/text/text_color.dart';
 
 class GreetingSection extends StatelessWidget {
-  const GreetingSection({super.key});
+  final String? name;
+
+  const GreetingSection({super.key, this.name});
 
   String get _greeting {
     final hour = DateTime.now().hour;
@@ -29,7 +31,7 @@ class GreetingSection extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Liza Rahman',
+          name ?? 'User',
           style: TextStyle(
             fontSize: 20,
             color: isDark ? Colors.white : TextColor.primaryTextColor,

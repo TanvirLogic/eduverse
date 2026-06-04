@@ -38,12 +38,12 @@ class Images {
   // ============================= Hub Page Icons ================================ //
   static const String hubProfileDetails = 'assets/images/course_icons/profile_details.svg';
   static const String hubPasswordSecurity = 'assets/images/course_icons/password_security.svg';
-  static const String hubMentorDashboard = 'assets/images/course_icons/mentor_dashboard.svg';
+  static const String hubMentorDashboard = 'assets/images/course_icons/mentor_dashboard_icon.svg';
   static const String hubTransaction = 'assets/images/course_icons/transaction.svg';
   static const String hubAdAccount = 'assets/images/course_icons/ad_account.svg';
   static const String hubDarkMode = 'assets/images/course_icons/dark_mode.svg';
   static const String hubNotification = 'assets/images/course_icons/notification_icon.svg';
-  static const String hubMail = 'assets/images/course_icons/mail.png';
+  static const String hubMail = 'assets/images/course_icons/email_icon.svg';
 
   // ========================= Course Section Icons ============================== //
 
@@ -51,5 +51,28 @@ class Images {
   static const String dollar = 'assets/images/course_icons/dollar_icon.svg';
   static const String languageIcon = 'assets/images/course_icons/language_icon.svg';
   static const String language = 'assets/images/course_icons/language_icon.svg';
+
+  // ======================== Payments and Revenue Icons =============================== //
+  static const String adAccount = 'assets/images/revenue_icons/ad_account.svg';
+  static const String totalIn = 'assets/images/revenue_icons/total_in.svg';
+  static const String totalOut = 'assets/images/revenue_icons/total_out.svg';
+  static const String withdraw = 'assets/images/revenue_icons/withdraw.svg';
+  static const String book = 'assets/images/revenue_icons/book_icon.svg';
+
+  // ======================== Mentor Dashboard Icons =============================== //
+
+  static const String resource = 'assets/images/course_icons/reource_icon.svg';
+  static const String star = 'assets/images/course_icons/star.svg';
+  static const String totalStudent = 'assets/images/course_icons/total_student.svg';
+
+  // ============================= Action Icons ================================ //
+  static const String logout = 'assets/images/course_icons/logout.svg';
+
+  // ============================= Ads Manager Icons ================================ //
+  static const String learn_video = 'assets/images/course_icons/learn_icon.svg';
+  static const String total_impression = 'assets/images/course_icons/total_impression.svg';
+  static const String activeAds = 'assets/images/revenue_icons/ad_account.svg';
+  static const String book_ads = 'assets/images/course_icons/book_ads.svg';
+
 
 }

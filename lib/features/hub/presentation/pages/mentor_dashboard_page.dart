@@ -1,4 +1,7 @@
+import 'package:edtech/features/profile/mentor/presentation/providers/mentor_profile_provider.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../global/core/widgets/app_back_button.dart';
 import '../widgets/mentor_balance_banner.dart';
 import '../widgets/mentor_course_accordion.dart';
@@ -14,6 +17,14 @@ class MentorDashboardPage extends StatefulWidget {
 
 class _MentorDashboardPageState extends State<MentorDashboardPage> {
   String? _expandedCourseId = 'course_1';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<MentorProfileProvider>().fetchProfile();
+    });
+  }
 
   void _onExpansionChanged(String id, bool isExpanded) {
     setState(() {
@@ -54,7 +65,9 @@ class _MentorDashboardPageState extends State<MentorDashboardPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 8),
-              const GreetingSection(),
+              GreetingSection(
+                name: context.watch<MentorProfileProvider>().profile?.name,
+              ),
               const SizedBox(height: 24),
               const BalanceBanner(balance: '৳32,688'),
               const SizedBox(height: 16),
@@ -65,7 +78,7 @@ class _MentorDashboardPageState extends State<MentorDashboardPage> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  color: TextColor.appColor,
                 ),
               ),
               const SizedBox(height: 16),
