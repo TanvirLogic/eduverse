@@ -74,8 +74,15 @@ class GoogleSignInService {
 
   /// Attempts a Google Sign-In and returns the idToken on success, or `null`
   /// if the user cancels.
+  ///
+  /// Always calls [signOut] first so the native account picker appears
+  /// (otherwise `google_sign_in` silently reuses the last account, making it
+  /// impossible to switch Google accounts after logging out of the app).
   Future<String?> signIn() async {
     AppLogger.i('Google Sign-In: opening account picker...');
+
+    // Force the account picker by clearing the previous session.
+    await _googleSignIn.signOut();
 
     final googleUser = await _googleSignIn.signIn();
     if (googleUser == null) {

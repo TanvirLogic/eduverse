@@ -41,6 +41,7 @@ flutter:
     - assets/images/icons/nav/
     - assets/images/icons/hub/
     - assets/images/icons/course/
+    - assets/images/course_icons/
     - assets/images/icons/action/
     - assets/images/profile_icons/
     - assets/images/social_icons/

@@ -152,6 +152,91 @@ class AuthProvider extends ChangeNotifier {
 
   // ── Google Sign-In ────────────────────────────────────────────────────
 
+  /// Step 1: Get idToken from Google SDK (opens the native account picker).
+  /// Returns the idToken on success, or null if the user cancels.
+  Future<String?> getGoogleIdToken() async {
+    _isGoogleLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final idToken = await googleSignInService.signIn();
+      if (idToken == null) {
+        _isGoogleLoading = false;
+        notifyListeners();
+        return null;
+      }
+      return idToken;
+    } catch (e) {
+      _errorMessage = "Google Sign-In Error: ${e.toString()}";
+
+      final message = e.toString();
+      if (message.contains('ApiException: 10')) {
+        ToastService.showError(
+          'Google Sign-In failed. Please ensure the app is properly '
+          'configured (SHA-1 / Google Cloud Console).',
+        );
+      } else {
+        ToastService.showError(_errorMessage!);
+      }
+
+      _isGoogleLoading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Step 2: Complete sign-in with the idToken from [getGoogleIdToken]
+  /// and the user-chosen [role] (e.g. 'STUDENT' or 'MENTOR').
+  Future<void> completeGoogleSignIn(String idToken, String role) async {
+    _isGoogleLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      AppLogger.i(
+        'AuthProvider: Completing Google sign-in with role=$role',
+      );
+
+      final result = await signInWithGoogleUseCase(
+        SignInWithGoogleParams(idToken: idToken, role: role),
+      );
+
+      result.fold(
+        (failure) {
+          _errorMessage = failure.message;
+          ToastService.showError(failure.message);
+        },
+        (user) {
+          _user = user;
+        },
+      );
+
+      // ── Token persistence (awaited) ──────────────────────────────────
+      if (_user != null && _errorMessage == null) {
+        ToastService.showSuccess("Welcome ${_user!.firstName}!");
+        await _saveTokens(_user!);
+        await _saveUserRole(_user!);
+      }
+    } catch (e) {
+      _errorMessage = "Google Sign-In Error: ${e.toString()}";
+
+      final message = e.toString();
+      if (message.contains('ApiException: 10')) {
+        ToastService.showError(
+          'Google Sign-In failed. Please ensure the app is properly '
+          'configured (SHA-1 / Google Cloud Console).',
+        );
+      } else {
+        ToastService.showError(_errorMessage!);
+      }
+    }
+
+    _isGoogleLoading = false;
+    notifyListeners();
+  }
+
+  @Deprecated('Use getGoogleIdToken() + completeGoogleSignIn() instead')
   Future<void> signInWithGoogle({String role = 'STUDENT'}) async {
     _isGoogleLoading = true;
     _errorMessage = null;

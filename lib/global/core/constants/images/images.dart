@@ -29,8 +29,8 @@ class Images {
   static const String uploadIcon = 'assets/images/icons/nav/upload_icon.svg';
 
   // ============================= Post Overlay ================================ //
-  static const String uploadCourse = 'assets/images/profile_icons/upload_course.png';
-  static const String postVideo = 'assets/images/profile_icons/upload_video.png';
+  static const String uploadCourse = 'assets/images/course_icons/upload_course.png';
+  static const String postVideo = 'assets/images/course_icons/post_video.png';
 
   // ============================= Hub Page Icons ================================ //
   static const String hubProfileDetails = 'assets/images/icons/hub/profile_details.svg';

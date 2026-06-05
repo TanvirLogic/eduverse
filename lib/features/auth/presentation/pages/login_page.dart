@@ -1,4 +1,5 @@
 import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -283,6 +284,67 @@ class _SocialDivider extends StatelessWidget {
 class _GoogleButton extends StatelessWidget {
   const _GoogleButton();
 
+  Future<String?> _showRoleBottomSheet(BuildContext context) {
+    return showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        final cs = Theme.of(context).colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.onSurface.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  "Choose Account Type",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Select how you want to use Eduverse",
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                _RoleOptionTile(
+                  icon: Icons.school_outlined,
+                  title: "Student",
+                  subtitle: "Join courses and learn",
+                  onTap: () => Navigator.pop(context, 'STUDENT'),
+                ),
+                const SizedBox(height: 12),
+                _RoleOptionTile(
+                  icon: Icons.auto_awesome,
+                  title: "Mentor",
+                  subtitle: "Create courses and teach",
+                  onTap: () => Navigator.pop(context, 'MENTOR'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<AuthProvider>(
@@ -293,7 +355,13 @@ class _GoogleButton extends StatelessWidget {
           onPressed: authProvider.isGoogleLoading || authProvider.isLoginLoading
               ? null
               : () async {
-                  await authProvider.signInWithGoogle();
+                  final role = await _showRoleBottomSheet(context);
+                  if (role == null || !context.mounted) return;
+
+                  final idToken = await authProvider.getGoogleIdToken();
+                  if (idToken == null || !context.mounted) return;
+
+                  await authProvider.completeGoogleSignIn(idToken, role);
                   if (context.mounted && authProvider.user?.token != null) {
                     if (!context.mounted) return;
                     Navigator.pushReplacementNamed(context, AppRoutes.home);
@@ -341,6 +409,79 @@ class _GoogleButton extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleOptionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _RoleOptionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: TextColor.appColor.withValues(alpha: 0.3),
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: TextColor.appColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: TextColor.appColor, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: cs.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              color: TextColor.appColor,
+              size: 20,
+            ),
+          ],
         ),
       ),
     );
