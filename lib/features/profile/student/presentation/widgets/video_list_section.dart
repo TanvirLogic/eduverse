@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import 'video_player_screen.dart';
 
@@ -13,11 +14,6 @@ bool _isVideoUrl(String url) {
       lower.endsWith('.mkv');
 }
 
-/// Displays videos in a single horizontally scrollable row of polished cards.
-///
-/// If the [ProfileVideo.image] URL points to a video file (e.g. `.mp4`),
-/// tapping a card plays the video inline with play/pause and full-screen
-/// controls. Otherwise the image is shown as a thumbnail placeholder.
 class VideosHorizontalListView extends StatefulWidget {
   final List<ProfileVideo> videos;
 
@@ -31,7 +27,8 @@ class VideosHorizontalListView extends StatefulWidget {
 class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   int _activeIndex = -1;
 
-  VideoPlayerController? _controller;
+  Player? _player;
+  VideoController? _videoController;
   bool _isInitialized = false;
   bool _isPlaying = false;
   bool _isDisposed = false;
@@ -41,7 +38,7 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   @override
   void dispose() {
     _isDisposed = true;
-    _controller?.dispose();
+    _player?.dispose();
     super.dispose();
   }
 
@@ -61,47 +58,52 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   void _playAtIndex(int index) {
     if (index == _activeIndex) return;
 
-    _controller?.pause();
-    _controller?.dispose();
-    _controller = null;
+    final video = widget.videos[index];
+    if (!_isVideoUrl(video.video)) return;
+
+    _player?.pause();
+    _player?.dispose();
+    _player = null;
+    _videoController = null;
     _isInitialized = false;
     _isPlaying = false;
     _hasError = false;
+    setState(() => _activeIndex = index);
 
-    final video = widget.videos[index];
-    if (!_isVideoUrl(video.video)) {
-      return;
-    }
+    final player = Player();
+    _player = player;
+    _videoController = VideoController(player);
 
-    _controller = VideoPlayerController.networkUrl(Uri.parse(video.video));
-    _controller!
-        .initialize()
-        .then((_) {
-          if (!mounted || _isDisposed) return;
-          setState(() {
-            _activeIndex = index;
-            _isInitialized = true;
-            _isPlaying = true;
-            _showControls = true;
-          });
-          _controller!.play();
-          _startControlHideTimer();
-        })
-        .catchError((_) {
-          if (mounted && !_isDisposed) {
-            setState(() {
-              _activeIndex = index;
-              _isInitialized = false;
-              _hasError = true;
-            });
-          }
-        });
+    player.stream.playing.listen((playing) {
+      if (!mounted || _isDisposed) return;
+      setState(() {
+        _isInitialized = true;
+        _isPlaying = playing;
+        _showControls = true;
+      });
+      if (playing) _startControlHideTimer();
+    });
+
+    player.stream.error.listen((_) {
+      if (mounted && !_isDisposed) {
+        setState(() => _hasError = true);
+      }
+    });
+
+    player.open(Media(video.video)).then((_) {
+      player.play();
+    }).catchError((_) {
+      if (mounted && !_isDisposed) {
+        setState(() => _hasError = true);
+      }
+    });
   }
 
   void _stopActive() {
-    _controller?.pause();
-    _controller?.dispose();
-    _controller = null;
+    _player?.pause();
+    _player?.dispose();
+    _player = null;
+    _videoController = null;
     if (mounted) {
       setState(() {
         _activeIndex = -1;
@@ -113,29 +115,34 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   }
 
   void _togglePlayPause() {
-    if (_controller == null || !_isInitialized) return;
-    if (_controller!.value.isPlaying) {
-      _controller!.pause();
+    if (_player == null || !_isInitialized) return;
+    if (_isPlaying) {
+      _player!.pause();
       setState(() {
         _isPlaying = false;
         _showControls = true;
       });
     } else {
-      _controller!.play();
+      _player!.play();
       setState(() => _isPlaying = true);
       _startControlHideTimer();
     }
   }
 
   void _openFullScreen() {
-    if (_activeIndex < 0 || _controller == null) return;
-    final position = _controller!.value.position;
+    if (_activeIndex < 0 || _player == null) return;
+
+    _player!.pause();
+    setState(() {
+      _isPlaying = false;
+      _showControls = true;
+    });
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => VideoPlayerScreen(
           videoUrl: widget.videos[_activeIndex].video,
           title: widget.videos[_activeIndex].title,
-          initialPosition: position,
         ),
       ),
     );
@@ -146,7 +153,7 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
     if (widget.videos.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      height: 71 + 8 + 36,
+      height: 71 + 8 + 40,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -171,7 +178,7 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
                     isPlaying: _isPlaying,
                     hasError: _hasError,
                     showControls: _showControls,
-                    controller: _controller,
+                    videoController: _videoController,
                     onTap: () => _playAtIndex(index),
                     onPlayPause: isActive ? _togglePlayPause : null,
                     onFullScreen: isActive ? _openFullScreen : null,
@@ -203,10 +210,6 @@ class _VideosHorizontalListViewState extends State<VideosHorizontalListView> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Card widget: static placeholder or active video player
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _VideoCard extends StatelessWidget {
   final ProfileVideo video;
   final bool isActive;
@@ -214,7 +217,7 @@ class _VideoCard extends StatelessWidget {
   final bool isPlaying;
   final bool hasError;
   final bool showControls;
-  final VideoPlayerController? controller;
+  final VideoController? videoController;
   final VoidCallback onTap;
   final VoidCallback? onPlayPause;
   final VoidCallback? onFullScreen;
@@ -228,7 +231,7 @@ class _VideoCard extends StatelessWidget {
     required this.isPlaying,
     required this.hasError,
     required this.showControls,
-    required this.controller,
+    required this.videoController,
     required this.onTap,
     this.onPlayPause,
     this.onFullScreen,
@@ -258,7 +261,7 @@ class _VideoCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (video.image.isNotEmpty)
-              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, __, ___) => ColoredBox(color: cs.outlineVariant))
+              CachedNetworkImage(imageUrl: video.image, fit: BoxFit.cover, errorWidget: (_, _, _) => ColoredBox(color: cs.outlineVariant))
             else
               ColoredBox(color: cs.outlineVariant),
             Container(
@@ -311,8 +314,8 @@ class _VideoCard extends StatelessWidget {
               const Center(
                 child: Icon(Icons.videocam_off, color: Colors.white54, size: 20),
               )
-            else if (isInitialized && controller != null)
-              VideoPlayer(controller!)
+            else if (isInitialized && videoController != null)
+              Video(controller: videoController!, fit: BoxFit.cover, controls: null)
             else
               const Center(
                 child: SizedBox(

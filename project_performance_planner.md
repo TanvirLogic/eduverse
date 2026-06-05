@@ -21,6 +21,68 @@
 | Controllers | `TextEditingController` / `FocusNode` — **all disposed** ✅ |
 | Code Splitting | None — all routes eagerly imported |
 | Tab Pages | `IndexedStack` — all 4 pages always in memory |
+| Mock Data Prevalence | **Heavy** — 5+ modules use hardcoded mock data with no API integration |
+| Background Upload | **Not supported** — all uploads are foreground-only, block UI thread |
+| Video Player | `media_kit` for inline & full-screen — exists but **not wired** to any page navigation |
+| Payment Gateway | **None** — no Stripe/SSLCommerz/bKash SDK; success page is static mock |
+| Push Notifications | Local only (`flutter_local_notifications`) — **no FCM** |
+| Course/Video Upload | **UI only** — UploadCoursePage and UploadVideoPage have no file picker, no provider, no API calls |
+| Ads Infrastructure | **UI only** — AdsManagerPage and AdsCreatePage with hardcoded data, no API or ad SDK |
+
+### Complete Page Inventory (25 routes)
+
+| # | Route | Page | Status |
+|---|-------|------|--------|
+| 1 | `/` | `SplashPage` | ✅ Working — auto-login via token refresh |
+| 2 | `/login` | `LoginPage` | ✅ Working — email/password + Google OAuth |
+| 3 | `/register` | `RegisterPage` | ✅ Working — full form with role selection |
+| 4 | `/forgot-password` | `ForgotPasswordPage` | ✅ Working — sends OTP to email |
+| 5 | `/verification` | `VerificationPage` | ✅ Working — 6-digit email OTP |
+| 6 | `/reset-verification` | `ResetVerificationPage` | ✅ Working — OTP for password reset |
+| 7 | `/reset-password` | `SetNewPasswordPage` | ✅ Working — new password form |
+| 8 | `/password-success` | `PasswordSuccessPage` | ✅ Working — success screen |
+| 9 | `/home` | `MainNavShell` | ✅ Working — 4-tab shell (Social/Post/Courses/Hub) |
+| 10 | `/profile` | `StudentProfilePage` | ✅ Working — real API data |
+| 11 | `/mentor-profile` | `MentorProfilePage` | ✅ Working — real API data |
+| 12 | `/edit-profile` | `EditProfilePage` | ✅ Working — saves via API |
+| 13 | `/password-and-security` | `PasswordAndSecurityPage` | ✅ Working — change password/email via API |
+| 14 | `/payments-and-revenue` | `PaymentsAndRevenuePage` | ⚠️ **Mock data** — no API integration |
+| 15 | `/mentor-dashboard` | `MentorDashboardPage` | ⚠️ **Mock data** — no API integration |
+| 16 | `/full-screen-image` | `FullScreenImageViewer` | ✅ Working — hero animation image viewer |
+| 17 | `/upload-video-page` | `UploadVideoPage` | ❌ **UI only** — no file picker, no API |
+| 18 | `/upload-course-page` | `UploadCoursePage` | ❌ **UI only** — no file picker, no API |
+| 19 | `/course-details` | `CourseDetailsPage` | ⚠️ **Mock data** — mock course data |
+| 20 | `/enrolled-course` | `EnrolledCoursePage` | ⚠️ **Mock data** — mock course data |
+| 21 | `/payment-success` | `PaymentSuccessPage` | ❌ **Static mock** — no payment gateway |
+| 22 | `/notifications` | `NotificationsPage` | ⚠️ **Mock data** — hardcoded sample notifications |
+| 23 | `/manage-module` | `ManageModulePage` | ⚠️ **UI mostly** — module management UI with dummy data |
+| 24 | `/ads-manager` | `AdsManagerPage` | ❌ **UI only** — hardcoded campaigns, no API |
+| 25 | `/ads-create` | `AdsCreatePage` | ❌ **UI only** — no file picker, no payment |
+
+### Feature Implementation Status
+
+| Feature Area | Student | Mentor | Backend API |
+|-------------|---------|--------|-------------|
+| **Profile View** | ✅ `StudentProfilePage` | ✅ `MentorProfilePage` | `GET profile/me` |
+| **Profile Edit** | ✅ via `EditProfileProvider` | ✅ via `MentorProfileProvider` | `PUT profile/me` |
+| **Avatar Upload** | ✅ S3 presigned + stream | ✅ Same flow | `POST profile/avatar/upload-url` + `PUT profile/avatar/confirm` |
+| **Cover Upload** | ✅ Same pattern | ✅ Same flow | `POST profile/cover/upload-url` + `PUT profile/cover/confirm` |
+| **Course View** | ⚠️ Mock data | ⚠️ Mock data | `GET course/:id` |
+| **Enrolled Course** | ⚠️ Mock data | N/A | `GET enrolled-course/:id` |
+| **Course Upload** | ❌ UI only | ❌ UI only | Not integrated |
+| **Video Upload** | ❌ UI only | ❌ UI only | Not integrated |
+| **Module Management** | N/A | ⚠️ UI mostly | Not fully integrated |
+| **Payment** | ❌ Static mock | ❌ Static mock | No gateway SDK |
+| **Revenue/Transactions** | N/A | ⚠️ Mock data | Not integrated |
+| **Mentor Dashboard** | N/A | ⚠️ Mock data | Not integrated |
+| **Ads Campaigns** | ⚠️ UI only | ⚠️ UI only | Not integrated |
+| **Video Playback** | ✅ media_kit player exists | ✅ Same | 🔌 Not wired to any page |
+| **Social Feed** | ⚠️ UI with search | N/A | Not integrated |
+| **Notifications** | ⚠️ Mock data | ⚠️ Mock data | No FCM / push |
+| **Auth (login/register/reset)** | ✅ Complete | ✅ Complete | Fully integrated |
+| **Google Sign-In** | ✅ Complete | ✅ Complete | Fully integrated |
+| **Password Change** | ✅ Complete | ✅ Complete | `POST auth/change-password` |
+| **Dark Mode** | ✅ Complete | ✅ Complete | Persisted locally |
 
 ---
 
@@ -150,7 +212,233 @@ class AppLifecycleObserver extends ChangeNotifier implements WidgetsBindingObser
 
 ---
 
-#### 2.5 Move JSON parsing off the main isolate for large payloads
+#### 2.5 Implement background upload infrastructure for course/video uploads
+
+**Requirement**: Video uploads must continue when the app is backgrounded. Only initialization happens in-foreground.
+
+**Architecture**:
+
+```
+┌─────────────────────────────────────────┐
+│  Foreground                              │
+│                                          │
+│  1. User selects file (image_picker)     │
+│  2. Request presigned S3 URL from API    │
+│  3. Start foreground service notification│
+│  4. Delegate upload to background isolate│
+│  5. Show progress UI (0-100%)            │
+└──────────────┬──────────────────────────┘
+               │ app backgrounded
+               ▼
+┌─────────────────────────────────────────┐
+│  Background Service                      │
+│                                          │
+│  - Continues uploading in chunks         │
+│  - Shows persistent notification         │
+│  - Handles network interruptions         │
+│  - Stores upload state for resume        │
+│  - Confirms upload with API on completion│
+└─────────────────────────────────────────┘
+```
+
+**Implementation approach:**
+
+| Step | Package | Details |
+|------|---------|---------|
+| 1 | `flutter_background_service` | Keep Dart isolate alive for upload continuation |
+| 2 | `flutter_local_notifications` | Persistent "Uploading..." notification + progress |
+| 3 | `workmanager` | Fallback for scheduling retry on failure |
+| 4 | Existing S3 presigned URL pattern | Reuse `avatar_upload_provider.dart` streaming chunk logic |
+| 5 | Upload state persistence | `shared_preferences` or SQLite for resume capability |
+
+**Key behaviors:**
+
+```dart
+// ── Start background upload from foreground ──
+Future<void> startUpload({
+  required String filePath,
+  required String presignedUrl,
+  required String courseId,
+}) async {
+  // 1. Show foreground service notification
+  await FlutterBackgroundService().startService();
+
+  // 2. Send upload task to background isolate
+  final task = UploadTask(
+    filePath: filePath,
+    presignedUrl: presignedUrl,
+    chunkSize: 64 * 1024, // 64KB
+    onProgress: (progress) {
+      // Communicate progress back via MethodChannel or shared state
+    },
+  );
+
+  // 3. Start upload in background
+  await FlutterBackgroundService().invoke('upload', task.toMap());
+}
+
+// ── Background isolate handler ──
+void onBackgroundStart(ServiceInstance service) {
+  service.on('upload').listen((taskData) async {
+    final task = UploadTask.fromMap(taskData);
+    try {
+      await task.execute(
+        onProgress: (p) => service.invoke('progress', {'percent': p}),
+      );
+      // Confirm with API
+      await api.confirmUpload(task.courseId);
+      service.invoke('completed', {'courseId': task.courseId});
+    } catch (e) {
+      // Save for retry via workmanager
+      await Workmanager().registerOneOffTask('retry_${task.id}', 'uploadRetry');
+      service.invoke('failed', {'taskId': task.id, 'error': e.toString()});
+    }
+  });
+}
+```
+
+**Files to create:**
+
+| File | Purpose |
+|------|---------|
+| `lib/global/core/services/upload/upload_task.dart` | `UploadTask` model with chunked upload logic |
+| `lib/global/core/services/upload/background_upload_service.dart` | `flutter_background_service` wrapper |
+| `lib/features/courses/presentation/providers/course_upload_provider.dart` | Provider for course + video upload orchestration |
+| `lib/features/courses/domain/usecases/upload_course_usecase.dart` | Use case for course creation + file upload |
+| `lib/features/courses/data/datasources/courses_upload_data_source.dart` | Data source for presigned URL + confirm endpoints |
+
+**Endpoints needed (backend):**
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `POST courses/upload-url` | Get presigned upload URL | Returns `{uploadUrl, fileKey}` for video/course thumbnail |
+| `PUT courses/confirm` | Confirm upload | Notify backend that upload completed |
+| `POST courses/create` | Create course | Create course record with video/file references |
+| `POST courses/video` | Add video to course/module | Link uploaded video to module |
+
+---
+
+#### 2.6 Wire video player to all navigation entry points
+
+**Problem**: `VideoPlayerScreen` exists as a full-featured media_kit player but nothing navigates to it.
+
+**Entry points to wire:**
+
+| Source | Action | Priority |
+|--------|--------|----------|
+| `video_list_section.dart` (profile videos) | Already has fullscreen button ✅ | — |
+| `social_page.dart` video cards | Tap video card → full-screen player | P1 |
+| `course_details_page.dart` intro video | Tap thumbnail → full-screen player | P1 |
+| `enrolled_course_page.dart` lesson videos | Tap lesson → full-screen player | P1 |
+| `manage_module_page.dart` lesson preview | Tap play icon → full-screen player | P2 |
+
+**Pattern:**
+
+```dart
+// In social_page.dart video card tap handler:
+Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (_) => VideoPlayerScreen(
+      videoUrl: video.videoUrl,
+      title: video.title ?? 'Video',
+    ),
+  ),
+);
+```
+
+---
+
+#### 2.7 Connect course upload & video upload forms to real APIs
+
+**Problem**: `UploadCoursePage` and `UploadVideoPage` are UI-only with no file picker, no provider, no API calls.
+
+**Implementation plan:**
+
+| Component | Current | Target |
+|-----------|---------|--------|
+| `upload_zone.dart` | Styled container with no file picker | Wire `image_picker` / `file_picker` to select video files |
+| `UploadVideoPage` | Empty `onPressed` | Connect to `CourseUploadProvider` → presigned URL → background upload |
+| `UploadCoursePage` | Empty `onPressed` | Connect to `CourseUploadProvider` → create course → upload thumbnail → upload intro video |
+| `course_upload_provider.dart` | Doesn't exist | Create with `_isUploading`, `_progress`, `_error`, `uploadCourse()`, `uploadVideo()` |
+
+---
+
+#### 2.8 Integrate payment gateway
+
+**Current**: `PaymentSuccessPage` shows static mock data. No payment SDK or provider.
+
+**Options (Bangladesh-focused):**
+
+| Gateway | SDK Available | Notes |
+|---------|--------------|-------|
+| **SSLCommerz** | ✅ Official Flutter SDK | Most widely used in BD, supports all cards + bKash/Nagad |
+| **bKash** | ✅ Official merchant API | Direct bKash payment, popular for mobile |
+| **Stripe** | ✅ `flutter_stripe` | International, but requires additional setup for BD |
+| **ShurjoPay** | ✅ Official SDK | Bangladeshi gateway, simpler integration |
+
+**Implementation pattern:**
+
+```dart
+// ── Payment provider pattern ──
+class PaymentProvider extends ChangeNotifier {
+  Future<void> initiatePayment({
+    required double amount,
+    required String courseId,
+    required String userId,
+  }) async {
+    _isProcessing = true;
+    notifyListeners();
+
+    // 1. Create payment session on backend
+    final session = await paymentUseCase(CreatePaymentSession(
+      amount: amount,
+      courseId: courseId,
+      userId: userId,
+    ));
+
+    // 2. Open payment gateway (SSLCommerz example)
+    final result = await SslcommerzFlutterSdk().startPayment(
+      amount: amount,
+      currency: 'BDT',
+      productName: courseTitle,
+      ipnUrl: '${AppConfig.baseUrl}/payment/ipn',
+      // ...
+    );
+
+    // 3. Handle result
+    if (result.isSuccess) {
+      await enrollmentUseCase(EnrollInCourse(courseId: courseId));
+      // Navigate to PaymentSuccessPage with real data
+    }
+
+    _isProcessing = false;
+    notifyListeners();
+  }
+}
+```
+
+**Files to create:**
+
+| File | Purpose |
+|------|---------|
+| `lib/features/courses/presentation/providers/payment_provider.dart` | Payment orchestration |
+| `lib/features/courses/domain/usecases/create_payment_session_usecase.dart` | Create backend payment session |
+| `lib/features/courses/domain/usecases/confirm_payment_usecase.dart` | Confirm payment + enroll |
+| `lib/features/courses/data/datasources/payment_remote_data_source.dart` | Payment API calls |
+
+**Endpoints needed:**
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `POST payment/create-session` | Create payment session | Returns session ID + gateway URL |
+| `POST payment/confirm` | Confirm payment | Returns enrollment status |
+| `GET payment/history` | Transaction history | For PaymentsAndRevenuePage |
+| `GET mentor/revenue` | Mentor earnings | For MentorDashboardPage |
+
+---
+
+#### 2.9 Move JSON parsing off the main isolate for large payloads
 
 `json.decode(response.body)` and `json.encode(body)` in `BaseRemoteDataSource` run
 synchronously on the UI thread. For large profiles with videos + courses + social links,
@@ -180,7 +468,7 @@ responses before implementing — premature optimization adds complexity.
 
 ### P1 — Should Fix Before Feature Growth
 
-#### 2.6 Add retry logic for transient network failures
+#### 2.10 Add retry logic for transient network failures
 
 Currently only 401s are retried. Timeouts, 5xx, and connection errors fail immediately.
 
@@ -211,7 +499,7 @@ Future<Map<String, dynamic>> _retryableCall(
 
 ---
 
-#### 2.7 Extract inline `LinearGradient` and `TextStyle` objects to `const`
+#### 2.11 Extract inline `LinearGradient` and `TextStyle` objects to `const`
 
 Multiple build methods recreate `LinearGradient` and `TextStyle` objects on every frame:
 
@@ -227,7 +515,7 @@ Multiple build methods recreate `LinearGradient` and `TextStyle` objects on ever
 
 ---
 
-#### 2.8 Narrow `Consumer<T>` scope to prevent oversized rebuilds
+#### 2.12 Narrow `Consumer<T>` scope to prevent oversized rebuilds
 
 Several pages wrap their entire body in a single `Consumer<T>`, causing the full page to
 rebuild when any state changes.
@@ -243,9 +531,25 @@ rebuild when any state changes.
 
 ---
 
+#### 2.13 Replace mock data with real API integration (payments, dashboard, transactions)
+
+**Pages using mock data:**
+
+| Page | What's Mocked | Integration Priority |
+|------|--------------|---------------------|
+| `PaymentsAndRevenuePage` | All transactions (6 items), totals | P1 — needs `GET transactions/history` |
+| `MentorDashboardPage` | Balance (৳32,688), metrics, course earnings | P1 — needs `GET mentor/revenue`, `GET mentor/courses/earnings` |
+| `CourseDetailsPage` | Course details + reviews | P1 — needs `GET course/:id` |
+| `EnrolledCoursePage` | Course progress + lessons | P1 — needs `GET enrolled-course/:id` |
+| `NotificationsPage` | 7 sample notifications | P2 — needs `GET notifications` |
+| `AdsManagerPage` | Campaign list + stats | P2 — needs `GET ads/campaigns` |
+| `ManageModulePage` | Module/lesson structure | P2 — needs `GET course/:id/modules` |
+
+---
+
 ### P2 — Fix When Time Permits
 
-#### 2.9 Lazy-load tab pages instead of `IndexedStack`
+#### 2.14 Lazy-load tab pages instead of `IndexedStack`
 
 `MainNavShell` uses `IndexedStack` which builds and keeps all 4 pages in memory.
 For low-memory devices, consider strategy below.
@@ -261,7 +565,7 @@ minimal. The current approach is fine until the app has 6+ tabs or complex pages
 
 ---
 
-#### 2.10 Add shimmer / skeleton loading states for all API-driven pages
+#### 2.15 Add shimmer / skeleton loading states for all API-driven pages
 
 Currently, most pages show a `CircularProgressIndicator` while loading. Replace with
 shimmer skeletons for a perceived-performance boost:
@@ -275,7 +579,7 @@ shimmer skeletons for a perceived-performance boost:
 
 ---
 
-#### 2.11 Bypass `AuthHttpClient` for static assets / CDN images
+#### 2.16 Bypass `AuthHttpClient` for static assets / CDN images
 
 The `AuthHttpClient` attaches a Bearer token to every outgoing request, including
 `NetworkImage` requests to CDN URLs (avatars, course thumbnails, video posters).
@@ -298,7 +602,7 @@ Future<http.StreamedResponse> send(http.BaseRequest request) {
 
 ---
 
-#### 2.12 Debounce search input in SocialPage
+#### 2.17 Debounce search input in SocialPage
 
 `social_page.dart` calls `setState` on every keystroke, rebuilding the entire page.
 For search, add debouncing:
@@ -321,6 +625,24 @@ void dispose() {
   super.dispose();
 }
 ```
+
+---
+
+#### 2.18 Add FCM (Firebase Cloud Messaging) for push notifications
+
+**Current**: Only local notifications via `flutter_local_notifications`. No push capability.
+
+**Plan**:
+
+| Step | Detail |
+|------|--------|
+| 1 | Add `firebase_messaging` + `firebase_core` to pubspec |
+| 2 | Initialize Firebase in `main.dart` |
+| 3 | Request notification permissions |
+| 4 | Register FCM token with backend (`POST auth/register-device`) |
+| 5 | Handle foreground messages (show local notification) |
+| 6 | Handle background tap (navigate to notifications page) |
+| 7 | Wire `onDidReceiveNotificationResponse` for local notification taps |
 
 ---
 
@@ -437,6 +759,16 @@ Future<void> toggleLike(String postId) async {
 | Timeout / Network | "Check your connection" | Show offline state + retry |
 | SocketException | "No internet connection" | Show offline banner |
 
+### 3.6 Background Upload Error Handling
+
+| Scenario | User-facing Action | Technical Action |
+|----------|-------------------|-----------------|
+| Network lost during upload | Notification: "Upload paused — will resume" | Save checkpoint, retry with backoff |
+| Upload failed after all retries | Notification: "Upload failed — tap to retry" | Store failed task, offer manual retry |
+| App killed during upload | Notification on next launch: "Resume upload?" | Check for incomplete tasks on startup |
+| Storage full | Error dialog: "Not enough storage" | Halt upload, surface error |
+| File corrupted mid-upload | Error: "File error — please re-upload" | Delete incomplete upload, restart fresh |
+
 ---
 
 ## 4. Widget-Level Optimizations
@@ -545,6 +877,17 @@ builder: (context, provider, _) {
 }
 ```
 
+### 5.4 Monitor background upload performance
+
+```dart
+// Log upload throughput for different file sizes
+final stopwatch = Stopwatch()..start();
+await uploadChunk(file.copyWith(offset: offset, length: chunkSize));
+stopwatch.stop();
+final speed = chunkSize / (stopwatch.elapsedMilliseconds / 1000);
+LoggerService.log('Upload speed: ${speed ~/ 1024} KB/s');
+```
+
 ---
 
 ## 6. Dependency / Bundle Size
@@ -557,18 +900,32 @@ builder: (context, provider, _) {
 | `shared_preferences` | ~60KB | Preferences | ✅ Keep |
 | `google_fonts` | ~50KB | Urbanist font | ⚠️ Can be replaced with bundled .ttf for faster initial render |
 | `flutter_svg` | ~180KB | SVG rendering | ✅ Keep (but fix SvgImage widget) |
-| `video_player` | ~400KB | Video playback | ✅ Keep — feature requirement |
+| `media_kit` + `media_kit_video` | ~800KB | Video playback (mpv/FFmpeg native) | ✅ Keep — core feature requirement |
+| `media_kit_libs_android_video` | ~15MB | Native mpv libraries (Android) | ✅ Keep — required for video playback |
 | `image_picker` | ~200KB | Photo selection | ✅ Keep |
 | `image_cropper` | ~80KB | Crop UI | ✅ Keep |
 | `google_sign_in` | ~300KB | Google auth | ✅ Keep |
 | `dotted_border` | ~20KB | Crop overlay guide | ✅ Keep |
 | `logger` | ~40KB | Debug logging | ⚠️ Remove or disable in release builds |
 | `url_launcher` | ~60KB | Open social links | ✅ Keep |
+| `flutter_local_notifications` | ~200KB | Local notifications | ✅ Keep — needed for upload progress + push |
 
-**Note**: `SvgImage` (`lib/global/core/widgets/svg_image.dart`) currently doesn't use
-`flutter_svg` at all — it implements raw SVG→data-URI→Image.network, which means the
-`flutter_svg` dependency is only used by asset-loaded SVGs elsewhere. Fixing the widget to
-use `SvgPicture.asset` would actually remove duplicated logic.
+**Planned additions:**
+
+| Package | Size | Purpose | Priority |
+|---------|------|---------|----------|
+| `cached_network_image` | ~100KB | Image caching | P0 |
+| `flutter_background_service` | ~80KB | Background upload continuation | P0 |
+| `workmanager` | ~60KB | Upload retry scheduling | P0 |
+| `flutter_stripe` or `sslcommerz_flutter` | ~300KB | Payment gateway | P1 |
+| `firebase_messaging` | ~400KB | Push notifications | P2 |
+| `shimmer` | ~30KB | Skeleton loading | P2 |
+| `file_picker` | ~150KB | Course/video file selection | P0 |
+
+> **Note**: `SvgImage` (`lib/global/core/widgets/svg_image.dart`) currently doesn't use
+> `flutter_svg` at all — it implements raw SVG→data-URI→Image.network, which means the
+> `flutter_svg` dependency is only used by asset-loaded SVGs elsewhere. Fixing the widget to
+> use `SvgPicture.asset` would actually remove duplicated logic.
 
 ---
 
@@ -583,6 +940,8 @@ use `SvgPicture.asset` would actually remove duplicated logic.
 | 5 | Add app lifecycle observer | 1h | Medium — prepares for token refresh, video pause | None |
 | 6 | Add debounce to social page search | 15min | Medium — reduces rebuilds during typing | None |
 | 7 | Add retry with backoff to `BaseRemoteDataSource` | 1h | Medium — better UX on flaky connections | None |
+| 8 | Wire existing `VideoPlayerScreen` to social & course video taps | 30min | Medium — enables video playback from all entry points | None |
+| 9 | Connect upload_zone.dart to `file_picker` | 1h | High — enables file selection for course/video upload | `file_picker` package |
 
 ---
 
@@ -639,3 +998,9 @@ use `SvgPicture.asset` would actually remove duplicated logic.
 | Inline `LinearGradient()` / `TextStyle()` in build methods | Creates garbage objects on every rebuild | Extract to `const` at file/top level |
 | No pagination for list endpoints | App loads infinite data on first request | Always implement `page` / `limit` / `hasMore` |
 | Not wrapping `Consumer` around loading/error states | Full page rebuild for a small spinner | Wrap only the spinner/error in `Consumer` |
+| **Building upload UI without file picker** | User can't select files, feature is dead code | Always wire `image_picker` / `file_picker` when building upload UI |
+| **Mock data in production paths** | Hides missing API integration until runtime | Use `Either<Failure, T>` with proper error handling; mock data only in tests |
+| **No retry for uploads** | Uploads fail silently on network glitch | Implement chunked upload with checkpoint resume + retry with backoff |
+| **Foreground-only large uploads** | App killed = upload lost, terrible UX | Always delegate long uploads to `flutter_background_service` |
+| **Creating new player instances per video** | Multiple simultaneous players waste memory | Reuse single player instance, swap media source |
+| **Hardcoded strings visible to users** | Impossible to localize or update | Extract to constants or `.arb` files |

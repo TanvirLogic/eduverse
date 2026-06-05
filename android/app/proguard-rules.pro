@@ -8,35 +8,12 @@
 # Keep flutter_svg SVG rendering (androidsvg library).
 -keep class com.caverock.androidsvg.** { *; }
 
-# Keep video_player_android plugin platform implementation.
--keep class io.flutter.plugins.videoplayer.** { *; }
+# Keep camera plugin.
 -keep class io.flutter.plugins.camera.** { *; }
 
 # Keep Flutter plugin registrant and generated registrations.
 -keep class io.flutter.plugins.** { *; }
 -keep class **.GeneratedPluginRegistrant { *; }
-
-# Keep all classes used by the video_player plugin (ExoPlayer / Media3).
--keep class com.google.android.exoplayer2.** { *; }
--keep class com.google.android.exoplayer2.ext.** { *; }
--keep class com.google.android.exoplayer2.source.** { *; }
--keep class com.google.android.exoplayer2.trackselection.** { *; }
--keep class com.google.android.exoplayer2.ui.** { *; }
--keep class com.google.android.exoplayer2.upstream.** { *; }
--keep class com.google.android.exoplayer2.util.** { *; }
--keep class com.google.android.exoplayer2.decoder.** { *; }
--keep class com.google.android.exoplayer2.metadata.** { *; }
--keep class com.google.android.exoplayer2.audio.** { *; }
--keep class com.google.android.exoplayer2.video.** { *; }
--keep class com.google.android.exoplayer2.drm.** { *; }
--keep class com.google.android.exoplayer2.text.** { *; }
--keep class com.google.android.exoplayer2.offline.** { *; }
--keep class androidx.media3.** { *; }
--keep class androidx.media3.common.** { *; }
--keep class androidx.media3.exoplayer.** { *; }
--keep class androidx.media3.ui.** { *; }
--keep class androidx.media3.datasource.** { *; }
--keep class androidx.media3.decoder.** { *; }
 
 # Keep all classes from google_sign_in, flutter_secure_storage, shared_preferences.
 -keep class com.google.android.gms.** { *; }

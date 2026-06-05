@@ -482,10 +482,9 @@ Uses a `Set<String> _triggeredAdIds` to ensure each mid-roll ad fires only once 
 | **App goes to background during ad** | Pause video + timer. Resume on foreground |
 | **Slow network** | Loading spinner overlay during transition between ad and main video |
 
-### 17.13 Directory Structure (New `video_player` Feature)
+### 17.13 Directory Structure (New `media_kit` Video Feature)
 
-```
-lib/features/video_player/              # NEW: Shared video player feature
+  lib/features/video_player/              # NEW: Shared video player feature
 ├── data/
 │   ├── datasources/
 │   │   └── video_remote_data_source.dart   # GET /videos/{id} with ads
@@ -571,7 +570,7 @@ Eduverse is a Flutter EdTech app (package name: `edtech`) using **Feature-First 
 | Fonts | `google_fonts` (Urbanist, w500 body / w700 title) |
 | Auth | `google_sign_in` |
 | SVG Rendering | `flutter_svg` |
-| Video Playback | `video_player` |
+| Video Playback | `media_kit` + `media_kit_video` (mpv/FFmpeg native decoders) |
 | URL Launching | `url_launcher` | Social link URL launching via `LaunchMode.externalApplication` |
 | Image Picker | `image_picker` |
 | Image Cropper | `image_cropper` |
@@ -2679,7 +2678,7 @@ Navigator.pushNamed(context, AppRoutes.passwordAndSecurity);
 | [`lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart`](lib/features/profile/avatar/presentation/providers/cover_upload_provider.dart) | CoverUploadProvider — orchestrates the 5-step cover photo upload flow: `pickImage()` (full quality, no downsampling) → [`CustomCropScreen`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) (interactive crop, 16:9, 1920×1080, quality 92) → `uploadCoverFromFile()` → get presigned URL → streamed S3 upload (64KB chunks, 120s timeout) → confirm; try-catch + re-entry guard (`_isCropping` flag) prevents native Android crash; `onUploadSuccess` callback |
 | [`lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart`](lib/features/profile/avatar/presentation/widgets/custom_crop_screen.dart) | CustomCropScreen — full-screen interactive crop widget using `InteractiveViewer` (pinch-zoom/pan), `DottedBorder` overlay guide, dim cutout via `ClipPath` reverse-difference, rule-of-thirds grid; uses **manual `dart:ui` crop only** (native `ImageCropper` skipped — crashes on Android 16) using `PictureRecorder` + `drawImageRect` + `toByteData` |
 | [`lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart`](lib/features/profile/avatar/presentation/widgets/cover_reposition_screen.dart) | CoverRepositionScreen — Facebook-style cover reposition screen; shows image at exact banner aspect ratio (full width × bannerHeight) with vertical drag to adjust focal area; eliminates 16:9 guesswork for `BoxFit.cover` clipping |
-| [`lib/features/profile/student/presentation/widgets/video_player_screen.dart`](lib/features/profile/student/presentation/widgets/video_player_screen.dart) | VideoPlayerScreen — full-screen video player using `video_player`; play/pause, seek bar, back button, title; opened when user taps full-screen button on inline player |
+| [`lib/features/profile/student/presentation/widgets/video_player_screen.dart`](lib/features/profile/student/presentation/widgets/video_player_screen.dart) | VideoPlayerScreen — full-screen video player using `media_kit` (mpv/FFmpeg native); play/pause, 10s skip, progress slider, auto-hide controls, title; opened when user taps full-screen button on inline player |
 | [`lib/features/auth/presentation/widgets/custom_text_field.dart`](lib/features/auth/presentation/widgets/custom_text_field.dart) | Shared `CustomTextField` — wraps `TextFormField` with theme-aware decoration (border `#EFEFF0`, fill from `InputDecorationTheme`, label uses `cs.onSurface`); `AutovalidateMode.onUserInteraction` for format errors; special wrapper that skips "required" validators when field is empty (handled via toast on submit) |
 | [`lib/global/core/widgets/auth_button.dart`](lib/global/core/widgets/auth_button.dart) | Shared `AuthButton` — `Ink`/`InkWell` with solid `TextColor.appColor` (`#134BBF`); loading spinner overlay; 30px border radius; replaces raw `ElevatedButton` across all auth pages |
 | [`lib/features/auth/presentation/widgets/app_back_button.dart`](lib/features/auth/presentation/widgets/app_back_button.dart) | Shared `AppBackButton` — `CircleAvatar` with `#F5F5F5` bg (light) / dark surface (dark); `arrow_back_ios_new` icon; 15px border radius |
@@ -2936,4 +2935,4 @@ See [`project_performance_planner.md`](project_performance_planner.md) § "Notif
 - **cached_network_image**: Added package dependency; replaced all `NetworkImage`/`Image.network` across hub, courses, and profile widgets with `CachedNetworkImageProvider`/`CachedNetworkImage`
 - **Change-password API**: Full implementation across auth data source/repository + hub use case/provider + DI wiring + `password_and_security_page.dart` integration (§10)
 - **password_and_security_page**: Refactored with global widgets (`AppBackButton`, `CustomTextField`, `AuthButton`), SafeArea (no AppBar), no "Change Email" section, aligned padding with login page
-- **Ad-supported video architecture**: Documented complete design for YouTube-style ad playback (§17) — backend-provided ad URLs, pre-roll/mid-roll, skip timer, single-controller source swap, provider state machine, `LessonEntity` updates, new `video_player` feature
+- **Ad-supported video architecture**: Documented complete design for YouTube-style ad playback (§17) — backend-provided ad URLs, pre-roll/mid-roll, skip timer, single-controller source swap, provider state machine, `LessonEntity` updates, new `media_kit`-based video feature
