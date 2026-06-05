@@ -183,7 +183,11 @@ class MentorHeroBanner extends StatelessWidget {
                           child: CachedNetworkImage(
                             key: ValueKey(avatarUrl),
                             imageUrl: avatarUrl ?? '',
+                            width: 96,
+                            height: 96,
                             fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            filterQuality: FilterQuality.high,
                             placeholder: (context, url) => Container(
                               color: cs.surfaceContainerHighest,
                               child: Center(

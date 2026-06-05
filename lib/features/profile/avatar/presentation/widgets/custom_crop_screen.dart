@@ -129,13 +129,14 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
   /// Manual crop using [dart:ui] — entirely in Dart, no native code.
   ///
   /// Calculates the portion of the original image visible within the crop
-  /// guide, extracts it, and saves as PNG.
+  /// guide (or the circular container for avatar mode), extracts it, and
+  /// saves as PNG.
   Future<File?> _tryManualCrop() async {
     try {
       final image = _image!;
       final nativeSize = _imageNativeSize;
 
-      // ── Compute display size dynamically (no dependency on post-frame callback) ──
+      // ── Compute display size matching _buildBody ──
       final viewport = MediaQuery.of(context).size;
       const double appBarHeight = kToolbarHeight;
       final bodyHeight =
@@ -146,28 +147,54 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
 
       final imageAspect = nativeSize.width / nativeSize.height;
       final double displayW, displayH;
-      if (imageAspect > bodyWidth / bodyHeight) {
-        displayW = bodyWidth;
-        displayH = bodyWidth / imageAspect;
+      if (widget.isCircular) {
+        const double guideFraction = 0.75;
+        final double circleSize = bodyWidth * guideFraction;
+        if (imageAspect > 1) {
+          displayH = circleSize;
+          displayW = circleSize * imageAspect;
+        } else {
+          displayW = circleSize;
+          displayH = circleSize / imageAspect;
+        }
       } else {
-        displayH = bodyHeight;
-        displayW = bodyHeight * imageAspect;
+        if (imageAspect > bodyWidth / bodyHeight) {
+          displayW = bodyWidth;
+          displayH = bodyWidth / imageAspect;
+        } else {
+          displayH = bodyHeight;
+          displayW = bodyHeight * imageAspect;
+        }
       }
 
       if (displayW <= 0 || displayH <= 0) return null;
 
-      // ── Guide rect in screen coordinates ──
-      const double guideFraction = 0.75;
-      final double guideW = bodyWidth * guideFraction;
-      final double guideH =
-          guideW * widget.aspectRatio.ratioY / widget.aspectRatio.ratioX;
-      final guideScreenRect = Rect.fromCenter(
-        center: Offset(bodyWidth / 2, bodyHeight / 2),
-        width: guideW,
-        height: guideH,
-      );
+      // ── Determine the visible rect (crop area) in screen coordinates ──
+      final Rect visibleScreenRect;
+      if (widget.isCircular) {
+        // Avatar mode: the visible area is the circular container.
+        // Same size calculation as _buildBody.
+        const double guideFraction = 0.75;
+        final double circleSize = bodyWidth * guideFraction;
+        visibleScreenRect = Rect.fromCenter(
+          center: Offset(bodyWidth / 2, bodyHeight / 2),
+          width: circleSize,
+          height: circleSize,
+        );
+      } else {
+        // Rectangular mode: existing guide rect.
+        const double guideFraction = 0.75;
+        final double guideW = bodyWidth * guideFraction;
+        final double guideH =
+            guideW * widget.aspectRatio.ratioY / widget.aspectRatio.ratioX;
+        visibleScreenRect = Rect.fromCenter(
+          center: Offset(bodyWidth / 2, bodyHeight / 2),
+          width: guideW,
+          height: guideH,
+        );
+      }
 
-      // ── Map guide rect from screen → image pixel coordinates ──
+      // ── Map visible rect from screen → image pixel coordinates ──
       final imageLeft = (bodyWidth - displayW) / 2;
       final imageTop = (bodyHeight - displayH) / 2;
 
@@ -175,77 +202,67 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       final topLeft = MatrixUtils.transformPoint(
         inverse,
         Offset(
-          guideScreenRect.left - imageLeft,
-          guideScreenRect.top - imageTop,
+          visibleScreenRect.left - imageLeft,
+          visibleScreenRect.top - imageTop,
         ),
       );
       final bottomRight = MatrixUtils.transformPoint(
         inverse,
         Offset(
-          guideScreenRect.right - imageLeft,
-          guideScreenRect.bottom - imageTop,
+          visibleScreenRect.right - imageLeft,
+          visibleScreenRect.bottom - imageTop,
         ),
       );
 
       final scaleX = nativeSize.width / displayW;
       final scaleY = nativeSize.height / displayH;
 
-      var srcX = (topLeft.dx * scaleX).round().clamp(
-        0,
-        nativeSize.width.toInt() - 1,
-      );
-      var srcY = (topLeft.dy * scaleY).round().clamp(
-        0,
-        nativeSize.height.toInt() - 1,
-      );
-      var srcW = ((bottomRight.dx - topLeft.dx) * scaleX).round().clamp(
-        1,
-        nativeSize.width.toInt() - srcX,
-      );
-      var srcH = ((bottomRight.dy - topLeft.dy) * scaleY).round().clamp(
-        1,
-        nativeSize.height.toInt() - srcY,
-      );
+      // Unclamped source rect in native pixels (may extend beyond image bounds
+      // when the user zooms out — the black background should fill that space).
+      final rawSrcX = topLeft.dx * scaleX;
+      final rawSrcY = topLeft.dy * scaleY;
+      final rawSrcW = (bottomRight.dx - topLeft.dx) * scaleX;
+      final rawSrcH = (bottomRight.dy - topLeft.dy) * scaleY;
 
-      // ── Preserve the intended crop aspect ratio ──
-      // Clamping may break the aspect ratio if the guide extends beyond
-      // the image bounds.  Re-center the source rect to restore it.
-      final cropRatio =
-          widget.aspectRatio.ratioX / widget.aspectRatio.ratioY;
-      final clampedRatio = srcW / srcH;
-      if ((clampedRatio - cropRatio).abs() > 0.001) {
-        if (clampedRatio > cropRatio) {
-          final targetW = (srcH * cropRatio).round();
-          srcX += (srcW - targetW) ~/ 2;
-          srcW = targetW;
-        } else {
-          final targetH = (srcW / cropRatio).round();
-          srcY += (srcH - targetH) ~/ 2;
-          srcH = targetH;
-        }
-      }
+      // Output dimensions (output canvas = visible rect).
+      final outW = rawSrcW < widget.outputMaxWidth
+          ? rawSrcW.toDouble().round()
+          : widget.outputMaxWidth.toInt();
+      final outH = rawSrcH < widget.outputMaxHeight
+          ? rawSrcH.toDouble().round()
+          : widget.outputMaxHeight.toInt();
+      if (outW <= 0 || outH <= 0) return null;
 
-      // ── Extract cropped region ──
-      final outW = srcW < widget.outputMaxWidth
-          ? srcW.toDouble()
-          : widget.outputMaxWidth;
-      final outH = srcH < widget.outputMaxHeight
-          ? srcH.toDouble()
-          : widget.outputMaxHeight;
+      // Intersection: what portion of the source rect actually has image data.
+      final imageSrcRect = Rect.fromLTWH(0, 0, nativeSize.width, nativeSize.height);
+      final requestedSrcRect = Rect.fromLTWH(rawSrcX, rawSrcY, rawSrcW, rawSrcH);
+      final overlap = imageSrcRect.intersect(requestedSrcRect);
+
+      // Map the overlap back to destination coordinates.
+      final destLeft = ((overlap.left - rawSrcX) / rawSrcW * outW).round();
+      final destTop = ((overlap.top - rawSrcY) / rawSrcH * outH).round();
+      final destW = (overlap.width / rawSrcW * outW).round();
+      final destH = (overlap.height / rawSrcH * outH).round();
 
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(
-          srcX.toDouble(),
-          srcY.toDouble(),
-          srcW.toDouble(),
-          srcH.toDouble(),
-        ),
-        Rect.fromLTWH(0, 0, outW, outH),
-        Paint()..filterQuality = FilterQuality.high,
+
+      // Fill the entire output with black (matches the Scaffold backgroundColor
+      // shown behind the image when zoomed out).
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+        Paint()..color = const Color(0xFF000000),
       );
+
+      // Draw the overlapping image portion at the correct position.
+      if (overlap.width > 0 && overlap.height > 0) {
+        canvas.drawImageRect(
+          image,
+          Rect.fromLTWH(overlap.left, overlap.top, overlap.width, overlap.height),
+          Rect.fromLTWH(destLeft.toDouble(), destTop.toDouble(), destW.toDouble(), destH.toDouble()),
+          Paint()..filterQuality = FilterQuality.high,
+        );
+      }
       final picture = recorder.endRecording();
       final croppedImage = await picture.toImage(outW.round(), outH.round());
 
@@ -325,26 +342,94 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
       builder: (context, constraints) {
         final viewportW = constraints.maxWidth;
         final viewportH = constraints.maxHeight;
-        final imageAspect = _imageNativeSize.width / _imageNativeSize.height;
+        if (widget.isCircular) {
+          // ── Avatar mode: CoverRepositionScreen-style circular crop ──
+          const double guideFraction = 0.75;
+          final double circleSize = viewportW * guideFraction;
 
-        double displayW, displayH;
-        if (imageAspect > viewportW / viewportH) {
-          displayW = viewportW;
-          displayH = viewportW / imageAspect;
-        } else {
-          displayH = viewportH;
-          displayW = viewportH * imageAspect;
+          // Size the image to FILL the circle (like BoxFit.cover), so on first
+          // open the avatar area is fully covered — no empty space.
+          final imageAspect = _imageNativeSize.width / _imageNativeSize.height;
+          double displayW, displayH;
+          if (imageAspect > 1) {
+            displayH = circleSize;
+            displayW = circleSize * imageAspect;
+          } else {
+            displayW = circleSize;
+            displayH = circleSize / imageAspect;
+          }
+
+          // Center the image vertically within the circle on first render,
+          // matching WhatsApp-style "fill then reposition" behavior.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_transformController.value == Matrix4.identity()) {
+              final dx = (circleSize - displayW) / 2;
+              final dy = (circleSize - displayH) / 2;
+              _transformController.value = Matrix4.translationValues(dx, dy, 0);
+            }
+            if (_imageDisplaySize != Size(displayW, displayH)) {
+              setState(() => _imageDisplaySize = Size(displayW, displayH));
+            }
+          });
+
+          return Stack(
+            children: [
+              Center(
+                child: Container(
+                  width: circleSize,
+                  height: circleSize,
+                  clipBehavior: Clip.hardEdge,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: TextColor.appColor, width: 2.5),
+                  ),
+                  child: InteractiveViewer(
+                    transformationController: _transformController,
+                    minScale: 0.5,
+                    maxScale: 4.0,
+                    constrained: false,
+                    boundaryMargin: EdgeInsets.all(
+                      (displayW - circleSize).clamp(50, 2000) + 100,
+                    ),
+                    child: RawImage(
+                      image: _image,
+                      width: displayW,
+                      height: displayH,
+                      filterQuality: FilterQuality.high,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 40,
+                left: 0,
+                right: 0,
+                child: const Text(
+                  'Pinch to zoom, drag to reposition',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ),
+            ],
+          );
         }
 
-        // Update display size after layout settles.
+        // ── Rectangular mode: existing overlay approach ──
+        final imageAspectRect = _imageNativeSize.width / _imageNativeSize.height;
+        final double rectDisplayW, rectDisplayH;
+        if (imageAspectRect > viewportW / viewportH) {
+          rectDisplayW = viewportW;
+          rectDisplayH = viewportW / imageAspectRect;
+        } else {
+          rectDisplayH = viewportH;
+          rectDisplayW = viewportH * imageAspectRect;
+        }
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_imageDisplaySize != Size(displayW, displayH)) {
-            setState(() {
-              _imageDisplaySize = Size(displayW, displayH);
-            });
+          if (_imageDisplaySize != Size(rectDisplayW, rectDisplayH)) {
+            setState(() => _imageDisplaySize = Size(rectDisplayW, rectDisplayH));
           }
         });
-
         return Stack(
           children: [
             // ── Interactive image (pan / zoom) ──
@@ -356,12 +441,12 @@ class _CustomCropScreenState extends State<CustomCropScreen> {
                 constrained: false,
                 boundaryMargin: const EdgeInsets.all(200),
                 child: SizedBox(
-                  width: displayW,
-                  height: displayH,
+                  width: rectDisplayW,
+                  height: rectDisplayH,
                   child: RawImage(
                     image: _image,
-                    width: displayW,
-                    height: displayH,
+                    width: rectDisplayW,
+                    height: rectDisplayH,
                     filterQuality: FilterQuality.high,
                     fit: BoxFit.contain,
                   ),

@@ -38,14 +38,18 @@ class ProfileHeaderCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
                     ),
-                    child: SizedBox(
-                      width: 110,
-                      height: 110,
-                      child: ClipOval(
-                        child: CachedNetworkImage(
-                          key: ValueKey(student.avatarUrl),
-                          imageUrl: student.avatarUrl ?? '',
-                          fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: 110,
+                        height: 110,
+                        child: ClipOval(
+                          child: CachedNetworkImage(
+                            key: ValueKey(student.avatarUrl),
+                            imageUrl: student.avatarUrl ?? '',
+                            width: 110,
+                            height: 110,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            filterQuality: FilterQuality.high,
                           placeholder: (context, url) => Container(
                             color: cs.surfaceContainerHighest,
                             child: Center(
