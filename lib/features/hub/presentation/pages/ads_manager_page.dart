@@ -46,16 +46,9 @@ class _AdsManagerPageState extends State<AdsManagerPage> {
               child: Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
+                  color: TextColor.appColor,
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [
-                      TextColor.appColor,
-                      TextColor.appColor.withValues(alpha: 0.6),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
                 ),
                 child: const Icon(Icons.add, color: Colors.white, size: 20),
               ),

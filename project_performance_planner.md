@@ -14,7 +14,7 @@
 | HTTP Timeout | 30s (`AppConfig.requestTimeout`) |
 | Retry | 401 token refresh only — no retry for timeouts / 5xx |
 | Image Loading | Raw `NetworkImage` / `Image.network` — **no cache** |
-| SVG Rendering | Custom `SvgImage` widget loads via `rootBundle.loadString` + data URI — **inefficient** |
+| SVG Rendering | `flutter_svg` `SvgPicture.asset` used everywhere |
 | JSON Parsing | Synchronous `json.decode` / `json.encode` on main isolate |
 | App Lifecycle | **Not handled** — no `WidgetsBindingObserver` |
 | Scrollables | Mix of builder / non-builder — acceptable for current data sizes |
@@ -90,60 +90,19 @@
 
 ### P0 — Must Fix Before Production
 
-#### 2.1 Add image caching via `cached_network_image`
+#### 2.1 Add image caching via `cached_network_image` ✅ COMPLETED
 
-All `NetworkImage` / `Image.network` usages download the full image every time the widget
-rebuilds. For avatars, covers, course thumbnails, and review avatars this causes unnecessary
-network traffic and visible re-loading.
-
-**Files to update:**
-
-| File | Line | Current | Replace With |
-|------|------|---------|--------------|
-| `lib/features/hub/presentation/pages/hub_page.dart` | 164 | `NetworkImage(avatarUrl)` | `CachedNetworkImageProvider(avatarUrl)` |
-| `lib/features/courses/presentation/widgets/course_reviews_tab_view.dart` | 75 | `NetworkImage(imageUrl)` | `CachedNetworkImageProvider(imageUrl)` |
-| `lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart` | 62 | `NetworkImage(coverUrl!)` | `CachedNetworkImageProvider(coverUrl!)` |
-| `lib/features/profile/mentor/presentation/widgets/mentor_hero_banner.dart` | 181 | `NetworkImage(avatarUrl!)` | `CachedNetworkImageProvider(avatarUrl!)` |
-| `lib/features/profile/student/presentation/widgets/profile_header_card.dart` | 45 | `NetworkImage(student.avatarUrl!)` | `CachedNetworkImageProvider(student.avatarUrl!)` |
-| `lib/features/profile/student/presentation/widgets/completed_courses_list.dart` | 37 | `Image.network(item.image)` | `CachedNetworkImage(...)` |
-| `lib/features/profile/student/presentation/widgets/video_list_section.dart` | 235 | `Image.network(video.image)` | `CachedNetworkImage(...)` |
-| `lib/features/profile/avatar/presentation/pages/full_screen_image_viewer.dart` | 47-84 | `Image.network(...)` | `CachedNetworkImage(...)` |
-
-**Pattern to follow:**
-
-```dart
-// Instead of:
-CircleAvatar(backgroundImage: NetworkImage(url))
-
-// Use:
-CircleAvatar(backgroundImage: CachedNetworkImageProvider(url))
-
-// Instead of:
-Image.network(url, fit: BoxFit.cover)
-
-// Use:
-CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, placeholder: (_, __) => shimmerPlaceholder)
-```
-
-**Package**: Add `cached_network_image: ^3.4.0` to `pubspec.yaml`.
+`cached_network_image: ^3.4.1` is already in `pubspec.yaml` and actively used across 10+ files
+(profile avatars, cover photos, course thumbnails, video thumbnails, review avatars).
+All previously identified `NetworkImage`/`Image.network` usages have been migrated to
+`CachedNetworkImageProvider`/`CachedNetworkImage`. No further action needed.
 
 ---
 
-#### 2.2 Fix `SvgImage` widget — use `SvgPicture.asset` instead
+#### 2.2 Fix `SvgImage` widget — use `SvgPicture.asset` instead ✅ COMPLETED
 
-`lib/global/core/widgets/svg_image.dart` loads the SVG file as a raw string via
-`rootBundle.loadString()`, URL-encodes the entire string, wraps it in a data URI, then passes
-it to `Image.network()` which re-decodes it. This is CPU-intensive and memory-heavy.
-
-**Fix**: Replace with `SvgPicture.asset()` which is already available (`flutter_svg` is a dependency).
-
-```dart
-// Instead of custom SvgImage:
-SvgImage(height: 24, width: 24, path: 'assets/icons/nav_hub.svg')
-
-// Use:
-SvgPicture.asset('assets/icons/nav_hub.svg', height: 24, width: 24)
-```
+The custom `SvgImage` widget (`lib/global/core/widgets/svg_image.dart`) has been removed.
+All SVG rendering now uses `SvgPicture.asset()` from `flutter_svg` directly.
 
 ---
 
@@ -320,17 +279,17 @@ void onBackgroundStart(ServiceInstance service) {
 
 #### 2.6 Wire video player to all navigation entry points
 
-**Problem**: `VideoPlayerScreen` exists as a full-featured media_kit player but nothing navigates to it.
+**Problem**: `VideoPlayerScreen` exists as a full-featured media_kit player but most pages don't navigate to it.
 
 **Entry points to wire:**
 
-| Source | Action | Priority |
-|--------|--------|----------|
-| `video_list_section.dart` (profile videos) | Already has fullscreen button ✅ | — |
-| `social_page.dart` video cards | Tap video card → full-screen player | P1 |
-| `course_details_page.dart` intro video | Tap thumbnail → full-screen player | P1 |
-| `enrolled_course_page.dart` lesson videos | Tap lesson → full-screen player | P1 |
-| `manage_module_page.dart` lesson preview | Tap play icon → full-screen player | P2 |
+| Source | Action | Status |
+|--------|--------|--------|
+| `video_list_section.dart` (profile videos) | Already has fullscreen button | ✅ Working |
+| `social_page.dart` video cards | Tap video card → full-screen player | ❌ Not wired |
+| `course_details_page.dart` intro video | Tap thumbnail → full-screen player | ❌ Not wired |
+| `enrolled_course_page.dart` lesson videos | Tap lesson → full-screen player | ❌ Not wired |
+| `manage_module_page.dart` lesson preview | Tap play icon → full-screen player | ❌ Not wired |
 
 **Pattern:**
 
@@ -899,7 +858,7 @@ LoggerService.log('Upload speed: ${speed ~/ 1024} KB/s');
 | `flutter_secure_storage` | ~80KB | Token storage | ✅ Keep |
 | `shared_preferences` | ~60KB | Preferences | ✅ Keep |
 | `google_fonts` | ~50KB | Urbanist font | ⚠️ Can be replaced with bundled .ttf for faster initial render |
-| `flutter_svg` | ~180KB | SVG rendering | ✅ Keep (but fix SvgImage widget) |
+| `flutter_svg` | ~180KB | SVG rendering | ✅ Keep — used everywhere for icons |
 | `media_kit` + `media_kit_video` | ~800KB | Video playback (mpv/FFmpeg native) | ✅ Keep — core feature requirement |
 | `media_kit_libs_android_video` | ~15MB | Native mpv libraries (Android) | ✅ Keep — required for video playback |
 | `image_picker` | ~200KB | Photo selection | ✅ Keep |
@@ -914,7 +873,6 @@ LoggerService.log('Upload speed: ${speed ~/ 1024} KB/s');
 
 | Package | Size | Purpose | Priority |
 |---------|------|---------|----------|
-| `cached_network_image` | ~100KB | Image caching | P0 |
 | `flutter_background_service` | ~80KB | Background upload continuation | P0 |
 | `workmanager` | ~60KB | Upload retry scheduling | P0 |
 | `flutter_stripe` or `sslcommerz_flutter` | ~300KB | Payment gateway | P1 |
@@ -922,26 +880,23 @@ LoggerService.log('Upload speed: ${speed ~/ 1024} KB/s');
 | `shimmer` | ~30KB | Skeleton loading | P2 |
 | `file_picker` | ~150KB | Course/video file selection | P0 |
 
-> **Note**: `SvgImage` (`lib/global/core/widgets/svg_image.dart`) currently doesn't use
-> `flutter_svg` at all — it implements raw SVG→data-URI→Image.network, which means the
-> `flutter_svg` dependency is only used by asset-loaded SVGs elsewhere. Fixing the widget to
-> use `SvgPicture.asset` would actually remove duplicated logic.
+> **Note**: `cached_network_image: ^3.4.1` has already been added and is actively used. `shimmer` is not in pubspec but a custom `ShimmerWidget` exists at `lib/global/core/widgets/shimmer_widget.dart`.
+
+
 
 ---
 
 ## 7. Quick Wins (Implement First)
 
 | # | Task | Effort | Impact | Depends On |
-|---|------|--------|--------|------------|
-| 1 | Add `cached_network_image` and replace all `NetworkImage` usages | 2h | High — eliminates redundant downloads | pubspec.yaml |
-| 2 | Fix `SvgImage` to use `SvgPicture.asset` | 30min | Medium — reduces CPU on SVG rendering | None |
-| 3 | Fix `Provider.of` without `listen: false` in register_page | 15min | High — stops 600-line rebuild on every keystroke | None |
-| 4 | Extract inline `LinearGradient` / `TextStyle` to `const` | 1h | Medium — reduces GC pressure | None |
-| 5 | Add app lifecycle observer | 1h | Medium — prepares for token refresh, video pause | None |
-| 6 | Add debounce to social page search | 15min | Medium — reduces rebuilds during typing | None |
-| 7 | Add retry with backoff to `BaseRemoteDataSource` | 1h | Medium — better UX on flaky connections | None |
-| 8 | Wire existing `VideoPlayerScreen` to social & course video taps | 30min | Medium — enables video playback from all entry points | None |
-| 9 | Connect upload_zone.dart to `file_picker` | 1h | High — enables file selection for course/video upload | `file_picker` package |
+|--|------|--------|--------|------------|
+| 1 | Fix `Provider.of` without `listen: false` in register_page | 15min | High — stops 600-line rebuild on every keystroke | None |
+| 2 | Extract inline `LinearGradient` / `TextStyle` to `const` | 1h | Medium — reduces GC pressure | None |
+| 3 | Add app lifecycle observer | 1h | Medium — prepares for token refresh, video pause | None |
+| 4 | Add debounce to social page search | 15min | Medium — reduces rebuilds during typing | None |
+| 5 | Add retry with backoff to `BaseRemoteDataSource` | 1h | Medium — better UX on flaky connections | None |
+| 6 | Wire existing `VideoPlayerScreen` to social & course video taps | 30min | Medium — enables video playback from all entry points | None |
+| 7 | Connect upload_zone.dart to `file_picker` | 1h | High — enables file selection for course/video upload | `file_picker` package |
 
 ---
 

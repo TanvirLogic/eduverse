@@ -1,4 +1,7 @@
+import 'package:edtech/global/core/constants/images/images.dart';
+import 'package:edtech/global/core/constants/text/text_color.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class CourseStatsRow extends StatelessWidget {
   final String videosCount;
@@ -16,12 +19,16 @@ class CourseStatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color brandBlue = cs.primary;
     return Row(
       children: [
         Row(
           children: [
-            Icon(Icons.videocam_outlined, size: 18, color: brandBlue),
+            SvgPicture.asset(
+              Images.video_icon,
+              width: 18,
+              height: 18,
+              colorFilter: ColorFilter.mode(TextColor.appColor, BlendMode.srcIn),
+            ),
             const SizedBox(width: 6),
             Text(
               videosCount,
@@ -36,7 +43,12 @@ class CourseStatsRow extends StatelessWidget {
         const SizedBox(width: 24),
         Row(
           children: [
-            Icon(Icons.assignment_outlined, size: 18, color: brandBlue),
+            SvgPicture.asset(
+              Images.resource,
+              width: 18,
+              height: 18,
+              colorFilter: ColorFilter.mode(TextColor.appColor, BlendMode.srcIn),
+            ),
             const SizedBox(width: 6),
             Text(
               resourcesCount,

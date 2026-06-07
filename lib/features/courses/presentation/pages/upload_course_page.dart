@@ -246,7 +246,7 @@ class _UploadCoursePageState extends State<UploadCoursePage> {
         filled: true,
         fillColor: isDark ? cs.surfaceContainerHighest : Colors.white,
       ),
-      dropdownColor: cs.surface,
+      dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
     );
   }
 

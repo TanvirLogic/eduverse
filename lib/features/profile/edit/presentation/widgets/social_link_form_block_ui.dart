@@ -71,9 +71,9 @@ class SocialLinksFormBlockUi extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: cs.surface,
+                color: const Color(0xFFEFF5FB),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFEFEFF0), width: 1),
+                border: Border.all(color: const Color(0xFFACCDEC), width: 0.5),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

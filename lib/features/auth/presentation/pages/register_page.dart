@@ -376,7 +376,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
             ),
             errorStyle: const TextStyle(fontSize: 12, color: Colors.redAccent),
           ),
-          dropdownColor: cs.surface,
+          dropdownColor: Colors.white,
           icon: Icon(
             Icons.keyboard_arrow_down_rounded,
             color: cs.onSurface.withValues(alpha: 0.5),

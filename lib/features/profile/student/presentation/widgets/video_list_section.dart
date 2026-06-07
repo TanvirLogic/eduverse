@@ -282,12 +282,12 @@ class _VideoCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: const BoxDecoration(
-                  color: Color(0xCCFFFFFF),
+                  color: Color(0xCC000000),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.play_arrow_rounded,
-                  color: cs.onSurface,
+                  color: Colors.white,
                   size: 18,
                 ),
               ),
@@ -372,14 +372,12 @@ class _VideoCard extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: isPlaying
-                          ? Colors.black.withValues(alpha: 0.4)
-                          : const Color(0xCCFFFFFF),
+                      color: Colors.black.withValues(alpha: 0.4),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       isPlaying ? Icons.pause : Icons.play_arrow_rounded,
-                      color: isPlaying ? Colors.white : cs.onSurface,
+                      color: Colors.white,
                       size: isPlaying ? 16 : 18,
                     ),
                   ),
