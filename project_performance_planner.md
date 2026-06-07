@@ -55,7 +55,7 @@
 | 20 | `/enrolled-course` | `EnrolledCoursePage` | ⚠️ **Mock data** — mock course data |
 | 21 | `/payment-success` | `PaymentSuccessPage` | ❌ **Static mock** — no payment gateway |
 | 22 | `/notifications` | `NotificationsPage` | ⚠️ **Mock data** — hardcoded sample notifications |
-| 23 | `/manage-module` | `ManageModulePage` | ⚠️ **UI mostly** — module management UI with dummy data |
+| 23 | `/manage-module` | `ManageModulePage` | ⚠️ **UI mostly** — drag-and-drop module/lesson reorder + serialization ready |
 | 24 | `/ads-manager` | `AdsManagerPage` | ❌ **UI only** — hardcoded campaigns, no API |
 | 25 | `/ads-create` | `AdsCreatePage` | ❌ **UI only** — no file picker, no payment |
 
@@ -427,7 +427,68 @@ responses before implementing — premature optimization adds complexity.
 
 ### P1 — Should Fix Before Feature Growth
 
-#### 2.10 Add retry logic for transient network failures
+#### 2.10 Submit module/lesson serialized order to backend API
+
+**Feature**: `ManageModulePage` now supports drag-and-drop reordering for both modules and
+lessons (videos/resources). The current order is serialized via `getSerializedOrder()` which
+returns a structured list of module/lesson IDs and sort positions.
+
+**Next step**: When the user taps "Save" or exits edit mode, POST the serialized order to
+the backend:
+
+```dart
+// Example payload for POST courses/:id/reorder
+{
+  "modules": [
+    { "module_id": 1, "sort_order": 0, "lessons": [
+      { "lesson_id": 5, "sort_order": 0 },
+      { "lesson_id": 3, "sort_order": 1 }
+    ]},
+    { "module_id": 2, "sort_order": 1, "lessons": [
+      { "lesson_id": 1, "sort_order": 0 }
+    ]}
+  ]
+}
+```
+
+**Endpoint needed:**
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `PUT courses/:id/reorder` | Update module/lesson sort order | Accepts full ordering payload |
+
+**Performance note**: `ReorderableListView` uses minimal rebuilds — only the moved item
+and its new neighbors repaint. For large lists (>50 lessons), consider debouncing the
+reorder callback to avoid excessive `setState` calls during rapid drags.
+
+##### 2.10.1 Lesson row text wrapping (2 lines)
+
+The lesson title inside the `Row` in `_ModuleCard` previously used unbounded width, causing
+horizontal overflow on long titles. Fixed by wrapping the `GestureDetector(Text(...))` in an
+`Expanded` widget and setting `maxLines: 2` with `TextOverflow.ellipsis`. The duration text
+no longer needs a `Flexible` wrapper since the `Expanded` title takes all remaining space.
+
+##### 2.10.2 Edit (pencil) icon triggers rename
+
+Both the module header edit icon and the lesson row edit icon were static SVGs with no tap
+handler. Wrapped each in a `GestureDetector` that calls `onShowRenameDialog`, matching the
+behavior already present on the title text itself.
+
+##### 2.10.3 Save button for drag-and-drop reorder
+
+Added a `_hasUnsavedChanges` flag that is set to `true` whenever a module or lesson is
+reordered via drag-and-drop. A "Save Changes" button appears above the "Add Module" button
+in the bottom bar when the flag is `true`. Tapping "Save Changes":
+1. Calls `getSerializedOrder()` to serialize the current module/lesson order.
+2. Resets `_hasUnsavedChanges` to `false`.
+3. Shows a `SnackBar` confirmation.
+
+No API call is made until the user taps "Save Changes". The `_saveOrder` method is the
+future integration point for `POST /courses/:id/reorder`.
+
+---
+
+#### 2.11 Add retry logic for transient network failures
 
 Currently only 401s are retried. Timeouts, 5xx, and connection errors fail immediately.
 
@@ -458,7 +519,7 @@ Future<Map<String, dynamic>> _retryableCall(
 
 ---
 
-#### 2.11 Extract inline `LinearGradient` and `TextStyle` objects to `const`
+#### 2.12 Extract inline `LinearGradient` and `TextStyle` objects to `const`
 
 Multiple build methods recreate `LinearGradient` and `TextStyle` objects on every frame:
 
@@ -474,7 +535,7 @@ Multiple build methods recreate `LinearGradient` and `TextStyle` objects on ever
 
 ---
 
-#### 2.12 Narrow `Consumer<T>` scope to prevent oversized rebuilds
+#### 2.13 Narrow `Consumer<T>` scope to prevent oversized rebuilds
 
 Several pages wrap their entire body in a single `Consumer<T>`, causing the full page to
 rebuild when any state changes.
@@ -490,7 +551,7 @@ rebuild when any state changes.
 
 ---
 
-#### 2.13 Replace mock data with real API integration (payments, dashboard, transactions)
+#### 2.14 Replace mock data with real API integration (payments, dashboard, transactions)
 
 **Pages using mock data:**
 
@@ -508,7 +569,7 @@ rebuild when any state changes.
 
 ### P2 — Fix When Time Permits
 
-#### 2.14 Lazy-load tab pages instead of `IndexedStack`
+#### 2.15 Lazy-load tab pages instead of `IndexedStack`
 
 `MainNavShell` uses `IndexedStack` which builds and keeps all 4 pages in memory.
 For low-memory devices, consider strategy below.
@@ -524,7 +585,7 @@ minimal. The current approach is fine until the app has 6+ tabs or complex pages
 
 ---
 
-#### 2.15 Add shimmer / skeleton loading states for all API-driven pages
+#### 2.16 Add shimmer / skeleton loading states for all API-driven pages
 
 Currently, most pages show a `CircularProgressIndicator` while loading. Replace with
 shimmer skeletons for a perceived-performance boost:
@@ -538,7 +599,7 @@ shimmer skeletons for a perceived-performance boost:
 
 ---
 
-#### 2.16 Bypass `AuthHttpClient` for static assets / CDN images
+#### 2.17 Bypass `AuthHttpClient` for static assets / CDN images
 
 The `AuthHttpClient` attaches a Bearer token to every outgoing request, including
 `NetworkImage` requests to CDN URLs (avatars, course thumbnails, video posters).
@@ -561,7 +622,7 @@ Future<http.StreamedResponse> send(http.BaseRequest request) {
 
 ---
 
-#### 2.17 Debounce search input in SocialPage
+#### 2.18 Debounce search input in SocialPage
 
 `social_page.dart` calls `setState` on every keystroke, rebuilding the entire page.
 For search, add debouncing:
@@ -587,7 +648,7 @@ void dispose() {
 
 ---
 
-#### 2.18 Add FCM (Firebase Cloud Messaging) for push notifications
+#### 2.19 Add FCM (Firebase Cloud Messaging) for push notifications
 
 **Current**: Only local notifications via `flutter_local_notifications`. No push capability.
 
