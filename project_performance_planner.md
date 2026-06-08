@@ -323,77 +323,206 @@ Navigator.push(
 
 ---
 
-#### 2.8 Integrate payment gateway
+#### 2.8 Integrate PayStation payment gateway (WebView-based)
 
 **Current**: `PaymentSuccessPage` shows static mock data. No payment SDK or provider.
 
-**Options (Bangladesh-focused):**
+**Architecture (4-phase flow):**
 
-| Gateway | SDK Available | Notes |
-|---------|--------------|-------|
-| **SSLCommerz** | ✅ Official Flutter SDK | Most widely used in BD, supports all cards + bKash/Nagad |
-| **bKash** | ✅ Official merchant API | Direct bKash payment, popular for mobile |
-| **Stripe** | ✅ `flutter_stripe` | International, but requires additional setup for BD |
-| **ShurjoPay** | ✅ Official SDK | Bangladeshi gateway, simpler integration |
+```
+┌──────────────────────────────────────────────────────────┐
+│  Phase 1 — Setup (your backend)                          │
+│                                                          │
+│  Flutter → POST /payment/init {courseId} → NestJS         │
+│  NestJS: check course exists, user not enrolled           │
+│  NestJS → PayStation: get auth token                      │
+│  NestJS → PayStation: create payment link                 │
+│  NestJS: save PENDING payment record in DB                │
+│  NestJS ← returns {paymentUrl, sessionId} to Flutter      │
+└──────────────────────┬───────────────────────────────────┘
+                       │
+                       ▼
+┌──────────────────────────────────────────────────────────┐
+│  Phase 2 — User pays (PayStation WebView)                │
+│                                                          │
+│  Flutter opens paymentUrl in WebView                      │
+│  User sees PayStation UI (bKash, Nagad, Rocket, card)    │
+│  User completes payment — all UI handled by PayStation    │
+└──────────────────────┬───────────────────────────────────┘
+                       │ (PayStation callback)
+                       ▼
+┌──────────────────────────────────────────────────────────┐
+│  Phase 3 — Verification (your backend)                   │
+│                                                          │
+│  PayStation → POST callback URL {status, invoice, txId}  │
+│  NestJS → PayStation: verifyTransaction (never trust      │
+│    callback alone)                                        │
+│  If verified SUCCESS:                                     │
+│    - Update payment record to COMPLETED                   │
+│    - Enroll student in course                             │
+│    - Credit 75% to mentor's wallet                        │
+│  Redirect to deep link: eduverse://payment/success        │
+└──────────────────────┬───────────────────────────────────┘
+                       │
+                       ▼
+┌──────────────────────────────────────────────────────────┐
+│  Phase 4 — Return to app                                 │
+│                                                          │
+│  Flutter WebView catches eduverse://payment/success       │
+│  → Closes WebView                                        │
+│  → Navigates to enrolled course page                     │
+└──────────────────────────────────────────────────────────┘
+```
 
-**Implementation pattern:**
+**Key difference from typical SDK approach:** No Flutter payment SDK is needed. The backend drives all PayStation communication. Flutter only needs to:
+1. Call `POST /payment/init` to get the payment URL.
+2. Open that URL in a `WebView`.
+3. Catch the `eduverse://payment/success` deep link to know when to close the WebView.
+4. Navigate to the course page.
+
+**No payment UI to build** — PayStation handles all payment method selection and processing.
+
+---
+
+**Implementation steps:**
+
+| Step | File / Change | Details |
+|------|--------------|---------|
+| 1 | Add `webview_flutter` to pubspec | `webview_flutter: ^4.x` — used only for PayStation payment page; no other WebView use case expected |
+| 2 | Create `lib/features/courses/presentation/pages/payment_webview_page.dart` | Full-screen WebView that loads `paymentUrl`, intercepts `eduverse://` deep links via `NavigationDelegate`, and pops with result on success |
+| 3 | Create `lib/features/courses/presentation/providers/payment_provider.dart` | `PaymentProvider` with `initiatePayment(courseId)` → calls API → returns `{paymentUrl, sessionId}` → opens WebView page |
+| 4 | Create `lib/features/courses/domain/usecases/initiate_payment_usecase.dart` | `InitiatePaymentUseCase` — sends course ID to backend, returns payment session |
+| 5 | Create `lib/features/courses/domain/usecases/check_enrollment_usecase.dart` | `CheckEnrollmentUseCase` — poll or GET call to check if enrollment completed after payment |
+| 6 | Create `lib/features/courses/data/datasources/payment_remote_data_source.dart` | API calls: `POST payment/init` |
+| 7 | Wire enrollment check in `course_details_page.dart` | "Enroll Now" / "Buy" button → `PaymentProvider.initiatePayment(courseId)` → WebView → deep link → navigate to `EnrolledCoursePage` |
+| 8 | Update `PaymentSuccessPage` | Either remove or repurpose as a post-payment confirmation page shown after deep link handling |
+
+---
+
+**PaymentWebViewPage pattern:**
 
 ```dart
-// ── Payment provider pattern ──
-class PaymentProvider extends ChangeNotifier {
-  Future<void> initiatePayment({
-    required double amount,
-    required String courseId,
-    required String userId,
-  }) async {
-    _isProcessing = true;
-    notifyListeners();
+class PaymentWebViewPage extends StatefulWidget {
+  final String paymentUrl;
+  final String sessionId;
+  const PaymentWebViewPage({required this.paymentUrl, required this.sessionId});
+  @override
+  State<PaymentWebViewPage> createState() => _PaymentWebViewPageState();
+}
 
-    // 1. Create payment session on backend
-    final session = await paymentUseCase(CreatePaymentSession(
-      amount: amount,
-      courseId: courseId,
-      userId: userId,
-    ));
+class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
+  late final WebViewController _controller;
 
-    // 2. Open payment gateway (SSLCommerz example)
-    final result = await SslcommerzFlutterSdk().startPayment(
-      amount: amount,
-      currency: 'BDT',
-      productName: courseTitle,
-      ipnUrl: '${AppConfig.baseUrl}/payment/ipn',
-      // ...
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          // Catch eduverse:// deep link → payment success
+          if (request.url.startsWith('eduverse://payment/success')) {
+            Navigator.pop(context, true); // close WebView with success
+            return NavigationDecision.prevent;
+          }
+          if (request.url.startsWith('eduverse://payment/failed')) {
+            Navigator.pop(context, false); // close WebView with failure
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
+      ))
+      ..loadRequest(Uri.parse(widget.paymentUrl));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Payment')),
+      body: WebViewWidget(controller: _controller),
     );
-
-    // 3. Handle result
-    if (result.isSuccess) {
-      await enrollmentUseCase(EnrollInCourse(courseId: courseId));
-      // Navigate to PaymentSuccessPage with real data
-    }
-
-    _isProcessing = false;
-    notifyListeners();
   }
 }
 ```
 
-**Files to create:**
+---
 
-| File | Purpose |
-|------|---------|
-| `lib/features/courses/presentation/providers/payment_provider.dart` | Payment orchestration |
-| `lib/features/courses/domain/usecases/create_payment_session_usecase.dart` | Create backend payment session |
-| `lib/features/courses/domain/usecases/confirm_payment_usecase.dart` | Confirm payment + enroll |
-| `lib/features/courses/data/datasources/payment_remote_data_source.dart` | Payment API calls |
+**PaymentProvider pattern:**
 
-**Endpoints needed:**
+```dart
+class PaymentProvider extends ChangeNotifier {
+  bool _isProcessing = false;
+  String? _errorMessage;
+
+  Future<bool> initiatePayment(BuildContext context, String courseId) async {
+    _isProcessing = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await initiatePaymentUseCase(InitiatePaymentParams(courseId: courseId));
+    return result.fold(
+      (failure) {
+        _isProcessing = false;
+        _errorMessage = failure.message;
+        notifyListeners();
+        return false;
+      },
+      (session) async {
+        _isProcessing = false;
+        notifyListeners();
+        // Open WebView
+        final success = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PaymentWebViewPage(
+              paymentUrl: session.paymentUrl,
+              sessionId: session.sessionId,
+            ),
+          ),
+        );
+        if (success == true) {
+          // Optionally verify enrollment on the course page
+          return true;
+        }
+        return false;
+      },
+    );
+  }
+}
+```
+
+---
+
+**Endpoint needed (backends):**
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
-| `POST payment/create-session` | Create payment session | Returns session ID + gateway URL |
-| `POST payment/confirm` | Confirm payment | Returns enrollment status |
-| `GET payment/history` | Transaction history | For PaymentsAndRevenuePage |
-| `GET mentor/revenue` | Mentor earnings | For MentorDashboardPage |
+| `POST payment/init` | Initiate payment | Returns `{paymentUrl, sessionId}` after NestJS sets up PayStation session |
+| `POST payment/verify` | Verify transaction | Called by NestJS → PayStation to confirm payment before enrolling |
+| `GET payment/history` | Transaction history | For `PaymentsAndRevenuePage` |
+| `GET mentor/revenue` | Mentor earnings | For `MentorDashboardPage` |
+
+**Deep link scheme:**
+
+| Deep Link | Meaning | Flutter Action |
+|-----------|---------|---------------|
+| `eduverse://payment/success?sessionId=xxx` | Payment confirmed | Close WebView, navigate to enrolled course |
+| `eduverse://payment/failed?sessionId=xxx` | Payment failed/cancelled | Close WebView, show error message |
+| `eduverse://payment/cancel` | User cancelled | Close WebView silently |
+
+**Deep link note:** These are intercepted by `NavigationDelegate` inside the WebView, not by the OS. No Android/iOS deep link configuration is needed for this flow.
+
+---
+
+**WebView constraints & edge cases:**
+
+| Concern | Handling |
+|---------|----------|
+| User closes WebView before payment completes | Treat as cancellation — no enrollment happens; payment record stays PENDING on backend |
+| WebView loads slowly / times out | `WebViewController` has no built-in timeout; wrap the WebView push with `Navigator.push` + a timeout timer that shows a "Still waiting..." dialog after 60s |
+| User presses back during payment | Confirm dialog: "Are you sure you want to cancel payment?" |
+| Deep link not received (callback race) | Add a polling fallback in the WebView: every 5 seconds after page load, check if the URL contains `success` or `failed` query params |
+| Payment success but enrollment not visible | The enrolled course page should fetch enrollment status on load from `GET enrolled-course/:id`; if not enrolled yet, show a spinner and retry |
 
 ---
 
