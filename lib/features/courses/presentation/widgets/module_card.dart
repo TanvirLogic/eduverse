@@ -129,9 +129,10 @@ class ModuleCard extends StatelessWidget {
                       ),
                       itemBuilder: (context, lessonIndex) {
                         final lesson = module.lessons[lessonIndex];
-                        return ReorderableDragStartListener(
+                        return ReorderableDelayedDragStartListener(
                           key: ValueKey('lesson_${lesson.id}'),
                           index: lessonIndex,
+                          enabled: isEditing,
                           child: Dismissible(
                             key: ValueKey('dismiss_lesson_${lesson.id}'),
                             direction: isEditing ? DismissDirection.endToStart : DismissDirection.none,

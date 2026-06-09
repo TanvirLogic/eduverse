@@ -145,7 +145,7 @@ class _ManageModulePageState extends State<ManageModulePage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
-                        "To Delete Module or Lesson swipe right or left",
+                        "To Delete Module or Lesson swipe right",
                         style: TextStyle(
                           color: cs.primary,
                           fontSize: 12,
@@ -359,39 +359,55 @@ class _ManageModulePageState extends State<ManageModulePage> {
       ),
       itemBuilder: (context, index) {
         final module = _modules[index];
-        return ReorderableDragStartListener(
+        return ReorderableDelayedDragStartListener(
           key: ValueKey('module_${module.id}'),
           index: index,
+          enabled: _isEditing,
           child: Dismissible(
             key: ValueKey('dismiss_${module.id}'),
-            direction: _isEditing ? DismissDirection.endToStart : DismissDirection.none,
+            direction: _isEditing
+                ? DismissDirection.endToStart
+                : DismissDirection.none,
             confirmDismiss: (_) async {
               return await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  title: Text(
-                    'Delete Module',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cs.onSurface),
-                  ),
-                  content: Text(
-                    'Delete "${module.title}"?',
-                    style: TextStyle(fontSize: 14, color: cs.onSurface),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      child: Text('Cancel', style: TextStyle(color: cs.onSurface.withValues(alpha: 0.6))),
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      title: Text(
+                        'Delete Module',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      content: Text(
+                        'Delete "${module.title}"?',
+                        style: TextStyle(fontSize: 14, color: cs.onSurface),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: Text(
+                            'Cancel',
+                            style: TextStyle(
+                              color: cs.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: Text(
+                            'Delete',
+                            style: TextStyle(color: cs.error),
+                          ),
+                        ),
+                      ],
                     ),
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(true),
-                      child: Text('Delete', style: TextStyle(color: cs.error)),
-                    ),
-                  ],
-                ),
-              ) ?? false;
+                  ) ??
+                  false;
             },
             onDismissed: (_) {
               setState(() {
@@ -408,41 +424,42 @@ class _ManageModulePageState extends State<ManageModulePage> {
               child: Icon(Icons.delete_outline, color: cs.error, size: 28),
             ),
             child: ModuleCard(
-            module: module,
-            isDark: isDark,
-            isEditing: _isEditing,
-            onToggleExpand: () =>
-                setState(() => module.isExpanded = !module.isExpanded),
-            onRename: (newName) => setState(() {
-              module.title = newName;
-              _hasUnsavedChanges = true;
-            }),
-            onShowRenameDialog: _showRenameDialog,
-            onAddVideo: () => _addLessonToModule(index, LessonType.video),
-            onAddResource: () => _addLessonToModule(index, LessonType.resource),
-            onReorderLesson: (oldLessonIndex, newLessonIndex) {
-              setState(() {
-                if (newLessonIndex > oldLessonIndex) newLessonIndex--;
-                final lesson = module.lessons.removeAt(oldLessonIndex);
-                module.lessons.insert(newLessonIndex, lesson);
+              module: module,
+              isDark: isDark,
+              isEditing: _isEditing,
+              onToggleExpand: () =>
+                  setState(() => module.isExpanded = !module.isExpanded),
+              onRename: (newName) => setState(() {
+                module.title = newName;
                 _hasUnsavedChanges = true;
-              });
-            },
-            onRenameLesson: (lessonIndex, newName) {
-              setState(() {
-                module.lessons[lessonIndex].title = newName;
-                _hasUnsavedChanges = true;
-              });
-            },
-            onDeleteLesson: (lessonIndex) {
-              setState(() {
-                module.lessons.removeAt(lessonIndex);
-                _hasUnsavedChanges = true;
-              });
-            },
+              }),
+              onShowRenameDialog: _showRenameDialog,
+              onAddVideo: () => _addLessonToModule(index, LessonType.video),
+              onAddResource: () =>
+                  _addLessonToModule(index, LessonType.resource),
+              onReorderLesson: (oldLessonIndex, newLessonIndex) {
+                setState(() {
+                  if (newLessonIndex > oldLessonIndex) newLessonIndex--;
+                  final lesson = module.lessons.removeAt(oldLessonIndex);
+                  module.lessons.insert(newLessonIndex, lesson);
+                  _hasUnsavedChanges = true;
+                });
+              },
+              onRenameLesson: (lessonIndex, newName) {
+                setState(() {
+                  module.lessons[lessonIndex].title = newName;
+                  _hasUnsavedChanges = true;
+                });
+              },
+              onDeleteLesson: (lessonIndex) {
+                setState(() {
+                  module.lessons.removeAt(lessonIndex);
+                  _hasUnsavedChanges = true;
+                });
+              },
+            ),
           ),
-        ),
-      );
+        );
       },
     );
   }
