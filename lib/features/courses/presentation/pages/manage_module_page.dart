@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -29,32 +31,57 @@ class _ManageModulePageState extends State<ManageModulePage> {
   bool _isEditing = false;
   bool _hasUnsavedChanges = false;
 
-  List<Map<String, dynamic>> getSerializedOrder() {
-    return _modules.asMap().entries.map((entry) {
-      final module = entry.value;
-      return {
-        'module_id': module.id,
-        'sort_order': entry.key,
-        'title': module.title,
-        'lessons': module.lessons.asMap().entries.map((le) {
-          return {
-            'lesson_id': le.value.id,
-            'sort_order': le.key,
-            'title': le.value.title,
-            'type': le.value.type.name,
-          };
-        }).toList(),
-      };
-    }).toList();
+  Map<String, dynamic> _buildRequestBody() {
+    return {
+      'course_id': 1,
+      'modules': _modules.asMap().entries.map((entry) {
+        final module = entry.value;
+        return {
+          'module_id': module.id,
+          'sort_order': entry.key,
+          'title': module.title,
+          'lessons': module.lessons.asMap().entries.map((le) {
+            return {
+              'lesson_id': le.value.id,
+              'sort_order': le.key,
+              'title': le.value.title,
+              'type': le.value.type.name,
+            };
+          }).toList(),
+        };
+      }).toList(),
+    };
   }
 
   void _saveOrder() {
-    final serialized = getSerializedOrder();
-    debugPrint('Saving order: $serialized');
+    final body = _buildRequestBody();
+    final json = const JsonEncoder.withIndent('  ').convert(body);
+
+    debugPrint('\n========== SAMPLE API REQUEST ==========');
+    debugPrint('POST /api/courses/1/modules/order');
+    debugPrint('Content-Type: application/json');
+    debugPrint('');
+    debugPrint(json);
+    debugPrint('=========================================\n');
+
+    // Simulated response for backend dev reference
+    debugPrint('''
+========== EXPECTED API RESPONSE (200 OK) ==========
+{
+  "success": true,
+  "message": "Module order updated successfully",
+  "data": {
+    "course_id": 1,
+    "modules": $json
+  }
+}
+==================================================
+''');
+
     setState(() => _hasUnsavedChanges = false);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Module order saved')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Module order saved (check debug console)')),
+    );
   }
 
   void _showRenameDialog(String currentName, ValueChanged<String> onSaved) {
