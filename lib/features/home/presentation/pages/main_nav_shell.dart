@@ -3,7 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../global/core/constants/images/images.dart';
 import '../../../../global/core/constants/text/text_color.dart';
 import '../../../social/presentation/pages/social_page.dart';
-import '../../../courses/presentation/pages/courses_page.dart';
+import '../../../courses/browse/presentation/pages/courses_page.dart';
 import '../../../hub/presentation/pages/hub_page.dart';
 import '../widgets/post_options_overlay.dart';
 

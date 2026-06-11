@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../global/core/constants/text/text_color.dart';
 import '../../../../global/core/widgets/app_back_button.dart';
 import '../../../../global/core/widgets/auth_button.dart';
-import '../../../courses/presentation/widgets/upload_zone.dart';
+import '../../../courses/upload/presentation/widgets/upload_zone.dart';
 
 enum AdsType { poster, video }
 
