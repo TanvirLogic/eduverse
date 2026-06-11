@@ -277,13 +277,14 @@ class CourseUploadProvider extends ChangeNotifier {
     int sent = 0;
     int lastPct = -1;
 
-    final progressStream = stream.map((chunk) {
+    final progressStream = stream.asyncMap((chunk) async {
       sent += chunk.length;
       final pct = sent * 100 ~/ total;
       if (pct != lastPct) {
         lastPct = pct;
         _uploadProgress = sent / total;
         notifyListeners();
+        await Future<void>.delayed(const Duration(milliseconds: 16));
       }
       return chunk;
     });
@@ -297,6 +298,8 @@ class CourseUploadProvider extends ChangeNotifier {
 
     try {
       final response = await client.send(request).timeout(const Duration(hours: 6));
+      _uploadProgress = 1.0;
+      notifyListeners();
       if (response.statusCode != 200) {
         throw HttpException('Upload failed with status ${response.statusCode}', uri: Uri.parse(url));
       }
