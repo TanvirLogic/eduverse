@@ -4,6 +4,22 @@ fill up -> upload image select -> video select (Optional) -> create -> API calli
 Upload Thumbnail and Intro 
 Endpoint course/assets/upload , 
 
+shcema notes 
+
+thumbnailFilename*	string
+example: thumbnail.jpg
+thumbnailContentType*	string
+example: image/jpeg
+Only supported types are : 'image/jpeg', 'image/png', 'image/webp', 'image/avif'
+
+videoFilename	string
+example: intro.mp4
+videoContentType	string
+example: video/mp4
+Only supported types are : 'video/mp4', 'video/quicktime', 'video/x-matroska', 'video/webm'
+
+==================================
+
 {
   "thumbnailFilename": "test1.avif",
   "thumbnailContentType": "image/avif",
@@ -48,6 +64,40 @@ Endpoint course/assets/upload ,
 
 
 Then Sucess API -> course endpoint 
+
+schema notes 
+title*	string
+example: Complete Flutter Development
+maxLength: 50
+description*	string
+example: Learn Flutter from scratch to advanced level
+shortDescription*	string
+example: A quick overview of Flutter development
+maxLength: 100
+requirements	string
+example: Basic programming knowledge
+thumbnailUrl*	string
+example: https://cdn.../thumb.jpg
+introVideoUrl	string
+example: https://cdn.../intro.mp4
+language	string
+example: English
+level*	string
+example: BEGINNER
+BEGINNER = 'BEGINNER',
+INTERMEDIATE = 'INTERMEDIATE',
+ADVANCED = 'ADVANCED'
+type*	string
+example: PAID
+FREE = 'FREE',
+PAID = 'PAID'
+price*	number
+example: 500
+If type is free then should sent 0, 
+
+====================================
+
+
 
 {
   "title": "Complete Flutter Development",

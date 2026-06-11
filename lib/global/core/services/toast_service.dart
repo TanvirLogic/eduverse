@@ -20,6 +20,11 @@ class ToastService {
     _showSnackBar(safeMessage, Colors.redAccent);
   }
 
+  /// Shows the exact error without sanitization — for debugging.
+  static void showRawError(String message) {
+    _showSnackBar(message, Colors.redAccent);
+  }
+
   static void showInfo(String message) {
     _showSnackBar(message, Colors.blueAccent);
   }

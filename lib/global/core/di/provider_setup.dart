@@ -42,12 +42,18 @@ import '../../../features/auth/presentation/providers/email_verification_provide
 import '../../../features/auth/presentation/providers/password_reset_provider.dart';
 import '../../../features/hub/domain/usecases/change_password_usecase.dart';
 import '../../../features/hub/presentation/providers/change_password_provider.dart';
+import '../../../features/courses/data/datasources/course_upload_data_source.dart';
 import '../../../features/courses/data/datasources/courses_remote_data_source.dart';
+import '../../../features/courses/data/repositories/course_upload_repository_impl.dart';
 import '../../../features/courses/data/repositories/courses_repository_impl.dart';
+import '../../../features/courses/domain/repositories/course_upload_repository.dart';
 import '../../../features/courses/domain/repositories/courses_repository.dart';
+import '../../../features/courses/domain/usecases/create_course_usecase.dart';
 import '../../../features/courses/domain/usecases/get_course_details_usecase.dart';
 import '../../../features/courses/domain/usecases/get_enrolled_course_usecase.dart';
+import '../../../features/courses/domain/usecases/get_upload_urls_usecase.dart';
 import '../../../features/courses/presentation/providers/course_detail_provider.dart';
+import '../../../features/courses/presentation/providers/course_upload_provider.dart';
 import '../../../features/courses/presentation/providers/enrolled_course_provider.dart';
 import '../services/app_preferences.dart';
 import '../services/auth_http_client.dart';
@@ -129,6 +135,12 @@ class ProviderSetup {
       update: (_, client, __) => CoursesRemoteDataSource(client: client),
     ),
 
+    // Course upload data source — receives AuthHttpClient
+    ProxyProvider<http.Client, CourseUploadRemoteDataSource>(
+      update: (_, client, __) =>
+          CourseUploadRemoteDataSource(client: client),
+    ),
+
     ProxyProvider<SharedPreferences, AppPreferences>(
       update: (_, prefs, __) => AppPreferences(prefs),
     ),
@@ -150,6 +162,11 @@ class ProviderSetup {
     ProxyProvider<CoursesRemoteDataSource, CoursesRepository>(
       update: (_, remoteDataSource, __) =>
           CoursesRepositoryImpl(remoteDataSource: remoteDataSource),
+    ),
+
+    ProxyProvider<CourseUploadRemoteDataSource, CourseUploadRepository>(
+      update: (_, remoteDataSource, __) =>
+          CourseUploadRepositoryImpl(remoteDataSource: remoteDataSource),
     ),
     ProxyProvider<AvatarRemoteDataSource, AvatarRepository>(
       update: (_, remoteDataSource, __) =>
@@ -222,6 +239,14 @@ class ProviderSetup {
     ),
     ProxyProvider<CoursesRepository, GetEnrolledCourseUseCase>(
       update: (_, repository, __) => GetEnrolledCourseUseCase(repository),
+    ),
+
+    // ── Course upload use cases ──
+    ProxyProvider<CourseUploadRepository, GetUploadUrlsUseCase>(
+      update: (_, repository, __) => GetUploadUrlsUseCase(repository),
+    ),
+    ProxyProvider<CourseUploadRepository, CreateCourseUseCase>(
+      update: (_, repository, __) => CreateCourseUseCase(repository),
     ),
   ];
 
@@ -357,6 +382,20 @@ class ProviderSetup {
     ChangeNotifierProvider(
       create: (context) => EnrolledCourseProvider(
         getEnrolledCourseUseCase: Provider.of<GetEnrolledCourseUseCase>(
+          context,
+          listen: false,
+        ),
+      ),
+    ),
+
+    // ── CourseUploadProvider: create course with asset upload ──
+    ChangeNotifierProvider(
+      create: (context) => CourseUploadProvider(
+        getUploadUrlsUseCase: Provider.of<GetUploadUrlsUseCase>(
+          context,
+          listen: false,
+        ),
+        createCourseUseCase: Provider.of<CreateCourseUseCase>(
           context,
           listen: false,
         ),

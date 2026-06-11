@@ -35,29 +35,35 @@ class AuthButton extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(borderRadius),
             onTap: disabled ? null : onPressed,
-            child: Center(
-              child: isLoading
-                  ? SizedBox(
-                      width: 22,
-                      height: 22,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isLoading)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           Colors.white.withValues(alpha: disabled ? 0.5 : 1),
                         ),
                       ),
-                    )
-                  : Opacity(
-                      opacity: disabled ? 0.5 : 1,
-                      child: Text(
-                        text,
-                        style: TextStyle(
-                          fontSize: fontSize ?? 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: disabled ? 0.5 : 1),
-                        ),
-                      ),
                     ),
+                  ),
+                Opacity(
+                  opacity: disabled ? 0.5 : 1,
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: fontSize ?? 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: disabled ? 0.5 : 1),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
