@@ -318,22 +318,22 @@ class CourseUploadProvider extends ChangeNotifier {
       final response = await client
           .send(request)
           .timeout(const Duration(hours: 6));
-      _uploadProgress = 1.0;
-      notifyListeners();
+
       if (response.statusCode != 200) {
         throw HttpException(
           'Upload failed with status ${response.statusCode}',
           uri: Uri.parse(url),
         );
       }
+
+      _uploadProgress = 1.0;
+      notifyListeners();
     } on TimeoutException {
       throw HttpException(
         'Upload timed out. Check your connection and try again.',
         uri: Uri.parse(url),
       );
     } finally {
-      _uploadProgress = 0.0;
-      notifyListeners();
       if (_activeClient == client) _activeClient = null;
       client.close();
     }
